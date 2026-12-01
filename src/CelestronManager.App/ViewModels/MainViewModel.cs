@@ -37,8 +37,8 @@ public partial class MainViewModel : ObservableObject
         _port = settings.Port.ToString(CultureInfo.InvariantCulture);
         _serialPort = settings.SerialPort;
         _slewRate = settings.SlewRate;
-        _latitudeText = settings.LatitudeDeg.ToString("0.0000", CultureInfo.InvariantCulture);
-        _longitudeText = settings.LongitudeDeg.ToString("0.0000", CultureInfo.InvariantCulture);
+        _latitudeText = settings.LatitudeDeg.ToString("0.000000", CultureInfo.InvariantCulture);
+        _longitudeText = settings.LongitudeDeg.ToString("0.000000", CultureInfo.InvariantCulture);
         _elevationText = settings.ElevationM.ToString("0", CultureInfo.InvariantCulture);
         _minGotoAltitude = settings.MinGotoAltitudeDeg;
         _maxGotoAltitude = settings.MaxGotoAltitudeDeg;
@@ -721,9 +721,28 @@ public partial class MainViewModel : ObservableObject
         _settings.ReverseAzimuthButtons = ReverseAzimuthButtons;
         _settings.ReverseAltitudeButtons = ReverseAltitudeButtons;
         _settings.Save();
+        AddLog($"Settings saved. Location {lat:0.0000}, {lon:0.0000}.");
+        OnLocationChanged(lat, lon);
+    }
+
+    /// <summary>Sets the observing location (picked on the map) and saves it. Other settings are left as saved.</summary>
+    public void SetLocation(double lat, double lon)
+    {
+        _settings.LatitudeDeg = lat;
+        _settings.LongitudeDeg = lon;
+        _settings.LocationConfirmed = true;
+        _settings.Save();
+        LatitudeText = lat.ToString("0.000000", CultureInfo.InvariantCulture);
+        LongitudeText = lon.ToString("0.000000", CultureInfo.InvariantCulture);
+        AddLog($"Location set from the map: {lat:0.000000}, {lon:0.000000}.");
+        OnLocationChanged(lat, lon);
+    }
+
+    /// <summary>Updates everything that depends on where you are.</summary>
+    private void OnLocationChanged(double lat, double lon)
+    {
         OnPropertyChanged(nameof(LocationNeedsSetting));
         OnPropertyChanged(nameof(Site));
-        AddLog($"Settings saved. Location {lat:0.0000}, {lon:0.0000}.");
         RefreshTonight();
         RefreshAlignmentStars();
         UpdateSearchResults();

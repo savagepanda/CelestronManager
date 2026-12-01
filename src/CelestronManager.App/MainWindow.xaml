@@ -303,7 +303,7 @@
                                                  Weather="{Binding Weather}"
                                                  ShowWeather="{Binding IsChecked, ElementName=SkyWeather}" />
                                     <!-- Bird's-eye map, bottom left, above the cursor read-out. -->
-                                    <sky:MiniMap Width="240" Height="180" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,0,0,36"
+                                    <sky:MiniMap x:Name="Map" LocationPicked="Map_LocationPicked" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,0,0,36"
                                                  Visibility="{Binding IsChecked, ElementName=SkyMap, Converter={StaticResource BoolToVis}}"
                                                  Site="{Binding Site}"
                                                  TelescopePosition="{Binding TelescopePosition}"

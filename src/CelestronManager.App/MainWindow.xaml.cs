@@ -39,6 +39,21 @@ public partial class MainWindow : Window
 
     private void Sky_ObjectClicked(object? sender, CelestialObject obj) => ViewModel.SelectObject(obj);
 
+    /// <summary>"Set location" on the map: confirm, then make it the observing location.</summary>
+    private void Map_LocationPicked(object? sender, MapLocationEventArgs e)
+    {
+        var site = ViewModel.Site;
+        double moved = MiniMap.DistanceM(site.LatitudeDeg, site.LongitudeDeg, e.LatitudeDeg, e.LongitudeDeg);
+        string message =
+            $"Set your observing location to {e.LatitudeDeg:0.000000}, {e.LongitudeDeg:0.000000}?\n\n" +
+            $"That is {MiniMap.FormatDistance(moved)} from the saved location. Elevation stays at {site.ElevationM:0} m (change it on the Settings tab)." +
+            (ViewModel.IsConnected && moved > 1000
+                ? "\n\nThe telescope is connected: after moving the location this far, sync on a star again so GoTo stays accurate."
+                : "");
+        if (MessageBox.Show(message, "Set location", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.Yes) == MessageBoxResult.Yes)
+            ViewModel.SetLocation(e.LatitudeDeg, e.LongitudeDeg);
+    }
+
     /// <summary>Right-click on the sky: slew to / align on the object under the cursor, or look there.</summary>
     private void Sky_ContextRequested(object? sender, SkyContextRequestedEventArgs e)
     {
@@ -115,6 +130,13 @@ public partial class MainWindow : Window
     private void SkyReset_Click(object sender, RoutedEventArgs e) => Sky.ResetCamera();
     private void SkyNow_Click(object sender, RoutedEventArgs e) => SkyTime.Value = 0;
     private void WeatherSummary_Click(object sender, MouseButtonEventArgs e) => Tabs.SelectedItem = WeatherTab;
+
+    /// <summary>Developer aid for screenshots: the map enlarged, with the location marker moved about 100 m.</summary>
+    public void ShowMapPickForDemo()
+    {
+        Map.IsExpanded = true;
+        Map.ShowPendingLocation(ViewModel.Site.LatitudeDeg + 0.0005, ViewModel.Site.LongitudeDeg + 0.0009);
+    }
 
     /// <summary>Developer aid for screenshots: show the sky this many hours from now.</summary>
     public void SetSkyTimeOffset(double hours) => SkyTime.Value = hours;
