@@ -69,6 +69,9 @@ public sealed class AppSettings
     /// <summary>Download OpenStreetMap tiles for the Sky view's map.</summary>
     public bool MapTilesEnabled { get; set; } = true;
 
+    /// <summary>Size of the Sky view's map.</summary>
+    public Sky.MiniMapSize MapSize { get; set; } = Sky.MiniMapSize.Small;
+
     /// <summary>When set (screenshot/demo runs), nothing is written to disk.</summary>
     [JsonIgnore]
     public bool ReadOnly { get; set; }

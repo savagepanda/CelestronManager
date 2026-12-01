@@ -310,7 +310,8 @@
                                                  IsSlewing="{Binding IsSlewing}"
                                                  SelectedObject="{Binding SelectedObject.Object}"
                                                  TimeOffsetHours="{Binding Value, ElementName=SkyTime}"
-                                                 DownloadTiles="{Binding MapTilesEnabled}" />
+                                                 DownloadTiles="{Binding MapTilesEnabled}"
+                                                 MapSize="{Binding MapSize}" />
                                 </Grid>
                             </Border>
                         </DockPanel>

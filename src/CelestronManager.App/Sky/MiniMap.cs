@@ -38,6 +38,13 @@ public sealed class MiniMap : FrameworkElement
     /// <summary>Download map tiles from OpenStreetMap; when off only tiles already on disk are shown.</summary>
     public bool DownloadTiles { get => (bool)GetValue(DownloadTilesProperty); set => SetValue(DownloadTilesProperty, value); }
 
+    /// <summary>How big the map is; the size button cycles Small -> Large -> Very small. Binds two-way so it can be remembered.</summary>
+    public static readonly DependencyProperty MapSizeProperty = DependencyProperty.Register(nameof(MapSize), typeof(MiniMapSize), typeof(MiniMap),
+        new FrameworkPropertyMetadata(MiniMapSize.Small, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault | FrameworkPropertyMetadataOptions.AffectsRender,
+            (d, _) => ((MiniMap)d).ApplySize()));
+
+    public MiniMapSize MapSize { get => (MiniMapSize)GetValue(MapSizeProperty); set => SetValue(MapSizeProperty, value); }
+
     private static DependencyProperty Register<T>(string name, T defaultValue) =>
         DependencyProperty.Register(name, typeof(T), typeof(MiniMap), new FrameworkPropertyMetadata(defaultValue, FrameworkPropertyMetadataOptions.AffectsRender));
 
@@ -45,7 +52,7 @@ public sealed class MiniMap : FrameworkElement
     public event EventHandler<MapLocationEventArgs>? LocationPicked;
 
     public const int MinZoom = 2, MaxZoom = 19;
-    private static readonly Size SmallSize = new(240, 180), LargeSize = new(560, 420);
+    private static readonly Size VerySmallSize = new(180, 135), SmallSize = new(240, 180), LargeSize = new(560, 420);
     private int _zoom = 15;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) }; // the selected object moves
 
@@ -55,8 +62,7 @@ public sealed class MiniMap : FrameworkElement
     private DragMode _drag;
     private Point _dragStart;
     private (double X, double Y) _dragCentre;
-    private bool _expanded;
-    private Rect _zoomInButton, _zoomOutButton, _expandButton, _recentreButton, _setButton, _cancelButton;
+    private Rect _zoomInButton, _zoomOutButton, _sizeButton, _recentreButton, _setButton, _cancelButton;
 
     public MiniMap()
     {
@@ -67,7 +73,7 @@ public sealed class MiniMap : FrameworkElement
         ToolTip = "Your location. Orange: where the telescope points (shorter when it points higher). Green: the selected object.\n" +
                   "Drag to move the map, wheel to zoom. Drag the blue dot, or double-click, to correct your location.";
         _timer.Tick += (_, _) => InvalidateVisual();
-        Loaded += (_, _) => { TileCache.Shared.TileLoaded += OnTileLoaded; _timer.Start(); };
+        Loaded += (_, _) => { TileCache.Shared.TileLoaded += OnTileLoaded; _timer.Start(); ApplySize(); };
         Unloaded += (_, _) => { TileCache.Shared.TileLoaded -= OnTileLoaded; _timer.Stop(); };
     }
 
@@ -85,21 +91,28 @@ public sealed class MiniMap : FrameworkElement
         set { _zoom = Math.Clamp(value, MinZoom, MaxZoom); InvalidateVisual(); }
     }
 
-    /// <summary>Whether the map is shown large (for placing the location precisely).</summary>
-    public bool IsExpanded
+    /// <summary>The size after this one, for the size button: Small -> Large -> Very small -> Small.</summary>
+    private MiniMapSize NextSize => MapSize switch
     {
-        get => _expanded;
-        set
+        MiniMapSize.Small => MiniMapSize.Large,
+        MiniMapSize.Large => MiniMapSize.VerySmall,
+        _ => MiniMapSize.Small,
+    };
+
+    private void ApplySize()
+    {
+        var size = MapSize switch
         {
-            _expanded = value;
-            var size = value ? LargeSize : SmallSize;
-            // Stay inside the sky view, between the time/weather read-out at the top and the cursor read-out below.
-            if (value && Parent is FrameworkElement host && host.ActualWidth > 0)
-                size = new Size(Math.Max(SmallSize.Width, Math.Min(size.Width, host.ActualWidth - 12)),
-                                Math.Max(SmallSize.Height, Math.Min(size.Height, host.ActualHeight - 110)));
-            Width = size.Width;
-            Height = size.Height;
-        }
+            MiniMapSize.VerySmall => VerySmallSize,
+            MiniMapSize.Large => LargeSize,
+            _ => SmallSize,
+        };
+        // Large stays inside the sky view, between the time/weather read-out at the top and the cursor read-out below.
+        if (MapSize == MiniMapSize.Large && Parent is FrameworkElement host && host.ActualWidth > 0)
+            size = new Size(Math.Max(SmallSize.Width, Math.Min(size.Width, host.ActualWidth - 12)),
+                            Math.Max(SmallSize.Height, Math.Min(size.Height, host.ActualHeight - 110)));
+        Width = size.Width;
+        Height = size.Height;
     }
 
     /// <summary>Puts the location marker at a place, as if the user had dragged it there (not saved).</summary>
@@ -250,7 +263,7 @@ public sealed class MiniMap : FrameworkElement
         DrawNorth(dc);
         DrawButtons(dc, w);
         DrawScaleBar(dc, (_view ?? (site.LatitudeDeg, site.LongitudeDeg)).Item1, h);
-        var credit = Text(TileCache.Attribution, 9, SubtleText);
+        var credit = Text(w < 220 ? TileCache.ShortAttribution : TileCache.Attribution, 9, SubtleText);
         dc.DrawText(credit, new Point(w - credit.Width - 5, h - credit.Height - 3));
         DrawPendingLocation(dc, site, w, h);
 
@@ -299,8 +312,11 @@ public sealed class MiniMap : FrameworkElement
         _setButton = _cancelButton = Rect.Empty;
         if (_pending is not { } p) return;
 
-        string coords = $"{Math.Abs(p.Lat):0.000000}° {(p.Lat >= 0 ? "N" : "S")}  {Math.Abs(p.Lon):0.000000}° {(p.Lon >= 0 ? "E" : "W")}";
-        string moved = FormatDistance(DistanceM(site.LatitudeDeg, site.LongitudeDeg, p.Lat, p.Lon)) + " from the saved location";
+        // Between the north chip and the buttons; on a narrow map latitude and longitude go on separate lines.
+        bool narrow = w < 220;
+        string coords = $"{Math.Abs(p.Lat):0.000000}° {(p.Lat >= 0 ? "N" : "S")}{(narrow ? "\n" : "  ")}{Math.Abs(p.Lon):0.000000}° {(p.Lon >= 0 ? "E" : "W")}";
+        string distance = FormatDistance(DistanceM(site.LatitudeDeg, site.LongitudeDeg, p.Lat, p.Lon));
+        string moved = narrow ? distance + " moved" : distance + " from the saved location";
         var t1 = Text(coords, 10.5, TextBrush, bold: true);
         var t2 = Text(moved, 9.5, SubtleText);
         double bw = Math.Max(t1.Width, t2.Width) + 12;
@@ -375,12 +391,12 @@ public sealed class MiniMap : FrameworkElement
         dc.DrawText(n, new Point(17 - n.Width / 2, 20));
     }
 
-    /// <summary>Right column: zoom in, zoom out, expand/shrink, and back to the site (after panning).</summary>
+    /// <summary>Right column: zoom in, zoom out, map size, and back to the site (after panning).</summary>
     private void DrawButtons(DrawingContext dc, double w)
     {
         _zoomInButton = new Rect(w - 28, 6, 22, 22);
         _zoomOutButton = new Rect(w - 28, 30, 22, 22);
-        _expandButton = new Rect(w - 28, 58, 22, 22);
+        _sizeButton = new Rect(w - 28, 58, 22, 22);
         _recentreButton = _view is null ? Rect.Empty : new Rect(w - 28, 82, 22, 22);
 
         foreach (var (rect, sign, enabled) in new[] { (_zoomInButton, "+", _zoom < MaxZoom), (_zoomOutButton, "−", _zoom > MinZoom) })
@@ -390,13 +406,14 @@ public sealed class MiniMap : FrameworkElement
             dc.DrawText(t, new Point(rect.X + (rect.Width - t.Width) / 2, rect.Y + (rect.Height - t.Height) / 2 - 1));
         }
 
-        // Expand: corner marks pointing out (or in, to shrink).
-        dc.DrawRoundedRectangle(ChipBrush, ChipPen, _expandButton, 4, 4);
-        var c = new Point(_expandButton.X + 11, _expandButton.Y + 11);
+        // Size: corner marks pointing out when the next size is bigger, in when it is smaller.
+        dc.DrawRoundedRectangle(ChipBrush, ChipPen, _sizeButton, 4, 4);
+        var c = new Point(_sizeButton.X + 11, _sizeButton.Y + 11);
         foreach (var (dx, dy) in new[] { (-1, -1), (1, -1), (1, 1), (-1, 1) })
         {
-            var corner = _expanded ? new Point(c.X + dx * 2, c.Y + dy * 2) : new Point(c.X + dx * 6, c.Y + dy * 6);
-            double l = _expanded ? 4 : -4;
+            bool shrink = NextSize < MapSize;
+            var corner = shrink ? new Point(c.X + dx * 2, c.Y + dy * 2) : new Point(c.X + dx * 6, c.Y + dy * 6);
+            double l = shrink ? 4 : -4;
             dc.DrawLine(IconPen, corner, new Point(corner.X + dx * l, corner.Y));
             dc.DrawLine(IconPen, corner, new Point(corner.X, corner.Y + dy * l));
         }
@@ -440,7 +457,7 @@ public sealed class MiniMap : FrameworkElement
         var p = e.GetPosition(this);
         if (_zoomInButton.Contains(p)) { ZoomAround(ScreenCentre, +1); return; }
         if (_zoomOutButton.Contains(p)) { ZoomAround(ScreenCentre, -1); return; }
-        if (_expandButton.Contains(p)) { IsExpanded = !IsExpanded; return; }
+        if (_sizeButton.Contains(p)) { MapSize = NextSize; return; }
         if (_recentreButton.Contains(p)) { _view = null; InvalidateVisual(); return; }
         if (_setButton.Contains(p))
         {
@@ -536,4 +553,12 @@ public sealed class MapLocationEventArgs(double latitudeDeg, double longitudeDeg
 {
     public double LatitudeDeg { get; } = latitudeDeg;
     public double LongitudeDeg { get; } = longitudeDeg;
+}
+
+/// <summary>The map's size steps, smallest first.</summary>
+public enum MiniMapSize
+{
+    VerySmall,
+    Small,
+    Large,
 }

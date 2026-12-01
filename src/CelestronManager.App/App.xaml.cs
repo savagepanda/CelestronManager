@@ -24,7 +24,7 @@ public partial class App : Application
         ThemeManager.Apply(settings.NightMode);
         window.Show();
 
-        // Developer aid: "--screenshot out.png [--tab N] [--sim] [--night] [--weather forecast.json] [--sky-time H] [--map-pick]" renders the window to a PNG and exits.
+        // Developer aid: "--screenshot out.png [--tab N] [--sim] [--night] [--weather forecast.json] [--sky-time H] [--map-size VerySmall|Small|Large] [--map-pick]" renders the window to a PNG and exits.
         int shot = Array.IndexOf(e.Args, "--screenshot");
         if (shot >= 0 && shot + 1 < e.Args.Length)
             _ = TakeScreenshotAndExitAsync(window, e.Args[shot + 1], e.Args);
@@ -43,6 +43,9 @@ public partial class App : Application
         int timeArg = Array.IndexOf(args, "--sky-time");
         if (timeArg >= 0 && timeArg + 1 < args.Length && double.TryParse(args[timeArg + 1], System.Globalization.CultureInfo.InvariantCulture, out double hours))
             window.SetSkyTimeOffset(hours);
+        int sizeArg = Array.IndexOf(args, "--map-size");
+        if (sizeArg >= 0 && sizeArg + 1 < args.Length && Enum.TryParse<Sky.MiniMapSize>(args[sizeArg + 1], true, out var mapSize))
+            window.SetMapSizeForDemo(mapSize);
         if (args.Contains("--map-pick"))
         {
             await Task.Delay(500); // let the Sky view lay out first, so the map knows how big it may grow

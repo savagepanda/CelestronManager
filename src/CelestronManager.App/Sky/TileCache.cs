@@ -13,6 +13,8 @@ namespace CelestronManager.App.Sky;
 public sealed class TileCache
 {
     public const string Attribution = "© OpenStreetMap contributors";
+    /// <summary>For small maps; the OSM attribution guidelines accept "© OpenStreetMap".</summary>
+    public const string ShortAttribution = "© OpenStreetMap";
 
     public static TileCache Shared { get; } = new();
 

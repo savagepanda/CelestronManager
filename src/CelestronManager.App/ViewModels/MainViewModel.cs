@@ -50,6 +50,7 @@ public partial class MainViewModel : ObservableObject
         _plannerMessierOnly = settings.PlannerMessierOnly;
         _weatherEnabled = settings.WeatherEnabled;
         _mapTilesEnabled = settings.MapTilesEnabled;
+        _mapSize = settings.MapSize;
         RefreshSerialPorts();
 
         _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -676,6 +677,15 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>Download OpenStreetMap tiles for the Sky view's map (tiles already downloaded are always shown).</summary>
     [ObservableProperty] private bool _mapTilesEnabled;
+
+    /// <summary>Size of the Sky view's map (remembered between runs).</summary>
+    [ObservableProperty] private Sky.MiniMapSize _mapSize;
+
+    partial void OnMapSizeChanged(Sky.MiniMapSize value)
+    {
+        _settings.MapSize = value;
+        _settings.Save();
+    }
 
     partial void OnMapTilesEnabledChanged(bool value)
     {

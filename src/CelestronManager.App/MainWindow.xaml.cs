@@ -131,12 +131,14 @@ public partial class MainWindow : Window
     private void SkyNow_Click(object sender, RoutedEventArgs e) => SkyTime.Value = 0;
     private void WeatherSummary_Click(object sender, MouseButtonEventArgs e) => Tabs.SelectedItem = WeatherTab;
 
-    /// <summary>Developer aid for screenshots: the map enlarged, with the location marker moved about 100 m.</summary>
+    /// <summary>Developer aid for screenshots: the location marker moved about 100 m (use --map-size to pick the map size).</summary>
     public void ShowMapPickForDemo()
     {
-        Map.IsExpanded = true;
         Map.ShowPendingLocation(ViewModel.Site.LatitudeDeg + 0.0005, ViewModel.Site.LongitudeDeg + 0.0009);
     }
+
+    /// <summary>Developer aid for screenshots: show the map at a size.</summary>
+    public void SetMapSizeForDemo(MiniMapSize size) => Map.MapSize = size;
 
     /// <summary>Developer aid for screenshots: show the sky this many hours from now.</summary>
     public void SetSkyTimeOffset(double hours) => SkyTime.Value = hours;
