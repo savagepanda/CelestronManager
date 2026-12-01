@@ -15,6 +15,10 @@ A Windows desktop app for pointing a **Celestron Evolution** telescope (and othe
 
 Requires the .NET 10 SDK on Windows.
 
+Double-click **Launch Celestron Manager.bat** in the project folder. It builds the app if anything has changed, then starts it. Close the app before launching it again so the new build can replace it.
+
+Or from a terminal:
+
 ```powershell
 dotnet run --project src/CelestronManager.App
 ```
