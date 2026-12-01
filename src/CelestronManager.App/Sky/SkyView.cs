@@ -18,7 +18,7 @@ namespace CelestronManager.App.Sky;
 /// scene holding the ground and a model of the telescope, turned to where the mount points,
 /// with a light beam out of the tube. Labels are drawn on top.
 /// Drag to look around, wheel to zoom, Ctrl+wheel to move the camera nearer or further,
-/// click an object to select it, double-click to look there.
+/// click an object to select it, double-click to look there, right-click for a menu (slew, align).
 /// </summary>
 public sealed class SkyView : Grid
 {
@@ -62,6 +62,9 @@ public sealed class SkyView : Grid
 
     /// <summary>Raised when the user clicks on an object.</summary>
     public event EventHandler<CelestialObject>? ObjectClicked;
+
+    /// <summary>Raised when the user right-clicks: on an object, or on empty sky (Object is null).</summary>
+    public event EventHandler<SkyContextRequestedEventArgs>? SkyContextRequested;
 
     private static DependencyProperty Register<T>(string name, T defaultValue, Action<SkyView, T>? changed = null) =>
         DependencyProperty.Register(name, typeof(T), typeof(SkyView), new FrameworkPropertyMetadata(defaultValue,
@@ -214,6 +217,12 @@ public sealed class SkyView : Grid
     public void LookAtSelected()
     {
         if (SelectedObject is { } o && Site is { } site) LookAt(o.GetHorizontal(ChartTime, site), 50);
+    }
+
+    /// <summary>Looks at an object where it is at the time shown.</summary>
+    public void LookAtObject(CelestialObject obj)
+    {
+        if (Site is { } site) LookAt(obj.GetHorizontal(ChartTime, site), 50);
     }
 
     public void LookAtTelescope()
@@ -930,6 +939,16 @@ public sealed class SkyView : Grid
         _frontDirty = true;
     }
 
+    protected override void OnMouseRightButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseRightButtonUp(e);
+        if (IsMouseCaptured) return; // in the middle of a left-button drag
+        var p = e.GetPosition(this);
+        var sky = SkyCamera.ToHorizontal(_cam.Unproject(p));
+        SkyContextRequested?.Invoke(this, new SkyContextRequestedEventArgs(FindNearest(p, 12)?.Object, sky));
+        e.Handled = true;
+    }
+
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
@@ -977,4 +996,11 @@ public sealed class SkyView : Grid
         protected override Visual GetVisualChild(int index) => _visual;
         public DrawingContext Open() => _visual.RenderOpen();
     }
+}
+
+/// <summary>A right-click on the sky: the object under the cursor (if any) and the sky position there.</summary>
+public sealed class SkyContextRequestedEventArgs(CelestialObject? obj, HorizontalCoordinates skyPosition) : EventArgs
+{
+    public CelestialObject? Object { get; } = obj;
+    public HorizontalCoordinates SkyPosition { get; } = skyPosition;
 }

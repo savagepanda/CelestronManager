@@ -4,7 +4,9 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
+using CelestronManager.App.Sky;
 using CelestronManager.App.ViewModels;
+using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Catalog;
 using CelestronManager.Core.Mount;
 
@@ -36,6 +38,55 @@ public partial class MainWindow : Window
     // --- sky view ---------------------------------------------------------------------------
 
     private void Sky_ObjectClicked(object? sender, CelestialObject obj) => ViewModel.SelectObject(obj);
+
+    /// <summary>Right-click on the sky: slew to / align on the object under the cursor, or look there.</summary>
+    private void Sky_ContextRequested(object? sender, SkyContextRequestedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = Sky, Placement = PlacementMode.MousePoint };
+        if (ThemeManager.IsNight) menu.Effect = new Effects.NightVisionEffect(); // popups sit outside the window's red filter
+
+        if (e.Object is { } obj)
+        {
+            var hz = obj.GetHorizontal(DateTime.UtcNow, ViewModel.Site);
+            bool connected = ViewModel.IsConnected;
+            bool canSlew = connected && hz.AltDeg >= ViewModel.MinGotoAltitude;
+            bool canAlign = connected && hz.AltDeg > 0;
+
+            menu.Items.Add(new MenuItem { Header = obj.DisplayName, FontWeight = FontWeights.SemiBold, IsEnabled = false });
+            menu.Items.Add(new MenuItem
+            {
+                Header = $"{CelestialObject.KindLabel(obj.Kind)}   Alt {hz.AltDeg:0.0}°  Az {hz.AzDeg:0.0}° {HorizontalCoordinates.CompassPoint(hz.AzDeg)}",
+                IsEnabled = false,
+            });
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item($"Slew to {obj.Name}", canSlew,
+                !connected ? "Connect to the telescope first"
+                : !canSlew ? $"Below the GoTo limit of {ViewModel.MinGotoAltitude:0}°"
+                : "Select this object and GoTo it",
+                async () => await ViewModel.SlewToAsync(obj)));
+            menu.Items.Add(Item($"Align on {obj.Name} (centred in the eyepiece)", canAlign,
+                !connected ? "Connect to the telescope first"
+                : !canAlign ? "Below the horizon"
+                : "It is centred in the eyepiece now: sync the telescope's pointing on it",
+                async () => await ViewModel.AlignOnAsync(obj)));
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Select", true, null, () => ViewModel.SelectObject(obj)));
+            menu.Items.Add(Item("Look at it", true, null, () => { SkyFollow.IsChecked = false; Sky.LookAtObject(obj); }));
+        }
+        else
+        {
+            menu.Items.Add(Item("Look here", true, null, () => { SkyFollow.IsChecked = false; Sky.LookAt(e.SkyPosition); }));
+        }
+        menu.IsOpen = true;
+
+        static MenuItem Item(string header, bool enabled, string? tip, Action action)
+        {
+            var item = new MenuItem { Header = header, IsEnabled = enabled, ToolTip = tip };
+            if (tip is not null) ToolTipService.SetShowOnDisabled(item, true);
+            item.Click += (_, _) => action();
+            return item;
+        }
+    }
     private void SkyLookSelected_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.LookAtSelected(); }
     private void SkyLookTelescope_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.LookAtTelescope(); }
     private void SkyLookUp_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.LookUp(); }

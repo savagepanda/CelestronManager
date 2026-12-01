@@ -475,6 +475,31 @@ public partial class MainViewModel : ObservableObject
         await PollStatusAsync();
     }
 
+    /// <summary>Selects an object and slews to it (sky view right-click menu).</summary>
+    public async Task SlewToAsync(CelestialObject obj)
+    {
+        SelectObject(obj);
+        await GotoAsync();
+    }
+
+    /// <summary>Selects an object the user has centred in the eyepiece and syncs on it (sky view right-click menu).</summary>
+    public async Task AlignOnAsync(CelestialObject obj)
+    {
+        if (_mount is null) return;
+        string message = $"Align on {obj.DisplayName}?\n\nOnly do this if {obj.Name} is centred in the eyepiece right now. " +
+                         "The telescope's pointing will be corrected to match it; aligning on the wrong object will throw GoTo off.";
+        if (TelescopePosition is { } scope)
+        {
+            double sep = scope.SeparationTo(obj.GetHorizontal(DateTime.UtcNow, Site));
+            if (sep >= 1)
+                message += $"\n\nThe telescope thinks it is pointing {sep:0.#}° away from {obj.Name}.";
+        }
+        if (MessageBox.Show(message, "Align", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+        SelectObject(obj);
+        await SyncAsync();
+    }
+
     private async Task RunMountActionAsync(Func<IMount, Task> action, string? successMessage)
     {
         var mount = _mount;

@@ -284,9 +284,9 @@
                                 <Button Content="Now" Click="SkyNow_Click" />
                             </WrapPanel>
                             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Help}" Margin="0,6,0,0"
-                                       Text="Drag to look around, wheel to zoom, Ctrl+wheel to move the camera nearer or further from the telescope. Click an object to select it (then GoTo), double-click to look there." />
+                                       Text="Drag to look around, wheel to zoom, Ctrl+wheel to move the camera nearer or further from the telescope. Click an object to select it (then GoTo), double-click to look there. Right-click an object to slew to it, or to align on it once it is centred in the eyepiece." />
                             <Border CornerRadius="6" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}">
-                                <sky:SkyView x:Name="Sky" ObjectClicked="Sky_ObjectClicked"
+                                <sky:SkyView x:Name="Sky" ObjectClicked="Sky_ObjectClicked" SkyContextRequested="Sky_ContextRequested"
                                              Catalog="{Binding Catalog}" Site="{Binding Site}"
                                              SelectedObject="{Binding SelectedObject.Object}"
                                              TelescopePosition="{Binding TelescopePosition}"
