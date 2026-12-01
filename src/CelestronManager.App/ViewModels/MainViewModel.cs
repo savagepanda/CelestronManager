@@ -7,6 +7,7 @@ using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Catalog;
 using CelestronManager.Core.Mount;
 using CelestronManager.Core.Simulation;
+using CelestronManager.Core.Weather;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -17,6 +18,9 @@ public partial class MainViewModel : ObservableObject
     private readonly AppSettings _settings;
     private readonly DispatcherTimer _statusTimer;
     private readonly DispatcherTimer _clockTimer;
+    private readonly DispatcherTimer _weatherTimer;
+    private readonly OpenMeteoClient _weatherClient = new();
+    private CancellationTokenSource? _weatherFetch;
     private IMount? _mount;
     private IAsyncDisposable? _simulator;
     private bool _polling;
@@ -43,6 +47,7 @@ public partial class MainViewModel : ObservableObject
         _plannerMinAltitude = settings.PlannerMinAltitudeDeg;
         _plannerMagnitudeLimit = settings.PlannerMagnitudeLimit;
         _plannerMessierOnly = settings.PlannerMessierOnly;
+        _weatherEnabled = settings.WeatherEnabled;
         RefreshSerialPorts();
 
         _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -51,6 +56,8 @@ public partial class MainViewModel : ObservableObject
         _clockTimer.Tick += (_, _) => UpdateClock();
         _clockTimer.Start();
         UpdateClock();
+        _weatherTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(30) };
+        _weatherTimer.Tick += async (_, _) => await RefreshWeatherAsync();
 
         RefreshTonight();
         RefreshAlignmentStars();
@@ -58,6 +65,15 @@ public partial class MainViewModel : ObservableObject
         AddLog($"Loaded {Catalog.Objects.Count:N0} objects.");
         if (!settings.LocationConfirmed)
             AddLog("Set your observing location on the Settings tab - positions depend on it.", isError: true);
+        if (WeatherEnabled)
+        {
+            _weatherTimer.Start();
+            _ = RefreshWeatherAsync();
+        }
+        else
+        {
+            WeatherStatus = "Weather download is off (Settings).";
+        }
     }
 
     public ObjectCatalog Catalog { get; }
@@ -236,6 +252,8 @@ public partial class MainViewModel : ObservableObject
     public async Task ShutdownAsync()
     {
         _clockTimer.Stop();
+        _weatherTimer.Stop();
+        _weatherFetch?.Cancel();
         await CleanupMountAsync();
     }
 
@@ -636,6 +654,124 @@ public partial class MainViewModel : ObservableObject
         RefreshAlignmentStars();
         UpdateSearchResults();
         UpdateClock();
+        if (WeatherEnabled && (Weather is null || Math.Abs(Weather.LatitudeDeg - lat) > 0.05 || Math.Abs(Weather.LongitudeDeg - lon) > 0.05))
+            _ = RefreshWeatherAsync();
+    }
+
+    // --- weather -----------------------------------------------------------------------------
+
+    /// <summary>The forecast for the observing location; null until downloaded (or when switched off).</summary>
+    [ObservableProperty] private WeatherForecast? _weather;
+    [ObservableProperty] private string _weatherSummary = "";
+    [ObservableProperty] private string _weatherStatus = "";
+    [ObservableProperty] private string _weatherOutlook = "";
+    [ObservableProperty] private bool _weatherEnabled;
+    [ObservableProperty] private bool _isFetchingWeather;
+    public ObservableCollection<WeatherRow> WeatherHours { get; } = [];
+    public string WeatherAttribution => OpenMeteoClient.Attribution;
+
+    partial void OnWeatherEnabledChanged(bool value)
+    {
+        _settings.WeatherEnabled = value;
+        _settings.Save();
+        if (value)
+        {
+            _weatherTimer.Start();
+            _ = RefreshWeatherAsync();
+        }
+        else
+        {
+            _weatherTimer.Stop();
+            _weatherFetch?.Cancel();
+            Weather = null;
+            WeatherHours.Clear();
+            WeatherSummary = WeatherOutlook = "";
+            WeatherStatus = "Weather download is off (Settings).";
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshWeatherAsync()
+    {
+        if (!WeatherEnabled) return;
+        _weatherFetch?.Cancel();
+        var cts = _weatherFetch = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var site = Site;
+        IsFetchingWeather = true;
+        WeatherStatus = "Downloading the forecast...";
+        try
+        {
+            var forecast = await _weatherClient.FetchAsync(site.LatitudeDeg, site.LongitudeDeg, cts.Token);
+            if (cts.IsCancellationRequested) return;
+            Weather = forecast;
+            UpdateWeatherViews();
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or OperationCanceledException or FormatException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            if (cts.IsCancellationRequested && !ReferenceEquals(_weatherFetch, cts)) return; // superseded
+            string why = ex is OperationCanceledException ? "timed out" : ex.Message;
+            WeatherStatus = Weather is null
+                ? $"Could not download the forecast: {why}"
+                : $"Could not update the forecast ({why}); showing the one from {Weather.FetchedUtc.ToLocalTime():HH:mm}.";
+            AddLog($"Weather: could not download the forecast: {why}", isError: true);
+        }
+        finally
+        {
+            if (ReferenceEquals(_weatherFetch, cts)) IsFetchingWeather = false;
+        }
+    }
+
+    /// <summary>Developer aid used by the --screenshot option: show a saved forecast instead of downloading one.</summary>
+    public void LoadWeatherForDemo(string openMeteoJson)
+    {
+        _weatherTimer.Stop();
+        _weatherFetch?.Cancel();
+        IsFetchingWeather = false;
+        Weather = WeatherForecast.ParseOpenMeteo(openMeteoJson, DateTime.UtcNow);
+        UpdateWeatherViews();
+    }
+
+    /// <summary>Refreshes the header summary, the hourly table and the outlook from the current forecast.</summary>
+    private void UpdateWeatherViews()
+    {
+        if (Weather is not { } f) return;
+        var now = DateTime.UtcNow;
+        WeatherSummary = f.At(now) is { } current ? WeatherFormat.Short(current) : "";
+        WeatherStatus = $"Forecast for {f.LatitudeDeg:0.00}, {f.LongitudeDeg:0.00}, downloaded {f.FetchedUtc.ToLocalTime():HH:mm}. {OpenMeteoClient.Attribution}.";
+
+        var hourStart = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0, DateTimeKind.Utc);
+        var rows = f.Hours.Where(h => h.TimeUtc >= hourStart && h.TimeUtc < hourStart.AddHours(48))
+            .Select(h => new WeatherRow(h, IsDark(h.TimeUtc)))
+            .ToList();
+        WeatherHours.Clear();
+        foreach (var r in rows) WeatherHours.Add(r);
+        WeatherOutlook = DescribeOutlook(rows.Where(r => r.Sample.TimeUtc < now.AddHours(24)).ToList());
+    }
+
+    private bool IsDark(DateTime utc) =>
+        TonightPlanner.GetSkyCondition(Site, utc) is Core.Catalog.SkyCondition.Dark or Core.Catalog.SkyCondition.AstronomicalTwilight;
+
+    /// <summary>The longest run of dark hours rated Good or better in the next 24 hours.</summary>
+    private static string DescribeOutlook(IReadOnlyList<WeatherRow> rows)
+    {
+        var dark = rows.Where(r => r.IsDark).ToList();
+        if (dark.Count == 0) return "No dark hours in the next 24 hours.";
+        (int start, int length) best = (-1, 0);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            int j = i;
+            while (j < rows.Count && rows[j].IsDark && rows[j].Score >= 60) j++;
+            if (j - i > best.length) best = (i, j - i);
+        }
+        if (best.length == 0)
+        {
+            var top = dark.MaxBy(r => r.Score)!;
+            return $"No clear dark hours forecast in the next 24 hours. Best: {top.Time} ({top.Rating}, cloud {top.CloudText}).";
+        }
+        var run = rows.Skip(best.start).Take(best.length).ToList();
+        var end = run[^1].Sample.TimeUtc.AddHours(1).ToLocalTime();
+        return $"Best dark window: {run[0].Sample.TimeUtc.ToLocalTime():ddd HH:mm} - {end:HH:mm} " +
+               $"({best.length} h, cloud {run.Average(r => r.Clouds):0}% on average, {WeatherSample.RatingFor((int)run.Average(r => r.Score))}).";
     }
 
     // --- log ---------------------------------------------------------------------------------
@@ -655,5 +791,6 @@ public partial class MainViewModel : ObservableObject
     {
         UpdateSelectedDetails();
         RefreshAlignmentStars();
+        UpdateWeatherViews();
     }
 }

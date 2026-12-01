@@ -24,7 +24,7 @@ public partial class App : Application
         ThemeManager.Apply(settings.NightMode);
         window.Show();
 
-        // Developer aid: "--screenshot out.png [--tab N] [--sim]" renders the window to a PNG and exits.
+        // Developer aid: "--screenshot out.png [--tab N] [--sim] [--night] [--weather forecast.json] [--sky-time H]" renders the window to a PNG and exits.
         int shot = Array.IndexOf(e.Args, "--screenshot");
         if (shot >= 0 && shot + 1 < e.Args.Length)
             _ = TakeScreenshotAndExitAsync(window, e.Args[shot + 1], e.Args);
@@ -36,6 +36,13 @@ public partial class App : Application
         if (tabArg >= 0 && int.TryParse(args[tabArg + 1], out int tab)) window.SelectTab(tab);
         if (args.Contains("--night")) window.ViewModel.NightMode = true;
         if (args.Contains("--sim")) await window.ViewModel.ConnectToSimulatorForDemoAsync();
+        // "--weather forecast.json" uses a saved Open-Meteo response; otherwise wait for the download.
+        int wxArg = Array.IndexOf(args, "--weather");
+        if (wxArg >= 0 && wxArg + 1 < args.Length) window.ViewModel.LoadWeatherForDemo(File.ReadAllText(args[wxArg + 1]));
+        for (int i = 0; i < 100 && window.ViewModel.IsFetchingWeather; i++) await Task.Delay(100);
+        int timeArg = Array.IndexOf(args, "--sky-time");
+        if (timeArg >= 0 && timeArg + 1 < args.Length && double.TryParse(args[timeArg + 1], System.Globalization.CultureInfo.InvariantCulture, out double hours))
+            window.SetSkyTimeOffset(hours);
         await Task.Delay(1500);
         await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
 

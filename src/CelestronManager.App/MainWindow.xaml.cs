@@ -42,6 +42,10 @@ public partial class MainWindow : Window
     private void SkyHorizon_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.LookAtHorizon(); }
     private void SkyReset_Click(object sender, RoutedEventArgs e) => Sky.ResetCamera();
     private void SkyNow_Click(object sender, RoutedEventArgs e) => SkyTime.Value = 0;
+    private void WeatherSummary_Click(object sender, MouseButtonEventArgs e) => Tabs.SelectedItem = WeatherTab;
+
+    /// <summary>Developer aid for screenshots: show the sky this many hours from now.</summary>
+    public void SetSkyTimeOffset(double hours) => SkyTime.Value = hours;
 
     private static (MountAxis axis, int direction)? Direction(object? tag) => tag switch
     {

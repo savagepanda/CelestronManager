@@ -73,6 +73,8 @@
                         <TextBlock Text="{Binding SiderealTime}" Style="{StaticResource Value}" />
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,6,0,0">
+                        <TextBlock Text="{Binding WeatherSummary}" Style="{StaticResource Label}" Margin="0,2,16,2"
+                                   ToolTip="{Binding WeatherOutlook}" Cursor="Hand" MouseLeftButtonUp="WeatherSummary_Click" />
                         <TextBlock Text="{Binding SkyCondition}" Style="{StaticResource Label}" />
                         <ToggleButton Content="Night mode" IsChecked="{Binding NightMode}" ToolTip="Red, dim display that preserves night vision" />
                     </StackPanel>
@@ -263,6 +265,8 @@
                                 <CheckBox x:Name="SkyEq" Content="RA/Dec grid" Margin="0,0,10,0" />
                                 <CheckBox x:Name="SkyDeep" Content="Deep sky" IsChecked="True" Margin="0,0,10,0" />
                                 <CheckBox x:Name="SkyLabels" Content="Labels" IsChecked="True" Margin="0,0,10,0" />
+                                <CheckBox x:Name="SkyWeather" Content="Weather" IsChecked="True" Margin="0,0,10,0"
+                                          ToolTip="Show the forecast clouds, rain, snow and fog for the time shown (move the Time slider to see the forecast)" />
                                 <CheckBox x:Name="SkyFollow" Content="Follow telescope" Margin="0,0,14,0" IsEnabled="{Binding IsConnected}"
                                           ToolTip="Look where the telescope is pointing" />
                                 <Button Content="Selected" Click="SkyLookSelected_Click" Margin="0,0,6,0" ToolTip="Look at the selected object" />
@@ -292,8 +296,70 @@
                                              ShowEquatorialGrid="{Binding IsChecked, ElementName=SkyEq}"
                                              ShowDeepSky="{Binding IsChecked, ElementName=SkyDeep}"
                                              ShowLabels="{Binding IsChecked, ElementName=SkyLabels}"
-                                             FollowTelescope="{Binding IsChecked, ElementName=SkyFollow}" />
+                                             FollowTelescope="{Binding IsChecked, ElementName=SkyFollow}"
+                                             Weather="{Binding Weather}"
+                                             ShowWeather="{Binding IsChecked, ElementName=SkyWeather}" />
                             </Border>
+                        </DockPanel>
+                    </TabItem>
+
+                    <TabItem x:Name="WeatherTab" Header="Weather">
+                        <DockPanel Margin="6">
+                            <DockPanel DockPanel.Dock="Top" Margin="0,4,0,4">
+                                <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshWeatherCommand}" />
+                                <TextBlock Text="{Binding WeatherOutlook}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <TextBlock DockPanel.Dock="Top" Text="{Binding WeatherStatus}" Style="{StaticResource Help}" Margin="0,0,0,8" />
+                            <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Help}" Margin="0,6,0,0"
+                                       Text="Cloud layers are low / mid / high in percent; poor visibility is noted under Conditions. Observing rates clouds (high cloud counts less), rain, wind, haze and dew risk. Dark = astronomical darkness. The Sky view draws these clouds for the time on its slider." />
+                            <DataGrid Style="{StaticResource ObjectGrid}" ItemsSource="{Binding WeatherHours}" SelectionMode="Single">
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                        <Setter Property="Background" Value="Transparent" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDark}" Value="False">
+                                                <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGrid.RowStyle>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Time" Binding="{Binding Time}" Width="84" />
+                                    <DataGridTextColumn Header="" Binding="{Binding Dark}" Width="48" />
+                                    <DataGridTextColumn Header="Conditions" Binding="{Binding Conditions}" Width="1.3*" MinWidth="100" />
+                                    <DataGridTemplateColumn Header="Observing" SortMemberPath="Score" Width="100">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Rating}" FontWeight="SemiBold" Margin="12,0,0,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Rating}" Value="Excellent">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource GoodBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Rating}" Value="Good">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource GoodBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Rating}" Value="Fair">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource WarnBrush}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Cloud" Binding="{Binding CloudText}" SortMemberPath="Clouds" Width="66" />
+                                    <DataGridTextColumn Header="Low/mid/high" Binding="{Binding Layers}" Width="114" />
+                                    <DataGridTextColumn Header="Precip." Binding="{Binding Precipitation}" Width="84" />
+                                    <DataGridTextColumn Header="Temp / dew" Binding="{Binding TemperatureAndDewPoint}" Width="100" />
+                                    <DataGridTextColumn Header="Humidity" Binding="{Binding Humidity}" Width="90" />
+                                    <DataGridTextColumn Header="Wind" Binding="{Binding Wind}" Width="1.3*" MinWidth="100" />
+                                </DataGrid.Columns>
+                            </DataGrid>
                         </DockPanel>
                     </TabItem>
 
@@ -381,9 +447,14 @@
                                 <Button Content="Save settings" Style="{StaticResource PrimaryButton}" Command="{Binding SaveSettingsCommand}"
                                         HorizontalAlignment="Left" Margin="0,16,0,0" />
 
+                                <TextBlock Text="WEATHER" Style="{StaticResource CardTitle}" Margin="0,24,0,8" />
+                                <CheckBox Content="Download the weather forecast" IsChecked="{Binding WeatherEnabled}" Margin="0,4" />
+                                <TextBlock Style="{StaticResource Help}" Margin="0,4,0,0"
+                                           Text="Hourly forecasts from open-meteo.com (free, no account). Your location is sent rounded to about 1 km. Updated every 30 minutes and when you save a new location." />
+
                                 <TextBlock Text="ABOUT THE DATA" Style="{StaticResource CardTitle}" Margin="0,24,0,8" />
                                 <TextBlock Style="{StaticResource Help}"
-                                           Text="Deep-sky objects: OpenNGC by Mattia Verga (CC-BY-SA-4.0). Stars: Yale Bright Star Catalogue, 5th ed. Planet and Moon positions: Paul Schlyter's method (about 1-2' accuracy)." />
+                                           Text="Deep-sky objects: OpenNGC by Mattia Verga (CC-BY-SA-4.0). Stars: Yale Bright Star Catalogue, 5th ed. Planet and Moon positions: Paul Schlyter's method (about 1-2' accuracy). Weather data by Open-Meteo.com (CC BY 4.0)." />
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>

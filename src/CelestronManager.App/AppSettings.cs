@@ -62,6 +62,9 @@ public sealed class AppSettings
     public double PlannerMagnitudeLimit { get; set; } = 10;
     public bool PlannerMessierOnly { get; set; }
 
+    /// <summary>Download the weather forecast for the observing location from Open-Meteo.</summary>
+    public bool WeatherEnabled { get; set; } = true;
+
     /// <summary>When set (screenshot/demo runs), nothing is written to disk.</summary>
     [JsonIgnore]
     public bool ReadOnly { get; set; }

@@ -7,6 +7,7 @@ using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Catalog;
+using CelestronManager.Core.Weather;
 using static CelestronManager.Core.Astronomy.AstroMath;
 
 namespace CelestronManager.App.Sky;
@@ -34,6 +35,8 @@ public sealed class SkyView : Grid
     public static readonly DependencyProperty ShowDeepSkyProperty = Register(nameof(ShowDeepSky), true);
     public static readonly DependencyProperty ShowLabelsProperty = Register(nameof(ShowLabels), true);
     public static readonly DependencyProperty FollowTelescopeProperty = Register(nameof(FollowTelescope), false);
+    public static readonly DependencyProperty WeatherProperty = Register<WeatherForecast?>(nameof(Weather), null);
+    public static readonly DependencyProperty ShowWeatherProperty = Register(nameof(ShowWeather), true);
 
     public ObjectCatalog? Catalog { get => (ObjectCatalog?)GetValue(CatalogProperty); set => SetValue(CatalogProperty, value); }
     public ObserverLocation? Site { get => (ObserverLocation?)GetValue(SiteProperty); set => SetValue(SiteProperty, value); }
@@ -53,6 +56,10 @@ public sealed class SkyView : Grid
     /// <summary>Look where the telescope looks. Switched off when the user drags the view.</summary>
     public bool FollowTelescope { get => (bool)GetValue(FollowTelescopeProperty); set => SetValue(FollowTelescopeProperty, value); }
 
+    /// <summary>The forecast; the sky shows the clouds, rain, snow and fog forecast for the time shown.</summary>
+    public WeatherForecast? Weather { get => (WeatherForecast?)GetValue(WeatherProperty); set => SetValue(WeatherProperty, value); }
+    public bool ShowWeather { get => (bool)GetValue(ShowWeatherProperty); set => SetValue(ShowWeatherProperty, value); }
+
     /// <summary>Raised when the user clicks on an object.</summary>
     public event EventHandler<CelestialObject>? ObjectClicked;
 
@@ -71,6 +78,7 @@ public sealed class SkyView : Grid
 
     private readonly DrawingLayer _back = new();
     private readonly DrawingLayer _front = new();
+    private readonly DrawingLayer _precipitation = new();
     private readonly Viewport3D _viewport = new() { IsHitTestVisible = false, ClipToBounds = true };
     private readonly PerspectiveCamera _camera3D = new() { NearPlaneDistance = 0.05 };
     private readonly SkyCamera _cam = new();
@@ -96,6 +104,8 @@ public sealed class SkyView : Grid
     private readonly List<HitItem> _hits = [];
     private readonly List<LabelCandidate> _labels = [];
     private Point? _telescopeScreen, _selectedScreen;
+    private WeatherSample? _shownWeather;
+    private Color _fogColor;
 
     private readonly record struct CachedObject(FixedObject Object, Vec3 Equatorial, double Magnitude, bool HasMagnitude, bool IsStar, string? MessierId, string? StarName);
     private readonly record struct HitItem(double X, double Y, double Radius, CelestialObject Object, double Magnitude);
@@ -110,6 +120,7 @@ public sealed class SkyView : Grid
         _viewport.Children.Add(new ModelVisual3D { Content = BuildScene() });
         Children.Add(_back);
         Children.Add(_viewport);
+        Children.Add(_precipitation);
         Children.Add(_front);
 
         _timer.Tick += (_, _) => { RebuildGuide(); Invalidate(); };
@@ -120,6 +131,7 @@ public sealed class SkyView : Grid
     }
 
     private DateTime ChartTime => DateTime.UtcNow.AddHours(TimeOffsetHours);
+    private WeatherSample? WeatherAt(DateTime utc) => ShowWeather ? Weather?.At(utc) : null;
     private void Invalidate() => _dirty = _frontDirty = true;
 
     private Model3DGroup BuildScene()
@@ -274,12 +286,15 @@ public sealed class SkyView : Grid
             }
         }
 
+        bool weatherDirty = _dirty;
         if (_dirty)
         {
             _dirty = false;
             UpdateCamera();
             RenderBack();
         }
+        if (weatherDirty || WeatherPainter.IsAnimated(_shownWeather))
+            RenderPrecipitation(t.TotalSeconds);
         if (_frontDirty)
         {
             _frontDirty = false;
@@ -436,7 +451,15 @@ public sealed class SkyView : Grid
 
         var sunEq = SolarSystem.Compute(SolarSystemBody.Sun, utc, site).EquatorialOfDate;
         var sunHz = eqToHz.Transform(SkyVectors.FromEquatorial(sunEq));
-        var skyColor = SkyColor(AsinD(sunHz.Z));
+        double sunAlt = AsinD(sunHz.Z);
+        var skyColor = SkyColor(sunAlt);
+        var wx = _shownWeather = WeatherAt(utc);
+        if (wx is not null)
+        {
+            // An overcast sky is greyer.
+            byte grey = (byte)((skyColor.R + skyColor.G + skyColor.B) / 3 + 6);
+            skyColor = WeatherPainter.Lerp(skyColor, Color.FromRgb(grey, grey, (byte)Math.Min(255, grey + 6)), WeatherPainter.Cover(wx) * 0.6);
+        }
         var bg = new SolidColorBrush(skyColor);
         bg.Freeze();
         dc.DrawRectangle(bg, null, new Rect(0, 0, w, h));
@@ -462,9 +485,11 @@ public sealed class SkyView : Grid
         DrawCurve(dc, HorizonPen, Enumerable.Range(0, 181).Select(i => SkyCamera.ToScene(new HorizontalCoordinates(0, i * 2))));
 
         // Stars and deep-sky objects. Fainter objects appear as you zoom in.
-        double starLimit = 4.8 + 2.2 * zoom;
+        // Haze and thin high cloud make everything fainter.
+        double extinction = wx is null ? 0 : WeatherPainter.Extinction(wx);
+        double starLimit = 4.8 + 2.2 * zoom - extinction;
         double starLabelLimit = 2.6 + 1.8 * zoom;
-        double dsoLimit = 7.0 + 2.6 * zoom;
+        double dsoLimit = 7.0 + 2.6 * zoom - extinction * 1.3;
         double dsoLabelLimit = 4 + 2.6 * zoom;
         bool unknownMagDso = fov < 8;
         double margin = 20;
@@ -510,10 +535,13 @@ public sealed class SkyView : Grid
 
         // Sun, Moon and planets.
         var sunDir = SkyCamera.ToScene(sunHz);
+        double moonLight = 0;
+        var glows = new List<(Point At, double Radius, Color Color, double Strength)>();
         foreach (var body in _bodies)
         {
             var pos = SolarSystem.Compute(body.Body, utc, site);
             var hz = eqToHz.Transform(SkyVectors.FromEquatorial(pos.EquatorialOfDate));
+            if (body.Body == SolarSystemBody.Moon && hz.Z > 0) moonLight = pos.IlluminatedFraction * Math.Clamp(hz.Z * 4, 0, 1);
             if (hz.Z < -0.02) continue;
             var dir = SkyCamera.ToScene(hz);
             if (!_cam.ProjectDirection(dir, out var p)) continue;
@@ -525,10 +553,12 @@ public sealed class SkyView : Grid
                     r = Math.Max(7, pxPerDeg * 0.2666);
                     dc.DrawEllipse(SunHalo, null, p, r * 3.5, r * 3.5);
                     dc.DrawEllipse(BodyBrushes[body.Body], null, p, r, r);
+                    glows.Add((p, Math.Max(60, pxPerDeg * 14), Color.FromRgb(255, 245, 225), 0.75));
                     break;
                 case SolarSystemBody.Moon:
                     r = Math.Max(7, pxPerDeg * 0.259);
                     DrawMoon(dc, p, r, pos.IlluminatedFraction, dir, sunDir);
+                    glows.Add((p, Math.Max(45, pxPerDeg * 9), Color.FromRgb(225, 228, 235), 0.55 * pos.IlluminatedFraction));
                     break;
                 default:
                     r = Math.Clamp(2.6 + (1.5 - pos.Magnitude) * 0.7, 2.6, 6.5);
@@ -540,6 +570,21 @@ public sealed class SkyView : Grid
             }
             _hits.Add(new HitItem(p.X, p.Y, r, body, pos.Magnitude - 10)); // planets win ties
             _labels.Add(new LabelCandidate(body.Name, p.X, p.Y, r + 3, PlanetLabelBrush, 12.5, 100));
+        }
+
+        // Clouds over the sky. The Sun and Moon light up the clouds in front of them.
+        if (wx is not null)
+        {
+            var light = new WeatherPainter.Lighting(skyColor, sunAlt, moonLight);
+            WeatherPainter.DrawClouds(dc, _cam, wx, Weather!.DriftKm(utc), light, w, h);
+            double cover = WeatherPainter.Cover(wx);
+            foreach (var g in glows)
+            {
+                if (cover < 0.05) break;
+                var halo = MakeHalo(Color.FromArgb((byte)(255 * Math.Min(1, g.Strength * cover)), g.Color.R, g.Color.G, g.Color.B));
+                dc.DrawEllipse(halo, null, g.At, g.Radius, g.Radius);
+            }
+            _fogColor = WeatherPainter.OvercastColor(light, wx);
         }
 
         // Selected object.
@@ -699,6 +744,15 @@ public sealed class SkyView : Grid
         dc.DrawGeometry(MoonLit, null, lit);
     }
 
+    // --- weather layer: rain, snow and fog, over the 3D scene ---------------------------------------
+
+    private void RenderPrecipitation(double seconds)
+    {
+        using var dc = _precipitation.Open();
+        if (_shownWeather is { } wx && ActualWidth >= 20 && ActualHeight >= 20)
+            WeatherPainter.DrawPrecipitation(dc, wx, seconds, _fogColor, ActualWidth, ActualHeight);
+    }
+
     // --- front layer: labels and information, over the 3D scene -------------------------------------
 
     private void RenderFront()
@@ -762,7 +816,10 @@ public sealed class SkyView : Grid
         bool now = Math.Abs(TimeOffsetHours) < 1e-6;
         string when = utc.ToLocalTime().ToString("ddd d MMM  HH:mm", CultureInfo.CurrentCulture) +
                       (now ? "  (now)" : $"  ({TimeOffsetHours:+0.##;-0.##} h)");
-        DrawHud(dc, $"{when}     Field {_fov:0}°", new Point(6, 6), alignRight: false, alignBottom: false);
+        string top = $"{when}     Field {_fov:0}°";
+        if (ShowWeather && Weather is not null)
+            top += Environment.NewLine + (WeatherAt(utc) is { } wx ? WeatherFormat.SkyLine(wx) : "No weather forecast for this time");
+        DrawHud(dc, top, new Point(6, 6), alignRight: false, alignBottom: false);
         if (_mouse is { } mp)
         {
             var hz = SkyCamera.ToHorizontal(_cam.Unproject(mp));

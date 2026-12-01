@@ -5,6 +5,7 @@ A Windows desktop app for pointing a **Celestron Evolution** telescope (and othe
 - **Find object**: search about 13,700 objects: all Messier, NGC and IC objects, about 285 bright stars, the planets and the Moon. Search by name or designation (`M 31`, `NGC 7000`, `Vega`, `Ring Nebula`, `Saturn`).
 - **Tonight**: lists what is above your altitude limit right now, with magnitude, direction, rising or setting, when each object is highest, and how long it stays up.
 - **Sky view**: a 3D planetarium. You stand in a field behind a model of the telescope, which turns to where the mount points and shines a beam into the sky. The sky shows stars, planets, the Moon and Messier/NGC objects, and a dashed green line leads from the telescope to the selected object. Drag to look around, use the wheel to zoom, and click an object to select it. A time slider shows the sky up to 12 hours ahead or back.
+- **Weather**: an hourly forecast from [Open-Meteo](https://open-meteo.com) (free, no account) for your location: cloud cover by layer, precipitation, temperature and dew point, humidity, wind and visibility, with an observing rating per hour and the best dark window in the next 24 hours. The Sky view draws the forecast clouds (low, mid and high decks, drifting with the wind), rain, snow and fog for the time on its slider, and dims the stars for haze and thin cloud. The clouds show how much of the sky is covered, not where real clouds are. Turn the download off in Settings; the location is sent rounded to about 1 km.
 - **GoTo / Sync**: slew to the selected object, or correct the pointing on it.
 - **Manual slew**: hold the arrow buttons or arrow keys, with speeds 1–9. **Esc stops everything.**
 - **Alignment**: a list of bright alignment stars currently well placed, and the sync points the app is using.
@@ -69,6 +70,7 @@ Syncing again near an existing point (within 3°) replaces that point. After a G
 src/CelestronManager.Core     Astronomy, catalogue, mount protocols, simulators (no UI)
   Astronomy/                  Time, precession, alt-az transforms, Sun/Moon/planets
   Catalog/                    Object catalogue, search, Tonight planner
+  Weather/                    Open-Meteo client, hourly forecast, observing rating
   Mount/                      IMount, NexStarMount (hand controller), AuxMount (motors), AlignmentModel, transports
   Simulation/                 AuxSimulator, NexStarSimulator (TCP on localhost)
   Data/catalog.csv            Generated catalogue (embedded resource)
