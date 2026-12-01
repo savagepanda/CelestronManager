@@ -68,6 +68,17 @@ PROPER_NAMES = {
     "Bet Eri": "Cursa", "Bet Lyr": "Sheliak", "Gam Lyr": "Sulafat", "Alp Lyn": "Alsciaukat",
 }
 
+# OpenNGC splits Serpens into its two halves; use the IAU abbreviation for both.
+CONSTELLATION_FIXES = {"Se1": "Ser", "Se2": "Ser"}
+
+# BSC stars brighter than the limit that have no Bayer designation, so no constellation in the
+# Name column. Constellations from their positions.
+STAR_CONSTELLATIONS = {"3659": "Car", "3803": "Vel", "4050": "Car", "4140": "Car", "6630": "Sco"}
+
+# HR 5958 is T Coronae Borealis, a recurrent nova: the BSC gives its 1946 outburst magnitude (2.0),
+# but it normally sits near magnitude 10, so it is not a bright star.
+EXCLUDED_STARS = {"5958"}
+
 # OpenNGC type code -> app object kind.
 NGC_KINDS = {
     "G": "Galaxy", "GPair": "Galaxy", "GTrpl": "Galaxy", "GGroup": "Galaxy",
@@ -76,6 +87,13 @@ NGC_KINDS = {
     "SNR": "SupernovaRemnant", "DrkN": "DarkNebula", "*Ass": "StarCloud",
     "*": "Star", "**": "DoubleStar", "Nova": "Star", "Other": "Other",
 }
+
+
+IAU_CONSTELLATIONS = set(
+    "And Ant Aps Aqr Aql Ara Ari Aur Boo Cae Cam Cnc CVn CMa CMi Cap Car Cas Cen Cep Cet Cha Cir Col Com "
+    "CrA CrB Crv Crt Cru Cyg Del Dor Dra Equ Eri For Gem Gru Her Hor Hya Hyi Ind Lac Leo LMi Lep Lib Lup "
+    "Lyn Lyr Men Mic Mon Mus Nor Oct Oph Ori Pav Peg Per Phe Pic Psc PsA Pup Pyx Ret Sge Sgr Sco Scl Sct "
+    "Ser Sex Tau Tel Tri TrA Tuc UMa UMi Vel Vir Vol Vul".split())
 
 
 def sexa_to_float(text: str, sep: str) -> float:
@@ -137,7 +155,8 @@ def deep_sky_rows():
             for a in aliases + common:
                 if a not in all_aliases:
                     all_aliases.append(a)
-            rows.append([ident, name, kind, fmt(ra / 1.0, 6), fmt(dec, 5), mag, r["Const"], "|".join(all_aliases)])
+            const = CONSTELLATION_FIXES.get(r["Const"], r["Const"])
+            rows.append([ident, name, kind, fmt(ra, 6), fmt(dec, 5), mag, const, "|".join(all_aliases)])
     return rows, seen_messier
 
 
@@ -162,9 +181,11 @@ def star_rows():
         if vmag > STAR_MAG_LIMIT or not cols.get("RAJ2000", "").strip():
             continue
         hr = cols["HR"].strip()
+        if hr in EXCLUDED_STARS:
+            continue
         raw_name = cols["Name"].strip()
         bayer = re.sub(r"^\d+", "", raw_name)  # drop Flamsteed number
-        const = bayer[-3:] if len(bayer) >= 3 else ""
+        const = bayer[-3:] if len(bayer) >= 3 else STAR_CONSTELLATIONS.get(hr, "")
         proper = PROPER_NAMES.get(bayer)
         m = re.match(r"([A-Z][a-z]{1,2})\s*(\d?)\s*([A-Z][A-Za-z]{2})$", bayer)
         pretty = None
@@ -191,6 +212,9 @@ def star_rows():
 def main() -> int:
     dso, messier = deep_sky_rows()
     stars = star_rows()
+    unknown = sorted({r[6] for r in stars + dso} - IAU_CONSTELLATIONS)
+    if unknown:
+        print("WARNING: non-IAU constellation codes:", unknown)
     missing = sorted(set(f"M {i}" for i in range(1, 111)) - messier, key=lambda s: int(s[2:]))
     if missing:
         print("WARNING: Messier objects missing:", ", ".join(missing))
