@@ -4,7 +4,7 @@ A Windows desktop app for pointing a **Celestron Evolution** telescope (and othe
 
 - **Find object**: search about 13,700 objects: all Messier, NGC and IC objects, about 285 bright stars, the planets and the Moon. Search by name or designation (`M 31`, `NGC 7000`, `Vega`, `Ring Nebula`, `Saturn`).
 - **Tonight**: lists what is above your altitude limit right now, with magnitude, direction, rising or setting, when each object is highest, and how long it stays up.
-- **Sky view**: a planetarium chart of your sky with stars, planets, the Moon, and Messier/NGC objects. Drag to look around, use the wheel to zoom, and click an object to select it. The telescope's current pointing is marked. A time slider shows the sky up to 12 hours ahead or back. Beside the chart, a 3D view shows the telescope on its tripod, turned to where it points, with a beam to the sky and a guide line to the selected target.
+- **Sky view**: a 3D planetarium. You stand in a field behind a model of the telescope, which turns to where the mount points and shines a beam into the sky. The sky shows stars, planets, the Moon and Messier/NGC objects, and a dashed green line leads from the telescope to the selected object. Drag to look around, use the wheel to zoom, and click an object to select it. A time slider shows the sky up to 12 hours ahead or back.
 - **GoTo / Sync**: slew to the selected object, or correct the pointing on it.
 - **Manual slew**: hold the arrow buttons or arrow keys, with speeds 1–9. **Esc stops everything.**
 - **Alignment**: a list of bright alignment stars currently well placed, and the sync points the app is using.

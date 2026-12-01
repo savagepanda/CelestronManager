@@ -9,18 +9,20 @@ public sealed class MeshBuilder
     private readonly Point3DCollection _positions = [];
     private readonly Vector3DCollection _normals = [];
     private readonly Int32Collection _indices = [];
+    private readonly PointCollection _texture = [];
 
     public MeshGeometry3D ToMesh()
     {
-        var mesh = new MeshGeometry3D { Positions = _positions, Normals = _normals, TriangleIndices = _indices };
+        var mesh = new MeshGeometry3D { Positions = _positions, Normals = _normals, TriangleIndices = _indices, TextureCoordinates = _texture };
         mesh.Freeze();
         return mesh;
     }
 
-    private int Vertex(Point3D p, Vector3D n)
+    private int Vertex(Point3D p, Vector3D n, System.Windows.Point texture = default)
     {
         _positions.Add(p);
         _normals.Add(n);
+        _texture.Add(texture);
         return _positions.Count - 1;
     }
 
@@ -60,8 +62,9 @@ public sealed class MeshBuilder
         {
             double t = 2 * Math.PI * i / segments;
             var dir = u * Math.Cos(t) + v * Math.Sin(t);
-            Vertex(p0 + dir * r0, dir);
-            Vertex(p1 + dir * r1, dir);
+            // Texture v runs from 0 at p0 to 1 at p1 (used for gradients along the axis).
+            Vertex(p0 + dir * r0, dir, new System.Windows.Point((double)i / segments, 0));
+            Vertex(p1 + dir * r1, dir, new System.Windows.Point((double)i / segments, 1));
         }
         for (int i = 0; i < segments; i++)
         {

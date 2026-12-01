@@ -37,10 +37,11 @@ public partial class MainWindow : Window
     // --- sky view ---------------------------------------------------------------------------
 
     private void Sky_ObjectClicked(object? sender, CelestialObject obj) => ViewModel.SelectObject(obj);
-    private void SkyCenterSelected_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.CenterOnSelected(); }
-    private void SkyCenterTelescope_Click(object sender, RoutedEventArgs e) => Sky.CenterOnTelescope();
-    private void SkyWholeSky_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.ShowWholeSky(); }
-    private void SkyHorizon_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.ShowHorizon(); }
+    private void SkyLookSelected_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.LookAtSelected(); }
+    private void SkyLookTelescope_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.LookAtTelescope(); }
+    private void SkyLookUp_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.LookUp(); }
+    private void SkyHorizon_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.LookAtHorizon(); }
+    private void SkyReset_Click(object sender, RoutedEventArgs e) => Sky.ResetCamera();
     private void SkyNow_Click(object sender, RoutedEventArgs e) => SkyTime.Value = 0;
 
     private static (MountAxis axis, int direction)? Direction(object? tag) => tag switch

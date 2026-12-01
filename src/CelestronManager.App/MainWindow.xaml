@@ -263,13 +263,14 @@
                                 <CheckBox x:Name="SkyEq" Content="RA/Dec grid" Margin="0,0,10,0" />
                                 <CheckBox x:Name="SkyDeep" Content="Deep sky" IsChecked="True" Margin="0,0,10,0" />
                                 <CheckBox x:Name="SkyLabels" Content="Labels" IsChecked="True" Margin="0,0,10,0" />
-                                <CheckBox x:Name="SkyFollow" Content="Follow telescope" Margin="0,0,14,0"
-                                          IsEnabled="{Binding IsConnected}" />
-                                <Button Content="Selected" Click="SkyCenterSelected_Click" Margin="0,0,6,0" ToolTip="Centre the chart on the selected object" />
-                                <Button Content="Telescope" Click="SkyCenterTelescope_Click" Margin="0,0,6,0" ToolTip="Centre the chart on where the telescope points"
+                                <CheckBox x:Name="SkyFollow" Content="Follow telescope" Margin="0,0,14,0" IsEnabled="{Binding IsConnected}"
+                                          ToolTip="Look where the telescope is pointing" />
+                                <Button Content="Selected" Click="SkyLookSelected_Click" Margin="0,0,6,0" ToolTip="Look at the selected object" />
+                                <Button Content="Telescope" Click="SkyLookTelescope_Click" Margin="0,0,6,0" ToolTip="Look where the telescope points"
                                         IsEnabled="{Binding IsConnected}" />
-                                <Button Content="Whole sky" Click="SkyWholeSky_Click" Margin="0,0,6,0" ToolTip="Look straight up at the whole sky" />
-                                <Button Content="Horizon" Click="SkyHorizon_Click" Margin="0,0,14,0" ToolTip="Look towards the horizon" />
+                                <Button Content="Look up" Click="SkyLookUp_Click" Margin="0,0,6,0" ToolTip="Look high up in the sky" />
+                                <Button Content="Horizon" Click="SkyHorizon_Click" Margin="0,0,6,0" ToolTip="Look towards the horizon" />
+                                <Button Content="Reset zoom" Click="SkyReset_Click" Margin="0,0,14,0" ToolTip="Default field of view and camera distance" />
                                 <TextBlock Text="Time" Style="{StaticResource Label}" />
                                 <Slider x:Name="SkyTime" Width="150" Minimum="-12" Maximum="12" SmallChange="0.25" LargeChange="1"
                                         IsSnapToTickEnabled="True" TickFrequency="0.25" VerticalAlignment="Center"
@@ -279,38 +280,20 @@
                                 <Button Content="Now" Click="SkyNow_Click" />
                             </WrapPanel>
                             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Help}" Margin="0,6,0,0"
-                                       Text="Sky: drag to look around, wheel to zoom, click an object to select it (then GoTo), double-click to centre. 3D: drag to orbit, wheel to zoom, double-click to reset." />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" MinWidth="300" />
-                                    <ColumnDefinition Width="8" />
-                                    <ColumnDefinition Width="380" MinWidth="220" />
-                                </Grid.ColumnDefinitions>
-                                <Border CornerRadius="6" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}">
-                                    <sky:SkyChart x:Name="Sky" ObjectClicked="Sky_ObjectClicked"
-                                                  Catalog="{Binding Catalog}" Site="{Binding Site}"
-                                                  SelectedObject="{Binding SelectedObject.Object}"
-                                                  TelescopePosition="{Binding TelescopePosition}"
-                                                  TimeOffsetHours="{Binding Value, ElementName=SkyTime}"
-                                                  ShowAltAzGrid="{Binding IsChecked, ElementName=SkyAltAz}"
-                                                  ShowEquatorialGrid="{Binding IsChecked, ElementName=SkyEq}"
-                                                  ShowDeepSky="{Binding IsChecked, ElementName=SkyDeep}"
-                                                  ShowLabels="{Binding IsChecked, ElementName=SkyLabels}"
-                                                  FollowTelescope="{Binding IsChecked, ElementName=SkyFollow}" />
-                                </Border>
-                                <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent" />
-                                <Border Grid.Column="2" CornerRadius="6" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}">
-                                    <Grid>
-                                        <sky:TelescopeScene Catalog="{Binding Catalog}" Site="{Binding Site}"
-                                                            Target="{Binding SelectedObject.Object}"
-                                                            TelescopePosition="{Binding TelescopePosition}"
-                                                            IsSlewing="{Binding IsSlewing}"
-                                                            FollowTelescope="{Binding IsChecked, ElementName=Scene3DFollow}" />
-                                        <CheckBox x:Name="Scene3DFollow" Content="Camera follows telescope" IsChecked="True"
-                                                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,10,0" />
-                                    </Grid>
-                                </Border>
-                            </Grid>
+                                       Text="Drag to look around, wheel to zoom, Ctrl+wheel to move the camera nearer or further from the telescope. Click an object to select it (then GoTo), double-click to look there." />
+                            <Border CornerRadius="6" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}">
+                                <sky:SkyView x:Name="Sky" ObjectClicked="Sky_ObjectClicked"
+                                             Catalog="{Binding Catalog}" Site="{Binding Site}"
+                                             SelectedObject="{Binding SelectedObject.Object}"
+                                             TelescopePosition="{Binding TelescopePosition}"
+                                             IsSlewing="{Binding IsSlewing}"
+                                             TimeOffsetHours="{Binding Value, ElementName=SkyTime}"
+                                             ShowAltAzGrid="{Binding IsChecked, ElementName=SkyAltAz}"
+                                             ShowEquatorialGrid="{Binding IsChecked, ElementName=SkyEq}"
+                                             ShowDeepSky="{Binding IsChecked, ElementName=SkyDeep}"
+                                             ShowLabels="{Binding IsChecked, ElementName=SkyLabels}"
+                                             FollowTelescope="{Binding IsChecked, ElementName=SkyFollow}" />
+                            </Border>
                         </DockPanel>
                     </TabItem>
 
