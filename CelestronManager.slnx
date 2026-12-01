@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CelestronManager.App/CelestronManager.App.csproj" />
+    <Project Path="src/CelestronManager.Core/CelestronManager.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CelestronManager.Tests/CelestronManager.Tests.csproj" />
+  </Folder>
+</Solution>

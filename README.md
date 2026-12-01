@@ -1,0 +1,106 @@
+# Celestron Manager
+
+A Windows desktop app for pointing a **Celestron Evolution** telescope (and other NexStar / AUX-bus Celestron mounts) at objects in the night sky.
+
+- **Find object**: search about 13,700 objects: all Messier, NGC and IC objects, about 285 bright stars, the planets and the Moon. Search by name or designation (`M 31`, `NGC 7000`, `Vega`, `Ring Nebula`, `Saturn`).
+- **Tonight**: lists what is above your altitude limit right now, with magnitude, direction, rising or setting, when each object is highest, and how long it stays up.
+- **GoTo / Sync**: slew to the selected object, or correct the pointing on it.
+- **Manual slew**: hold the arrow buttons or arrow keys, with speeds 1–9. **Esc stops everything.**
+- **Alignment**: a list of bright alignment stars currently well placed, and the sync points the app is using.
+- **Night mode**: the whole window turns dim red to protect your dark adaptation.
+- **Simulators**: built-in simulated mounts, so you can try everything indoors.
+
+## Running
+
+Requires the .NET 10 SDK on Windows.
+
+```powershell
+dotnet run --project src/CelestronManager.App
+```
+
+```powershell
+dotnet test
+```
+
+On first start, open **Settings**, enter your latitude and longitude (longitude is **east-positive**, so the Americas are negative), and press **Save**. The time comes from the PC clock and time zone.
+
+## Connecting
+
+| Option | When to use it | Pointing model |
+|---|---|---|
+| **Evolution WiFi (built-in)** | Join the mount's `CELESTRON-xx` WiFi network (direct mode, host `1.2.3.4`, port `2000`), or use the mount's address on your home network. Close SkyPortal first: the mount accepts only one app. | This app (see below) |
+| **Hand controller USB / serial** | USB cable to the NexStar+ hand controller, 9600 baud. Align with the hand controller as usual (SkyAlign etc.). | Hand controller |
+| **AUX / PC port on the mount** | Serial cable to the mount's AUX/PC port, 19200 baud. | This app |
+| **NexStar protocol over TCP** | A serial-to-WiFi bridge on the hand controller, such as SkyFi (port 4030). | Hand controller |
+| **Simulator – Evolution WiFi / hand controller** | Testing without a telescope. | – |
+
+### Aligning in WiFi / AUX mode
+
+Over WiFi the app talks straight to the motor controllers. They only know their own shaft angles, so the app builds its own pointing model:
+
+1. Open the **Alignment** tab and pick a bright star from the list.
+2. Use the arrow pad to centre it in the eyepiece. Use a high speed to get close, then speed 2–3 to centre it.
+3. Press **Sync**. One star is enough to start GoTo; this assumes a level tripod.
+4. Sync on a 2nd and 3rd star, ideally 90° or more apart in azimuth. With 2 stars the model also corrects for tripod tilt. With 3 or more it fits all of them by least squares, detects which way the azimuth motor turns, and reports the RMS error.
+
+Syncing again near an existing point (within 3°) replaces that point. After a GoTo or a manual slew the app tracks the target for an alt-az mount by updating the motor rates every second.
+
+## Safety
+
+- GoTo refuses targets below the **Lowest GoTo altitude** setting.
+- GoTo to the **Sun** asks you to confirm that a full-aperture solar filter is fitted. GoTo to anything within 20° of the Sun in daytime also asks first. **Never look at the Sun without a proper solar filter.**
+- Disconnecting or closing the app stops the motors.
+- Night mode does not affect Windows' own message boxes, which still appear in normal colours.
+
+## Status: what has been verified
+
+- Astronomy code is checked against worked examples in Meeus, *Astronomical Algorithms*: sidereal time, precession, alt-az conversion, and Sun / Moon / Venus positions.
+- Both protocols are exercised end-to-end against the built-in simulators. That covers connect, sync on 3 stars with a tilted, offset mount, GoTo, tracking, manual slewing, and stop.
+- **Not yet tested on a real telescope.** The AUX command codes, the 24-bit position format, and the guide-rate units (1/1024 arcsec/s) follow the INDI `celestronaux` driver. On the first night, try a GoTo at low speed with a hand near the power switch. If the arrow buttons move the wrong way, use the *Reverse* options in Settings.
+
+## Project layout
+
+```
+src/CelestronManager.Core     Astronomy, catalogue, mount protocols, simulators (no UI)
+  Astronomy/                  Time, precession, alt-az transforms, Sun/Moon/planets
+  Catalog/                    Object catalogue, search, Tonight planner
+  Mount/                      IMount, NexStarMount (hand controller), AuxMount (motors), AlignmentModel, transports
+  Simulation/                 AuxSimulator, NexStarSimulator (TCP on localhost)
+  Data/catalog.csv            Generated catalogue (embedded resource)
+src/CelestronManager.App      WPF UI (MVVM, Fluent dark theme, night-vision shader)
+tests/CelestronManager.Tests  xUnit tests
+tools/build_catalog.py        Rebuilds Data/catalog.csv from the raw catalogues
+```
+
+### Rebuilding the catalogue
+
+```powershell
+mkdir data/raw
+```
+
+```powershell
+curl.exe -L -o data/raw/NGC.csv https://raw.githubusercontent.com/mattiaverga/OpenNGC/master/database_files/NGC.csv
+```
+
+```powershell
+curl.exe -L -o data/raw/addendum.csv https://raw.githubusercontent.com/mattiaverga/OpenNGC/master/database_files/addendum.csv
+```
+
+```powershell
+curl.exe -g -L -o data/raw/bsc5.tsv "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=V/50&-out=HR,Name,RAJ2000,DEJ2000,Vmag&Vmag=<3.5&-out.max=2000"
+```
+
+```powershell
+python -I tools/build_catalog.py
+```
+
+### Developer aid
+
+`CelestronManager.App.exe --screenshot out.png [--tab N] [--sim] [--night]` renders the window to a PNG and exits. In this mode settings are never saved.
+
+## Data credits
+
+- Deep-sky objects: [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga, CC-BY-SA-4.0.
+- Stars: Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991), via VizieR (V/50).
+- Sun, Moon and planets: Paul Schlyter, *How to compute planetary positions*, accurate to about 1–2′.
+- AUX protocol details: the INDI `celestronaux` driver.

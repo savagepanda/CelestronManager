@@ -1,0 +1,644 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using CelestronManager.Core.Astronomy;
+using CelestronManager.Core.Catalog;
+using CelestronManager.Core.Mount;
+using CelestronManager.Core.Simulation;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CelestronManager.App.ViewModels;
+
+public partial class MainViewModel : ObservableObject
+{
+    private readonly AppSettings _settings;
+    private readonly DispatcherTimer _statusTimer;
+    private readonly DispatcherTimer _clockTimer;
+    private IMount? _mount;
+    private IAsyncDisposable? _simulator;
+    private bool _polling;
+    private int _pollFailures;
+    private readonly HashSet<MountAxis> _movingAxes = [];
+
+    public MainViewModel(AppSettings settings)
+    {
+        _settings = settings;
+        Catalog = ObjectCatalog.LoadEmbedded();
+
+        _selectedConnection = ConnectionOptions.First(o => o.Kind == settings.Connection);
+        _host = settings.Host;
+        _port = settings.Port.ToString(CultureInfo.InvariantCulture);
+        _serialPort = settings.SerialPort;
+        _slewRate = settings.SlewRate;
+        _latitudeText = settings.LatitudeDeg.ToString("0.0000", CultureInfo.InvariantCulture);
+        _longitudeText = settings.LongitudeDeg.ToString("0.0000", CultureInfo.InvariantCulture);
+        _elevationText = settings.ElevationM.ToString("0", CultureInfo.InvariantCulture);
+        _minGotoAltitude = settings.MinGotoAltitudeDeg;
+        _reverseAzimuthButtons = settings.ReverseAzimuthButtons;
+        _reverseAltitudeButtons = settings.ReverseAltitudeButtons;
+        _nightMode = settings.NightMode;
+        _plannerMinAltitude = settings.PlannerMinAltitudeDeg;
+        _plannerMagnitudeLimit = settings.PlannerMagnitudeLimit;
+        _plannerMessierOnly = settings.PlannerMessierOnly;
+        RefreshSerialPorts();
+
+        _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _statusTimer.Tick += async (_, _) => await PollStatusAsync();
+        _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _clockTimer.Tick += (_, _) => UpdateClock();
+        _clockTimer.Start();
+        UpdateClock();
+
+        RefreshTonight();
+        RefreshAlignmentStars();
+        UpdateSearchResults();
+        AddLog($"Loaded {Catalog.Objects.Count:N0} objects.");
+        if (!settings.LocationConfirmed)
+            AddLog("Set your observing location on the Settings tab - positions depend on it.", isError: true);
+    }
+
+    public ObjectCatalog Catalog { get; }
+    public ObserverLocation Site => new(_settings.LatitudeDeg, _settings.LongitudeDeg, _settings.ElevationM);
+    public bool LocationNeedsSetting => !_settings.LocationConfirmed;
+
+    // --- connection ---------------------------------------------------------------------
+
+    public IReadOnlyList<ConnectionOption> ConnectionOptions => ConnectionOption.All;
+    public ObservableCollection<string> SerialPorts { get; } = [];
+
+    [ObservableProperty] private ConnectionOption _selectedConnection;
+    [ObservableProperty] private string _host;
+    [ObservableProperty] private string _port;
+    [ObservableProperty] private string _serialPort;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanConnect), nameof(IsAuxConnection))]
+    private bool _isConnected;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanConnect))]
+    private bool _isBusy;
+
+    [ObservableProperty] private string _connectionStatus = "Not connected";
+
+    public bool CanConnect => !IsConnected && !IsBusy;
+    public bool IsAuxConnection => _mount is AuxMount;
+
+    partial void OnSelectedConnectionChanged(ConnectionOption value)
+    {
+        if (value.Kind == ConnectionKind.WifiAux && Port == "4030") { Host = AuxMount.DefaultWifiHost; Port = "2000"; }
+        if (value.Kind == ConnectionKind.NexStarTcp && Port == "2000") { Host = "1.2.3.4"; Port = "4030"; }
+    }
+
+    [RelayCommand]
+    private void RefreshSerialPorts()
+    {
+        SerialPorts.Clear();
+        foreach (var p in SerialTransport.AvailablePorts()) SerialPorts.Add(p);
+        if (SerialPorts.Count > 0 && !SerialPorts.Contains(SerialPort)) SerialPort = SerialPorts[0];
+    }
+
+    [RelayCommand]
+    private async Task ConnectAsync()
+    {
+        if (IsConnected) return;
+        IsBusy = true;
+        ConnectionStatus = "Connecting...";
+        try
+        {
+            _mount = await CreateMountAsync();
+            _mount.ConnectionLost += OnConnectionLost;
+            if (_mount is AuxMount aux)
+            {
+                aux.MinGotoAltitudeDeg = MinGotoAltitude;
+                aux.Log += (_, msg) => Application.Current.Dispatcher.BeginInvoke(() => AddLog(msg, msg.Contains("failed")));
+            }
+            await _mount.ConnectAsync(Timeout(15));
+            IsConnected = true;
+            ConnectionStatus = "Connected";
+            AddLog($"Connected: {_mount.Description}");
+            if (_mount is AuxMount)
+                AddLog("WiFi/AUX mode: centre a bright star, select it and press Sync (Alignment tab) before using GoTo.");
+            SaveConnectionSettings();
+            _pollFailures = 0;
+            _statusTimer.Start();
+            await PollStatusAsync();
+            OnPropertyChanged(nameof(IsAuxConnection));
+            RefreshSyncPoints();
+        }
+        catch (Exception ex)
+        {
+            AddLog($"Connection failed: {ex.Message}", isError: true);
+            ConnectionStatus = "Not connected";
+            await CleanupMountAsync();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task<IMount> CreateMountAsync()
+    {
+        Func<ObserverLocation> site = () => Site;
+        int port = int.TryParse(Port, out int p) ? p : AuxMount.DefaultWifiPort;
+        switch (SelectedConnection.Kind)
+        {
+            case ConnectionKind.WifiAux:
+                return new AuxMount(new TcpTransport(Host.Trim(), port), site);
+            case ConnectionKind.NexStarTcp:
+                return new NexStarMount(new TcpTransport(Host.Trim(), port), site);
+            case ConnectionKind.HandControllerUsb:
+                return new NexStarMount(new SerialTransport(SerialPort, NexStarMount.DefaultBaudRate), site);
+            case ConnectionKind.AuxSerial:
+                return new AuxMount(new SerialTransport(SerialPort, AuxMount.DefaultSerialBaudRate), site);
+            case ConnectionKind.SimulatorAux:
+            {
+                var sim = new AuxSimulator();
+                sim.Start();
+                _simulator = sim;
+                await Task.Yield();
+                return new AuxMount(new TcpTransport("127.0.0.1", sim.Port), site);
+            }
+            case ConnectionKind.SimulatorHandController:
+            {
+                var sim = new NexStarSimulator();
+                sim.Start();
+                _simulator = sim;
+                return new NexStarMount(new TcpTransport("127.0.0.1", sim.Port), site);
+            }
+            default:
+                throw new InvalidOperationException("Unknown connection type.");
+        }
+    }
+
+    [RelayCommand]
+    private async Task DisconnectAsync()
+    {
+        IsBusy = true;
+        await CleanupMountAsync();
+        AddLog("Disconnected.");
+        IsBusy = false;
+    }
+
+    private void OnConnectionLost(object? sender, Exception ex)
+    {
+        Application.Current.Dispatcher.BeginInvoke(async () =>
+        {
+            if (!ReferenceEquals(sender, _mount)) return;
+            AddLog($"Connection lost: {ex.Message}", isError: true);
+            await CleanupMountAsync();
+        });
+    }
+
+    private async Task CleanupMountAsync()
+    {
+        _statusTimer.Stop();
+        var mount = _mount;
+        _mount = null;
+        if (mount is not null)
+        {
+            mount.ConnectionLost -= OnConnectionLost;
+            try { await mount.DisposeAsync(); } catch (Exception) { }
+        }
+        if (_simulator is not null)
+        {
+            await _simulator.DisposeAsync();
+            _simulator = null;
+        }
+        IsConnected = false;
+        ConnectionStatus = "Not connected";
+        MountState = "-";
+        MountRa = MountDec = MountAlt = MountAz = "-";
+        AlignmentInfo = "";
+        OnPropertyChanged(nameof(IsAuxConnection));
+        SyncPoints.Clear();
+    }
+
+    /// <summary>Developer aid used by the --screenshot option: connect to the simulator and show some activity.</summary>
+    public async Task ConnectToSimulatorForDemoAsync()
+    {
+        SelectedConnection = ConnectionOptions.First(o => o.Kind == ConnectionKind.SimulatorAux);
+        await ConnectAsync();
+        if (AlignmentStars.Count > 0)
+        {
+            SelectedObject = AlignmentStars[0];
+            await SyncAsync();
+        }
+        SelectedObject = SearchResults.FirstOrDefault(r => r.Id == "M 31") ?? SearchResults.FirstOrDefault();
+    }
+
+    public async Task ShutdownAsync()
+    {
+        _clockTimer.Stop();
+        await CleanupMountAsync();
+    }
+
+    private void SaveConnectionSettings()
+    {
+        _settings.Connection = SelectedConnection.Kind;
+        _settings.Host = Host.Trim();
+        if (int.TryParse(Port, out int p)) _settings.Port = p;
+        _settings.SerialPort = SerialPort;
+        _settings.Save();
+    }
+
+    private static CancellationToken Timeout(int seconds) => new CancellationTokenSource(TimeSpan.FromSeconds(seconds)).Token;
+
+    // --- status -------------------------------------------------------------------------
+
+    [ObservableProperty] private string _mountRa = "-";
+    [ObservableProperty] private string _mountDec = "-";
+    [ObservableProperty] private string _mountAlt = "-";
+    [ObservableProperty] private string _mountAz = "-";
+    [ObservableProperty] private string _mountState = "-";
+    [ObservableProperty] private string _alignmentInfo = "";
+    [ObservableProperty] private bool _isTracking;
+    [ObservableProperty] private string _localTime = "";
+    [ObservableProperty] private string _siderealTime = "";
+    [ObservableProperty] private string _skyCondition = "";
+    private bool _suppressTrackingSet;
+
+    private void UpdateClock()
+    {
+        var now = DateTime.UtcNow;
+        LocalTime = now.ToLocalTime().ToString("HH:mm:ss");
+        SiderealTime = TimeSpan.FromHours(Transforms.LocalSiderealDeg(now, Site.LongitudeDeg) / 15).ToString(@"hh\:mm\:ss");
+        if (now.Second % 30 == 0 || SkyCondition.Length == 0)
+        {
+            SkyCondition = TonightPlanner.GetSkyCondition(Site, now) switch
+            {
+                Core.Catalog.SkyCondition.Daylight => "Daylight",
+                Core.Catalog.SkyCondition.CivilTwilight => "Civil twilight",
+                Core.Catalog.SkyCondition.NauticalTwilight => "Nautical twilight",
+                Core.Catalog.SkyCondition.AstronomicalTwilight => "Astronomical twilight",
+                _ => "Dark sky",
+            };
+        }
+    }
+
+    private async Task PollStatusAsync()
+    {
+        if (_polling || _mount is null) return;
+        _polling = true;
+        try
+        {
+            var s = await _mount.GetStatusAsync(Timeout(8));
+            _pollFailures = 0;
+            MountRa = AstroMath.FormatHours(s.Position.RaHours);
+            MountDec = AstroMath.FormatDegrees(s.Position.DecDeg);
+            MountAlt = AstroMath.FormatDegrees(s.Horizontal.AltDeg);
+            MountAz = $"{AstroMath.FormatDegrees(s.Horizontal.AzDeg, signed: false)} {HorizontalCoordinates.CompassPoint(s.Horizontal.AzDeg)}";
+            MountState = s.IsSlewing ? "Slewing" : s.IsTracking ? "Tracking" : "Stopped";
+            AlignmentInfo = s.AlignmentInfo;
+            _suppressTrackingSet = true;
+            IsTracking = s.IsTracking || (s.IsSlewing && IsTracking);
+            _suppressTrackingSet = false;
+            ConnectionStatus = "Connected";
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or IOException or InvalidOperationException or FormatException)
+        {
+            if (++_pollFailures == 3) AddLog($"Telescope is not responding: {ex.Message}", isError: true);
+            ConnectionStatus = "Not responding...";
+        }
+        finally
+        {
+            _polling = false;
+        }
+    }
+
+    partial void OnIsTrackingChanged(bool value)
+    {
+        if (_suppressTrackingSet || _mount is null) return;
+        _ = RunMountActionAsync(m => m.SetTrackingAsync(value, Timeout(5)), value ? "Tracking on." : "Tracking off.");
+    }
+
+    // --- manual slewing -------------------------------------------------------------------
+
+    [ObservableProperty] private int _slewRate;
+    [ObservableProperty] private bool _reverseAzimuthButtons;
+    [ObservableProperty] private bool _reverseAltitudeButtons;
+
+    partial void OnSlewRateChanged(int value) { _settings.SlewRate = value; _settings.Save(); }
+
+    /// <summary>Called by the arrow buttons/keys. direction: +1 up/right, -1 down/left.</summary>
+    public async Task StartMoveAsync(MountAxis axis, int direction)
+    {
+        if (_mount is null || !_movingAxes.Add(axis)) return;
+        bool reverse = axis == MountAxis.Azimuth ? ReverseAzimuthButtons : ReverseAltitudeButtons;
+        int rate = direction * SlewRate * (reverse ? -1 : 1);
+        await RunMountActionAsync(m => m.MoveAxisAsync(axis, rate, Timeout(5)), null);
+    }
+
+    public async Task StopMoveAsync(MountAxis axis)
+    {
+        if (_mount is null || !_movingAxes.Remove(axis)) return;
+        await RunMountActionAsync(m => m.MoveAxisAsync(axis, 0, Timeout(5)), null);
+    }
+
+    [RelayCommand]
+    private async Task AbortAsync()
+    {
+        _movingAxes.Clear();
+        await RunMountActionAsync(m => m.AbortAsync(Timeout(5)), "Stopped.");
+    }
+
+    // --- selected object / GoTo / Sync ------------------------------------------------------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    private ObjectRow? _selectedObject;
+
+    [ObservableProperty] private string _selectedTitle = "Nothing selected";
+    [ObservableProperty] private string _selectedDetails = "Pick an object from Search, Tonight or Alignment.";
+
+    public bool HasSelection => SelectedObject is not null;
+
+    partial void OnSelectedObjectChanged(ObjectRow? value) => UpdateSelectedDetails();
+
+    private void UpdateSelectedDetails()
+    {
+        if (SelectedObject is null)
+        {
+            SelectedTitle = "Nothing selected";
+            SelectedDetails = "Pick an object from Search, Tonight or Alignment.";
+            return;
+        }
+        var obj = SelectedObject.Object;
+        var now = DateTime.UtcNow;
+        var v = TonightPlanner.Evaluate(obj, Site, now, MinGotoAltitude);
+        var eqNow = obj.GetPositionOfDate(now, Site);
+        var lines = new List<string>
+        {
+            $"{CelestialObject.KindLabel(obj.Kind)}{(obj.Constellation.Length > 0 ? " in " + obj.Constellation : "")}" +
+            (v.Magnitude is { } m ? $", magnitude {m:0.0}" : ""),
+        };
+        if (obj is FixedObject f) lines.Add($"J2000  RA {AstroMath.FormatHours(f.J2000.RaHours)}   Dec {AstroMath.FormatDegrees(f.J2000.DecDeg)}");
+        lines.Add($"Now    RA {AstroMath.FormatHours(eqNow.RaHours)}   Dec {AstroMath.FormatDegrees(eqNow.DecDeg)}");
+        lines.Add($"Altitude {v.Horizontal.AltDeg:0.0}°, azimuth {v.Horizontal.AzDeg:0.0}° ({HorizontalCoordinates.CompassPoint(v.Horizontal.AzDeg)})" +
+                  (v.Horizontal.AltDeg < 0 ? "  - below the horizon" : v.Rising ? ", rising" : ", setting"));
+        lines.Add($"Highest at {v.TransitUtc.ToLocalTime():HH:mm} (altitude {v.TransitAltitudeDeg:0}°)");
+        if (obj is SolarSystemObject ss && ss.Body != SolarSystemBody.Sun)
+            lines.Add($"{SolarSystem.Compute(ss.Body, now, Site).IlluminatedFraction * 100:0}% illuminated");
+        var aliases = obj.Aliases.Where(a => a != obj.Id && a != obj.Name).Take(5).ToList();
+        if (aliases.Count > 0) lines.Add("Also: " + string.Join(", ", aliases));
+        SelectedTitle = obj.DisplayName;
+        SelectedDetails = string.Join(Environment.NewLine, lines);
+    }
+
+    [RelayCommand]
+    private async Task GotoAsync()
+    {
+        if (SelectedObject is null) return;
+        if (_mount is null) { AddLog("Connect to the telescope first.", isError: true); return; }
+        var obj = SelectedObject.Object;
+        var now = DateTime.UtcNow;
+        var hz = obj.GetHorizontal(now, Site);
+        if (hz.AltDeg < MinGotoAltitude)
+        {
+            MessageBox.Show($"{obj.DisplayName} is at altitude {hz.AltDeg:0.0}°, below the GoTo limit of {MinGotoAltitude:0}°.",
+                "Below the horizon", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (!ConfirmSunSafety(obj, now)) return;
+
+        var target = obj.GetPositionOfDate(now, Site);
+        await RunMountActionAsync(m => m.GotoAsync(target, Timeout(10)), $"Slewing to {obj.DisplayName}...");
+    }
+
+    private bool ConfirmSunSafety(CelestialObject obj, DateTime utc)
+    {
+        var sun = new SolarSystemObject(SolarSystemBody.Sun);
+        var sunHz = sun.GetHorizontal(utc, Site);
+        if (obj.Kind == ObjectKind.Sun)
+        {
+            return MessageBox.Show(
+                "DANGER: Never look at the Sun through the telescope or finder without a certified full-aperture solar filter. " +
+                "Permanent eye damage and damage to the telescope can occur instantly.\n\n" +
+                "Is a proper solar filter securely fitted to the front of the telescope, and the finder covered?",
+                "Solar safety", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+        }
+        double sep = obj.GetHorizontal(utc, Site).SeparationTo(sunHz);
+        if (sunHz.AltDeg > -1 && sep < 20)
+        {
+            return MessageBox.Show(
+                $"{obj.DisplayName} is only {sep:0}° from the Sun, which is above the horizon. The telescope could swing across " +
+                "or near the Sun on the way.\n\nContinue only if the telescope has a solar filter fitted. Continue?",
+                "Near the Sun", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+        }
+        return true;
+    }
+
+    [RelayCommand]
+    private async Task SyncAsync()
+    {
+        if (SelectedObject is null || _mount is null) return;
+        var obj = SelectedObject.Object;
+        var target = obj.GetPositionOfDate(DateTime.UtcNow, Site);
+        await RunMountActionAsync(m => m.SyncAsync(target, Timeout(10)), $"Synced on {obj.DisplayName}.");
+        RefreshSyncPoints();
+        await PollStatusAsync();
+    }
+
+    private async Task RunMountActionAsync(Func<IMount, Task> action, string? successMessage)
+    {
+        var mount = _mount;
+        if (mount is null) return;
+        try
+        {
+            await action(mount);
+            if (successMessage is not null) AddLog(successMessage);
+        }
+        catch (InvalidOperationException ex)
+        {
+            AddLog(ex.Message, isError: true);
+            MessageBox.Show(ex.Message, "Celestron Manager", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or IOException)
+        {
+            AddLog($"The telescope did not respond: {ex.Message}", isError: true);
+        }
+    }
+
+    // --- search ---------------------------------------------------------------------------
+
+    [ObservableProperty] private string _searchText = "";
+    public ObservableCollection<ObjectRow> SearchResults { get; } = [];
+
+    partial void OnSearchTextChanged(string value) => UpdateSearchResults();
+
+    private void UpdateSearchResults()
+    {
+        var now = DateTime.UtcNow;
+        IEnumerable<CelestialObject> found = string.IsNullOrWhiteSpace(SearchText)
+            ? Catalog.Objects.Where(o => o is SolarSystemObject { Body: not SolarSystemBody.Sun })
+                .Concat(Catalog.Objects.Where(o => o.Id.StartsWith("M ", StringComparison.Ordinal)).OrderBy(o => int.Parse(o.Id[2..])))
+            : Catalog.Search(SearchText, 150);
+        SearchResults.Clear();
+        foreach (var o in found)
+            SearchResults.Add(new ObjectRow(TonightPlanner.Evaluate(o, Site, now, MinGotoAltitude)));
+    }
+
+    // --- tonight ----------------------------------------------------------------------------
+
+    [ObservableProperty] private double _plannerMinAltitude;
+    [ObservableProperty] private double _plannerMagnitudeLimit;
+    [ObservableProperty] private bool _plannerMessierOnly;
+    [ObservableProperty] private bool _showSolarSystem = true;
+    [ObservableProperty] private bool _showStars;
+    [ObservableProperty] private bool _showGalaxies = true;
+    [ObservableProperty] private bool _showClusters = true;
+    [ObservableProperty] private bool _showNebulae = true;
+    [ObservableProperty] private string _tonightSummary = "";
+    public ObservableCollection<ObjectRow> Tonight { get; } = [];
+
+    [RelayCommand]
+    private void RefreshTonight()
+    {
+        var cats = ObjectCategory.None;
+        if (ShowSolarSystem) cats |= ObjectCategory.SolarSystem;
+        if (ShowStars) cats |= ObjectCategory.Stars;
+        if (ShowGalaxies) cats |= ObjectCategory.Galaxies;
+        if (ShowClusters) cats |= ObjectCategory.Clusters | ObjectCategory.Other;
+        if (ShowNebulae) cats |= ObjectCategory.Nebulae;
+        var options = new PlannerOptions
+        {
+            MinAltitudeDeg = PlannerMinAltitude,
+            MagnitudeLimit = PlannerMagnitudeLimit,
+            MessierOnly = PlannerMessierOnly,
+            Categories = cats,
+            MaxResults = 400,
+        };
+        var now = DateTime.UtcNow;
+        var list = TonightPlanner.GetVisible(Catalog, Site, now, options);
+        Tonight.Clear();
+        foreach (var v in list) Tonight.Add(new ObjectRow(v));
+        TonightSummary = $"{list.Count} objects above {PlannerMinAltitude:0}° and brighter than magnitude {PlannerMagnitudeLimit:0.#} " +
+                         $"at {now.ToLocalTime():HH:mm}. Sky: {TonightPlanner.GetSkyCondition(Site, now) switch
+                         {
+                             Core.Catalog.SkyCondition.Dark => "dark",
+                             Core.Catalog.SkyCondition.Daylight => "daylight - the list shows what will be visible once it is dark at this hour",
+                             _ => "twilight",
+                         }}.";
+
+        _settings.PlannerMinAltitudeDeg = PlannerMinAltitude;
+        _settings.PlannerMagnitudeLimit = PlannerMagnitudeLimit;
+        _settings.PlannerMessierOnly = PlannerMessierOnly;
+        _settings.Save();
+    }
+
+    // --- alignment -------------------------------------------------------------------------
+
+    public ObservableCollection<ObjectRow> AlignmentStars { get; } = [];
+    public ObservableCollection<string> SyncPoints { get; } = [];
+
+    [RelayCommand]
+    private void RefreshAlignmentStars()
+    {
+        var now = DateTime.UtcNow;
+        var stars = Catalog.Objects
+            .OfType<FixedObject>()
+            .Where(o => o.Kind == ObjectKind.Star && o.Magnitude < 2.2 && !o.Name.StartsWith("HR", StringComparison.Ordinal))
+            .Select(o => TonightPlanner.Evaluate(o, Site, now, 20))
+            .Concat(Catalog.Objects.OfType<SolarSystemObject>()
+                .Where(p => p.Body is SolarSystemBody.Jupiter or SolarSystemBody.Saturn or SolarSystemBody.Venus or SolarSystemBody.Mars)
+                .Select(p => TonightPlanner.Evaluate(p, Site, now, 20)))
+            .Where(v => v.Horizontal.AltDeg is > 20 and < 75)
+            .OrderBy(v => v.Magnitude)
+            .Take(20);
+        AlignmentStars.Clear();
+        foreach (var s in stars) AlignmentStars.Add(new ObjectRow(s));
+    }
+
+    private void RefreshSyncPoints()
+    {
+        SyncPoints.Clear();
+        if (_mount is AuxMount aux)
+        {
+            int i = 1;
+            foreach (var p in aux.Alignment.Points)
+                SyncPoints.Add($"{i++}.  Alt {p.SkyAltDeg:0.0}°   Az {p.SkyAzDeg:0.0}° {HorizontalCoordinates.CompassPoint(p.SkyAzDeg)}");
+        }
+    }
+
+    [RelayCommand]
+    private void ClearAlignment()
+    {
+        if (_mount is null) return;
+        _mount.ClearAlignment();
+        RefreshSyncPoints();
+        AddLog(_mount is AuxMount ? "Alignment cleared." : "Alignment is kept in the hand controller; nothing to clear here.");
+    }
+
+    // --- settings ----------------------------------------------------------------------------
+
+    [ObservableProperty] private string _latitudeText;
+    [ObservableProperty] private string _longitudeText;
+    [ObservableProperty] private string _elevationText;
+    [ObservableProperty] private double _minGotoAltitude;
+    [ObservableProperty] private bool _nightMode;
+
+    partial void OnNightModeChanged(bool value)
+    {
+        _settings.NightMode = value;
+        _settings.Save();
+        ThemeManager.Apply(value);
+    }
+
+    partial void OnMinGotoAltitudeChanged(double value)
+    {
+        if (_mount is AuxMount aux) aux.MinGotoAltitudeDeg = value;
+    }
+
+    [RelayCommand]
+    private void SaveSettings()
+    {
+        if (!AstroMath.TryParseSexagesimal(LatitudeText, out double lat) || Math.Abs(lat) > 90)
+        {
+            MessageBox.Show("Latitude must be between -90 and 90 (north positive), e.g. 51.4769 or 51 28 37.", "Settings");
+            return;
+        }
+        if (!AstroMath.TryParseSexagesimal(LongitudeText, out double lon) || Math.Abs(lon) > 180)
+        {
+            MessageBox.Show("Longitude must be between -180 and 180 (EAST positive, west negative), e.g. -0.0005 or -74 0 21.", "Settings");
+            return;
+        }
+        double.TryParse(ElevationText, NumberStyles.Float, CultureInfo.InvariantCulture, out double elev);
+        _settings.LatitudeDeg = lat;
+        _settings.LongitudeDeg = lon;
+        _settings.ElevationM = elev;
+        _settings.LocationConfirmed = true;
+        _settings.MinGotoAltitudeDeg = MinGotoAltitude;
+        _settings.ReverseAzimuthButtons = ReverseAzimuthButtons;
+        _settings.ReverseAltitudeButtons = ReverseAltitudeButtons;
+        _settings.Save();
+        OnPropertyChanged(nameof(LocationNeedsSetting));
+        AddLog($"Settings saved. Location {lat:0.0000}, {lon:0.0000}.");
+        RefreshTonight();
+        RefreshAlignmentStars();
+        UpdateSearchResults();
+        UpdateClock();
+    }
+
+    // --- log ---------------------------------------------------------------------------------
+
+    public ObservableCollection<LogEntry> Log { get; } = [];
+    [ObservableProperty] private string _lastMessage = "";
+
+    public void AddLog(string message, bool isError = false)
+    {
+        Log.Insert(0, new LogEntry(DateTime.Now, message, isError));
+        while (Log.Count > 300) Log.RemoveAt(Log.Count - 1);
+        LastMessage = message;
+    }
+
+    /// <summary>Refreshes positions in the visible lists (called every minute by the window).</summary>
+    public void RefreshPositions()
+    {
+        UpdateSelectedDetails();
+        RefreshAlignmentStars();
+    }
+}

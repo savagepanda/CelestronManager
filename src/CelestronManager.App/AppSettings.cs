@@ -1,0 +1,103 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using CelestronManager.Core.Mount;
+
+namespace CelestronManager.App;
+
+public enum ConnectionKind
+{
+    WifiAux,
+    HandControllerUsb,
+    AuxSerial,
+    NexStarTcp,
+    SimulatorAux,
+    SimulatorHandController,
+}
+
+public sealed record ConnectionOption(ConnectionKind Kind, string Label, string Help)
+{
+    public bool UsesNetwork => Kind is ConnectionKind.WifiAux or ConnectionKind.NexStarTcp;
+    public bool UsesSerial => Kind is ConnectionKind.HandControllerUsb or ConnectionKind.AuxSerial;
+    public bool IsAux => Kind is ConnectionKind.WifiAux or ConnectionKind.AuxSerial or ConnectionKind.SimulatorAux;
+
+    public static IReadOnlyList<ConnectionOption> All { get; } =
+    [
+        new(ConnectionKind.WifiAux, "Evolution WiFi (built-in)",
+            "Join the telescope's CELESTRON-xx WiFi network (direct mode, host 1.2.3.4), or use the address it has on your home network. " +
+            "This app drives the motors itself, so sync on 1-3 bright stars before using GoTo. Close SkyPortal first."),
+        new(ConnectionKind.HandControllerUsb, "Hand controller USB / serial",
+            "USB cable to the NexStar+ hand controller (9600 baud). Align with the hand controller first (e.g. SkyAlign); " +
+            "this app then uses the hand controller's own pointing model."),
+        new(ConnectionKind.AuxSerial, "AUX / PC port on the mount (serial)",
+            "Serial cable to the mount's AUX or PC port (19200 baud). Like WiFi, this app drives the motors and keeps its own alignment."),
+        new(ConnectionKind.NexStarTcp, "NexStar protocol over TCP (SkyFi etc.)",
+            "A serial-to-WiFi bridge attached to the hand controller, e.g. SkyFi (port 4030)."),
+        new(ConnectionKind.SimulatorAux, "Simulator - Evolution WiFi",
+            "Built-in simulated Evolution motors, for trying the app without the telescope."),
+        new(ConnectionKind.SimulatorHandController, "Simulator - hand controller",
+            "Built-in simulated, already-aligned NexStar+ hand controller."),
+    ];
+}
+
+public sealed class AppSettings
+{
+    public double LatitudeDeg { get; set; } = 40.0;
+    public double LongitudeDeg { get; set; } = -75.0;
+    public double ElevationM { get; set; }
+    public bool LocationConfirmed { get; set; }
+
+    public ConnectionKind Connection { get; set; } = ConnectionKind.WifiAux;
+    public string Host { get; set; } = AuxMount.DefaultWifiHost;
+    public int Port { get; set; } = AuxMount.DefaultWifiPort;
+    public string SerialPort { get; set; } = "COM3";
+
+    public int SlewRate { get; set; } = 7;
+    public bool ReverseAzimuthButtons { get; set; }
+    public bool ReverseAltitudeButtons { get; set; }
+    public double MinGotoAltitudeDeg { get; set; } = 5;
+    public bool NightMode { get; set; }
+
+    public double PlannerMinAltitudeDeg { get; set; } = 20;
+    public double PlannerMagnitudeLimit { get; set; } = 10;
+    public bool PlannerMessierOnly { get; set; }
+
+    /// <summary>When set (screenshot/demo runs), nothing is written to disk.</summary>
+    [JsonIgnore]
+    public bool ReadOnly { get; set; }
+
+    private static string FilePath =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CelestronManager", "settings.json");
+
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            if (File.Exists(FilePath))
+                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), JsonOptions) ?? new AppSettings();
+        }
+        catch (Exception)
+        {
+            // Corrupt or unreadable settings: start from defaults.
+        }
+        return new AppSettings();
+    }
+
+    public void Save()
+    {
+        if (ReadOnly) return;
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, JsonOptions));
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+}
