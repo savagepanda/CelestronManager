@@ -145,6 +145,29 @@ public class MountIntegrationTests
         return AngularSeparation(az, alt, wantAz, wantAlt);
     }
 
+    [Theory]
+    [InlineData(4.9, "below")]
+    [InlineData(5, null)]
+    [InlineData(45, null)]
+    [InlineData(85, null)]
+    [InlineData(85.1, "above")]
+    [InlineData(90, "above")]
+    public void GotoAltitudeLimits_Problem(double alt, string? expected)
+    {
+        var problem = GotoAltitudeLimits.Problem(alt, 5, 85);
+        if (expected is null) Assert.Null(problem);
+        else Assert.StartsWith(expected, problem);
+    }
+
+    [Theory]
+    [InlineData(5, 85, true)]
+    [InlineData(0, 90, true)]
+    [InlineData(5, 95, false)]  // past the zenith
+    [InlineData(50, 55, false)] // too narrow a range
+    [InlineData(-20, 85, false)]
+    public void GotoAltitudeLimits_Validate(double min, double max, bool ok) =>
+        Assert.Equal(ok, GotoAltitudeLimits.Validate(min, max) is null);
+
     [Fact]
     public async Task Aux_AlignGotoAndTrack()
     {
@@ -163,6 +186,15 @@ public class MountIntegrationTests
             await mount.SyncAsync(star, CancellationToken.None);
         }
         Assert.Equal(3, mount.Alignment.Points.Count);
+
+        // Altitude limits: too close to overhead, and too low, are both refused before anything moves.
+        mount.MinGotoAltitudeDeg = 5;
+        mount.MaxGotoAltitudeDeg = 80;
+        var high = await Assert.ThrowsAsync<InvalidOperationException>(() => mount.GotoAsync(SkyAt(86, 200), CancellationToken.None));
+        Assert.Contains("above", high.Message);
+        var low = await Assert.ThrowsAsync<InvalidOperationException>(() => mount.GotoAsync(SkyAt(2, 200), CancellationToken.None));
+        Assert.Contains("below", low.Message);
+        Assert.False(mount.IsGotoInProgress);
 
         var target = SkyAt(50, 120);
         await mount.GotoAsync(target, CancellationToken.None);

@@ -49,7 +49,8 @@ public partial class MainWindow : Window
         {
             var hz = obj.GetHorizontal(DateTime.UtcNow, ViewModel.Site);
             bool connected = ViewModel.IsConnected;
-            bool canSlew = connected && hz.AltDeg >= ViewModel.MinGotoAltitude;
+            string? limit = ViewModel.GotoAltitudeProblem(hz.AltDeg);
+            bool canSlew = connected && limit is null;
             bool canAlign = connected && hz.AltDeg > 0;
 
             menu.Items.Add(new MenuItem { Header = obj.DisplayName, FontWeight = FontWeights.SemiBold, IsEnabled = false });
@@ -61,7 +62,7 @@ public partial class MainWindow : Window
             menu.Items.Add(new Separator());
             menu.Items.Add(Item($"Slew to {obj.Name}", canSlew,
                 !connected ? "Connect to the telescope first"
-                : !canSlew ? $"Below the GoTo limit of {ViewModel.MinGotoAltitude:0}°"
+                : limit is not null ? Capitalize(limit)
                 : "Select this object and GoTo it",
                 async () => await ViewModel.SlewToAsync(obj)));
             menu.Items.Add(Item($"Align on {obj.Name} (centred in the eyepiece)", canAlign,
@@ -75,9 +76,29 @@ public partial class MainWindow : Window
         }
         else
         {
+            var eq = e.Equatorial;
+            var hz = Transforms.ToHorizontal(eq, ViewModel.Site, DateTime.UtcNow); // where that point is now
+            bool connected = ViewModel.IsConnected;
+            string? limit = ViewModel.GotoAltitudeProblem(hz.AltDeg);
+            bool canSlew = connected && limit is null;
+
+            menu.Items.Add(new MenuItem
+            {
+                Header = $"RA {AstroMath.FormatHours(eq.RaHours)}  Dec {AstroMath.FormatDegrees(eq.DecDeg)}   " +
+                         $"Alt {hz.AltDeg:0.0}°  Az {hz.AzDeg:0.0}° {HorizontalCoordinates.CompassPoint(hz.AzDeg)}",
+                IsEnabled = false,
+            });
+            menu.Items.Add(new Separator());
+            menu.Items.Add(Item("Slew here", canSlew,
+                !connected ? "Connect to the telescope first"
+                : limit is not null ? Capitalize(limit)
+                : "Point the telescope at this spot",
+                async () => await ViewModel.SlewToPositionAsync(eq)));
             menu.Items.Add(Item("Look here", true, null, () => { SkyFollow.IsChecked = false; Sky.LookAt(e.SkyPosition); }));
         }
         menu.IsOpen = true;
+
+        static string Capitalize(string s) => char.ToUpperInvariant(s[0]) + s[1..];
 
         static MenuItem Item(string header, bool enabled, string? tip, Action action)
         {

@@ -55,7 +55,8 @@ public sealed class AppSettings
     public int SlewRate { get; set; } = 7;
     public bool ReverseAzimuthButtons { get; set; }
     public bool ReverseAltitudeButtons { get; set; }
-    public double MinGotoAltitudeDeg { get; set; } = 5;
+    public double MinGotoAltitudeDeg { get; set; } = GotoAltitudeLimits.DefaultMinDeg;
+    public double MaxGotoAltitudeDeg { get; set; } = GotoAltitudeLimits.DefaultMaxDeg;
     public bool NightMode { get; set; }
 
     public double PlannerMinAltitudeDeg { get; set; } = 20;
@@ -64,6 +65,9 @@ public sealed class AppSettings
 
     /// <summary>Download the weather forecast for the observing location from Open-Meteo.</summary>
     public bool WeatherEnabled { get; set; } = true;
+
+    /// <summary>Download OpenStreetMap tiles for the Sky view's map.</summary>
+    public bool MapTilesEnabled { get; set; } = true;
 
     /// <summary>When set (screenshot/demo runs), nothing is written to disk.</summary>
     [JsonIgnore]

@@ -267,6 +267,8 @@
                                 <CheckBox x:Name="SkyLabels" Content="Labels" IsChecked="True" Margin="0,0,10,0" />
                                 <CheckBox x:Name="SkyWeather" Content="Weather" IsChecked="True" Margin="0,0,10,0"
                                           ToolTip="Show the forecast clouds, rain, snow and fog for the time shown (move the Time slider to see the forecast)" />
+                                <CheckBox x:Name="SkyMap" Content="Map" IsChecked="True" Margin="0,0,10,0"
+                                          ToolTip="A small map of your location with the direction the telescope points" />
                                 <CheckBox x:Name="SkyFollow" Content="Follow telescope" Margin="0,0,14,0" IsEnabled="{Binding IsConnected}"
                                           ToolTip="Look where the telescope is pointing" />
                                 <Button Content="Selected" Click="SkyLookSelected_Click" Margin="0,0,6,0" ToolTip="Look at the selected object" />
@@ -284,21 +286,32 @@
                                 <Button Content="Now" Click="SkyNow_Click" />
                             </WrapPanel>
                             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Help}" Margin="0,6,0,0"
-                                       Text="Drag to look around, wheel to zoom, Ctrl+wheel to move the camera nearer or further from the telescope. Click an object to select it (then GoTo), double-click to look there. Right-click an object to slew to it, or to align on it once it is centred in the eyepiece." />
+                                       Text="Drag to look around, wheel to zoom, Ctrl+wheel to move the camera nearer or further from the telescope. Click an object to select it (then GoTo), double-click to look there. Right-click an object to slew to it, or to align on it once it is centred in the eyepiece; right-click empty sky to slew there." />
                             <Border CornerRadius="6" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}">
-                                <sky:SkyView x:Name="Sky" ObjectClicked="Sky_ObjectClicked" SkyContextRequested="Sky_ContextRequested"
-                                             Catalog="{Binding Catalog}" Site="{Binding Site}"
-                                             SelectedObject="{Binding SelectedObject.Object}"
-                                             TelescopePosition="{Binding TelescopePosition}"
-                                             IsSlewing="{Binding IsSlewing}"
-                                             TimeOffsetHours="{Binding Value, ElementName=SkyTime}"
-                                             ShowAltAzGrid="{Binding IsChecked, ElementName=SkyAltAz}"
-                                             ShowEquatorialGrid="{Binding IsChecked, ElementName=SkyEq}"
-                                             ShowDeepSky="{Binding IsChecked, ElementName=SkyDeep}"
-                                             ShowLabels="{Binding IsChecked, ElementName=SkyLabels}"
-                                             FollowTelescope="{Binding IsChecked, ElementName=SkyFollow}"
-                                             Weather="{Binding Weather}"
-                                             ShowWeather="{Binding IsChecked, ElementName=SkyWeather}" />
+                                <Grid>
+                                    <sky:SkyView x:Name="Sky" ObjectClicked="Sky_ObjectClicked" SkyContextRequested="Sky_ContextRequested"
+                                                 Catalog="{Binding Catalog}" Site="{Binding Site}"
+                                                 SelectedObject="{Binding SelectedObject.Object}"
+                                                 TelescopePosition="{Binding TelescopePosition}"
+                                                 IsSlewing="{Binding IsSlewing}"
+                                                 TimeOffsetHours="{Binding Value, ElementName=SkyTime}"
+                                                 ShowAltAzGrid="{Binding IsChecked, ElementName=SkyAltAz}"
+                                                 ShowEquatorialGrid="{Binding IsChecked, ElementName=SkyEq}"
+                                                 ShowDeepSky="{Binding IsChecked, ElementName=SkyDeep}"
+                                                 ShowLabels="{Binding IsChecked, ElementName=SkyLabels}"
+                                                 FollowTelescope="{Binding IsChecked, ElementName=SkyFollow}"
+                                                 Weather="{Binding Weather}"
+                                                 ShowWeather="{Binding IsChecked, ElementName=SkyWeather}" />
+                                    <!-- Bird's-eye map, bottom left, above the cursor read-out. -->
+                                    <sky:MiniMap Width="240" Height="180" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,0,0,36"
+                                                 Visibility="{Binding IsChecked, ElementName=SkyMap, Converter={StaticResource BoolToVis}}"
+                                                 Site="{Binding Site}"
+                                                 TelescopePosition="{Binding TelescopePosition}"
+                                                 IsSlewing="{Binding IsSlewing}"
+                                                 SelectedObject="{Binding SelectedObject.Object}"
+                                                 TimeOffsetHours="{Binding Value, ElementName=SkyTime}"
+                                                 DownloadTiles="{Binding MapTilesEnabled}" />
+                                </Grid>
                             </Border>
                         </DockPanel>
                     </TabItem>
@@ -442,6 +455,11 @@
                                     <TextBox Width="80" Text="{Binding MinGotoAltitude}" />
                                     <TextBlock Text="degrees" Style="{StaticResource Help}" Margin="10,0" VerticalAlignment="Center" />
                                 </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <TextBlock Text="Highest GoTo altitude" Style="{StaticResource Label}" Width="140" />
+                                    <TextBox Width="80" Text="{Binding MaxGotoAltitude}" />
+                                    <TextBlock Text="degrees; keeps a diagonal or camera from hitting the mount near overhead" Style="{StaticResource Help}" Margin="10,0" VerticalAlignment="Center" />
+                                </StackPanel>
                                 <CheckBox Content="Reverse left/right buttons" IsChecked="{Binding ReverseAzimuthButtons}" Margin="0,4" />
                                 <CheckBox Content="Reverse up/down buttons" IsChecked="{Binding ReverseAltitudeButtons}" Margin="0,4" />
                                 <Button Content="Save settings" Style="{StaticResource PrimaryButton}" Command="{Binding SaveSettingsCommand}"
@@ -452,9 +470,14 @@
                                 <TextBlock Style="{StaticResource Help}" Margin="0,4,0,0"
                                            Text="Hourly forecasts from open-meteo.com (free, no account). Your location is sent rounded to about 1 km. Updated every 30 minutes and when you save a new location." />
 
+                                <TextBlock Text="MAP" Style="{StaticResource CardTitle}" Margin="0,24,0,8" />
+                                <CheckBox Content="Download map tiles for the Sky view map" IsChecked="{Binding MapTilesEnabled}" Margin="0,4" />
+                                <TextBlock Style="{StaticResource Help}" Margin="0,4,0,0"
+                                           Text="Map tiles come from openstreetmap.org, which can tell the area you are viewing from the tiles requested. Tiles are kept on this computer for 30 days, so the map also works in the field without internet once you have seen the area. With downloads off, only tiles already kept are shown." />
+
                                 <TextBlock Text="ABOUT THE DATA" Style="{StaticResource CardTitle}" Margin="0,24,0,8" />
                                 <TextBlock Style="{StaticResource Help}"
-                                           Text="Deep-sky objects: OpenNGC by Mattia Verga (CC-BY-SA-4.0). Stars: Yale Bright Star Catalogue, 5th ed. Planet and Moon positions: Paul Schlyter's method (about 1-2' accuracy). Weather data by Open-Meteo.com (CC BY 4.0)." />
+                                           Text="Deep-sky objects: OpenNGC by Mattia Verga (CC-BY-SA-4.0). Stars: Yale Bright Star Catalogue, 5th ed. Planet and Moon positions: Paul Schlyter's method (about 1-2' accuracy). Weather data by Open-Meteo.com (CC BY 4.0). Map data © OpenStreetMap contributors (ODbL)." />
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>

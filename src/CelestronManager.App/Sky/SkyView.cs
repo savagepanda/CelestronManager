@@ -943,9 +943,12 @@ public sealed class SkyView : Grid
     {
         base.OnMouseRightButtonUp(e);
         if (IsMouseCaptured) return; // in the middle of a left-button drag
+        if (Site is not { } site) return;
         var p = e.GetPosition(this);
         var sky = SkyCamera.ToHorizontal(_cam.Unproject(p));
-        SkyContextRequested?.Invoke(this, new SkyContextRequestedEventArgs(FindNearest(p, 12)?.Object, sky));
+        // The point among the stars at the time shown, so a slew there finds the same stars now.
+        var eq = Transforms.ToEquatorial(sky, site, ChartTime);
+        SkyContextRequested?.Invoke(this, new SkyContextRequestedEventArgs(FindNearest(p, 12)?.Object, sky, eq));
         e.Handled = true;
     }
 
@@ -998,9 +1001,13 @@ public sealed class SkyView : Grid
     }
 }
 
-/// <summary>A right-click on the sky: the object under the cursor (if any) and the sky position there.</summary>
-public sealed class SkyContextRequestedEventArgs(CelestialObject? obj, HorizontalCoordinates skyPosition) : EventArgs
+/// <summary>
+/// A right-click on the sky: the object under the cursor (if any), the sky position there as shown
+/// (alt/az at the time on the slider), and the same point as RA/Dec of date.
+/// </summary>
+public sealed class SkyContextRequestedEventArgs(CelestialObject? obj, HorizontalCoordinates skyPosition, EquatorialCoordinates equatorial) : EventArgs
 {
     public CelestialObject? Object { get; } = obj;
     public HorizontalCoordinates SkyPosition { get; } = skyPosition;
+    public EquatorialCoordinates Equatorial { get; } = equatorial;
 }

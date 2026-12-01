@@ -53,6 +53,9 @@ public sealed class AuxMount : IMount
     /// <summary>Lowest altitude a GoTo may aim at.</summary>
     public double MinGotoAltitudeDeg { get; set; } = 0;
 
+    /// <summary>Highest altitude a GoTo may aim at.</summary>
+    public double MaxGotoAltitudeDeg { get; set; } = 90;
+
     /// <summary>Raised (from a background thread) with progress and errors of background GoTo/tracking work.</summary>
     public event EventHandler<string>? Log;
 
@@ -105,8 +108,8 @@ public sealed class AuxMount : IMount
             throw new InvalidOperationException("Sync on at least one star before using GoTo in WiFi/AUX mode " +
                                                 "(slew to a bright star with the arrow buttons, centre it, select it and press Sync).");
         var hz = Transforms.ToHorizontal(target, _site(), _clock());
-        if (hz.AltDeg < MinGotoAltitudeDeg)
-            throw new InvalidOperationException($"Target is below the altitude limit (altitude {hz.AltDeg:0.0}°).");
+        if (GotoAltitudeLimits.Problem(hz.AltDeg, MinGotoAltitudeDeg, MaxGotoAltitudeDeg) is { } problem)
+            throw new InvalidOperationException($"Target is {problem} (altitude {hz.AltDeg:0.0}°).");
 
         await StopGotoAsync().ConfigureAwait(false);
         await StopMotionAsync(ct).ConfigureAwait(false);

@@ -41,6 +41,7 @@ public partial class MainViewModel : ObservableObject
         _longitudeText = settings.LongitudeDeg.ToString("0.0000", CultureInfo.InvariantCulture);
         _elevationText = settings.ElevationM.ToString("0", CultureInfo.InvariantCulture);
         _minGotoAltitude = settings.MinGotoAltitudeDeg;
+        _maxGotoAltitude = settings.MaxGotoAltitudeDeg;
         _reverseAzimuthButtons = settings.ReverseAzimuthButtons;
         _reverseAltitudeButtons = settings.ReverseAltitudeButtons;
         _nightMode = settings.NightMode;
@@ -48,6 +49,7 @@ public partial class MainViewModel : ObservableObject
         _plannerMagnitudeLimit = settings.PlannerMagnitudeLimit;
         _plannerMessierOnly = settings.PlannerMessierOnly;
         _weatherEnabled = settings.WeatherEnabled;
+        _mapTilesEnabled = settings.MapTilesEnabled;
         RefreshSerialPorts();
 
         _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -130,6 +132,7 @@ public partial class MainViewModel : ObservableObject
             if (_mount is AuxMount aux)
             {
                 aux.MinGotoAltitudeDeg = MinGotoAltitude;
+                aux.MaxGotoAltitudeDeg = MaxGotoAltitude;
                 aux.Log += (_, msg) => Application.Current.Dispatcher.BeginInvoke(() => AddLog(msg, msg.Contains("failed")));
             }
             await _mount.ConnectAsync(Timeout(15));
@@ -411,7 +414,8 @@ public partial class MainViewModel : ObservableObject
         if (obj is FixedObject f) lines.Add($"J2000  RA {AstroMath.FormatHours(f.J2000.RaHours)}   Dec {AstroMath.FormatDegrees(f.J2000.DecDeg)}");
         lines.Add($"Now    RA {AstroMath.FormatHours(eqNow.RaHours)}   Dec {AstroMath.FormatDegrees(eqNow.DecDeg)}");
         lines.Add($"Altitude {v.Horizontal.AltDeg:0.0}°, azimuth {v.Horizontal.AzDeg:0.0}° ({HorizontalCoordinates.CompassPoint(v.Horizontal.AzDeg)})" +
-                  (v.Horizontal.AltDeg < 0 ? "  - below the horizon" : v.Rising ? ", rising" : ", setting"));
+                  (v.Horizontal.AltDeg < 0 ? "  - below the horizon" : v.Rising ? ", rising" : ", setting") +
+                  (v.Horizontal.AltDeg > MaxGotoAltitude ? $"  - above the GoTo limit of {MaxGotoAltitude:0}°" : ""));
         lines.Add($"Highest at {v.TransitUtc.ToLocalTime():HH:mm} (altitude {v.TransitAltitudeDeg:0}°)");
         if (obj is SolarSystemObject ss && ss.Body != SolarSystemBody.Sun)
             lines.Add($"{SolarSystem.Compute(ss.Body, now, Site).IlluminatedFraction * 100:0}% illuminated");
@@ -429,22 +433,27 @@ public partial class MainViewModel : ObservableObject
         var obj = SelectedObject.Object;
         var now = DateTime.UtcNow;
         var hz = obj.GetHorizontal(now, Site);
-        if (hz.AltDeg < MinGotoAltitude)
-        {
-            MessageBox.Show($"{obj.DisplayName} is at altitude {hz.AltDeg:0.0}°, below the GoTo limit of {MinGotoAltitude:0}°.",
-                "Below the horizon", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
+        if (!CheckGotoAltitude(hz, obj.DisplayName)) return;
         if (!ConfirmSunSafety(obj, now)) return;
 
         var target = obj.GetPositionOfDate(now, Site);
         await RunMountActionAsync(m => m.GotoAsync(target, Timeout(10)), $"Slewing to {obj.DisplayName}...");
     }
 
+    /// <summary>Why a GoTo to this altitude is not allowed (outside the Settings limits), or null if it is.</summary>
+    public string? GotoAltitudeProblem(double altDeg) => GotoAltitudeLimits.Problem(altDeg, MinGotoAltitude, MaxGotoAltitude);
+
+    /// <summary>Tells the user and returns false if the target is outside the GoTo altitude limits.</summary>
+    private bool CheckGotoAltitude(HorizontalCoordinates hz, string name)
+    {
+        if (GotoAltitudeProblem(hz.AltDeg) is not { } problem) return true;
+        MessageBox.Show($"{name} is at altitude {hz.AltDeg:0.0}°, {problem}.\n\nThe limits can be changed in Settings.",
+            hz.AltDeg < MinGotoAltitude ? "Too low" : "Too high", MessageBoxButton.OK, MessageBoxImage.Warning);
+        return false;
+    }
+
     private bool ConfirmSunSafety(CelestialObject obj, DateTime utc)
     {
-        var sun = new SolarSystemObject(SolarSystemBody.Sun);
-        var sunHz = sun.GetHorizontal(utc, Site);
         if (obj.Kind == ObjectKind.Sun)
         {
             return MessageBox.Show(
@@ -453,11 +462,18 @@ public partial class MainViewModel : ObservableObject
                 "Is a proper solar filter securely fitted to the front of the telescope, and the finder covered?",
                 "Solar safety", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
         }
-        double sep = obj.GetHorizontal(utc, Site).SeparationTo(sunHz);
+        return ConfirmNotNearSun(obj.GetHorizontal(utc, Site), obj.DisplayName, utc);
+    }
+
+    /// <summary>Asks before slewing within 20° of the Sun while it is up.</summary>
+    private bool ConfirmNotNearSun(HorizontalCoordinates target, string name, DateTime utc)
+    {
+        var sunHz = new SolarSystemObject(SolarSystemBody.Sun).GetHorizontal(utc, Site);
+        double sep = target.SeparationTo(sunHz);
         if (sunHz.AltDeg > -1 && sep < 20)
         {
             return MessageBox.Show(
-                $"{obj.DisplayName} is only {sep:0}° from the Sun, which is above the horizon. The telescope could swing across " +
+                $"{name} is only {sep:0}° from the Sun, which is above the horizon. The telescope could swing across " +
                 "or near the Sun on the way.\n\nContinue only if the telescope has a solar filter fitted. Continue?",
                 "Near the Sun", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
         }
@@ -480,6 +496,18 @@ public partial class MainViewModel : ObservableObject
     {
         SelectObject(obj);
         await GotoAsync();
+    }
+
+    /// <summary>Slews to a point on the sky (RA/Dec of date), e.g. empty sky right-clicked in the sky view.</summary>
+    public async Task SlewToPositionAsync(EquatorialCoordinates target)
+    {
+        if (_mount is null) { AddLog("Connect to the telescope first.", isError: true); return; }
+        var now = DateTime.UtcNow;
+        var hz = Transforms.ToHorizontal(target, Site, now);
+        string name = $"RA {AstroMath.FormatHours(target.RaHours)}  Dec {AstroMath.FormatDegrees(target.DecDeg)}";
+        if (!CheckGotoAltitude(hz, "That point")) return;
+        if (!ConfirmNotNearSun(hz, "That point", now)) return;
+        await RunMountActionAsync(m => m.GotoAsync(target, Timeout(10)), $"Slewing to {name}...");
     }
 
     /// <summary>Selects an object the user has centred in the eyepiece and syncs on it (sky view right-click menu).</summary>
@@ -636,6 +664,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _longitudeText;
     [ObservableProperty] private string _elevationText;
     [ObservableProperty] private double _minGotoAltitude;
+    [ObservableProperty] private double _maxGotoAltitude;
     [ObservableProperty] private bool _nightMode;
 
     partial void OnNightModeChanged(bool value)
@@ -645,9 +674,23 @@ public partial class MainViewModel : ObservableObject
         ThemeManager.Apply(value);
     }
 
+    /// <summary>Download OpenStreetMap tiles for the Sky view's map (tiles already downloaded are always shown).</summary>
+    [ObservableProperty] private bool _mapTilesEnabled;
+
+    partial void OnMapTilesEnabledChanged(bool value)
+    {
+        _settings.MapTilesEnabled = value;
+        _settings.Save();
+    }
+
     partial void OnMinGotoAltitudeChanged(double value)
     {
         if (_mount is AuxMount aux) aux.MinGotoAltitudeDeg = value;
+    }
+
+    partial void OnMaxGotoAltitudeChanged(double value)
+    {
+        if (_mount is AuxMount aux) aux.MaxGotoAltitudeDeg = value;
     }
 
     [RelayCommand]
@@ -663,12 +706,18 @@ public partial class MainViewModel : ObservableObject
             MessageBox.Show("Longitude must be between -180 and 180 (EAST positive, west negative), e.g. -0.0005 or -74 0 21.", "Settings");
             return;
         }
+        if (GotoAltitudeLimits.Validate(MinGotoAltitude, MaxGotoAltitude) is { } limitError)
+        {
+            MessageBox.Show(limitError, "Settings");
+            return;
+        }
         double.TryParse(ElevationText, NumberStyles.Float, CultureInfo.InvariantCulture, out double elev);
         _settings.LatitudeDeg = lat;
         _settings.LongitudeDeg = lon;
         _settings.ElevationM = elev;
         _settings.LocationConfirmed = true;
         _settings.MinGotoAltitudeDeg = MinGotoAltitude;
+        _settings.MaxGotoAltitudeDeg = MaxGotoAltitude;
         _settings.ReverseAzimuthButtons = ReverseAzimuthButtons;
         _settings.ReverseAltitudeButtons = ReverseAltitudeButtons;
         _settings.Save();
