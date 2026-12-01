@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:CelestronManager.App.ViewModels"
+        xmlns:sky="clr-namespace:CelestronManager.App.Sky"
         Title="Celestron Manager" Height="860" Width="1360" MinHeight="640" MinWidth="1080"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource TextBrush}"
@@ -252,6 +253,64 @@
                                     <DataGridTextColumn Header="Time left" Binding="{Binding Remaining}" SortMemberPath="RemainingHours" Width="80" />
                                 </DataGrid.Columns>
                             </DataGrid>
+                        </DockPanel>
+                    </TabItem>
+
+                    <TabItem Header="Sky view">
+                        <DockPanel Margin="6">
+                            <WrapPanel DockPanel.Dock="Top" Margin="0,4,0,8" VerticalAlignment="Center">
+                                <CheckBox x:Name="SkyAltAz" Content="Alt/Az grid" IsChecked="True" Margin="0,0,10,0" />
+                                <CheckBox x:Name="SkyEq" Content="RA/Dec grid" Margin="0,0,10,0" />
+                                <CheckBox x:Name="SkyDeep" Content="Deep sky" IsChecked="True" Margin="0,0,10,0" />
+                                <CheckBox x:Name="SkyLabels" Content="Labels" IsChecked="True" Margin="0,0,10,0" />
+                                <CheckBox x:Name="SkyFollow" Content="Follow telescope" Margin="0,0,14,0"
+                                          IsEnabled="{Binding IsConnected}" />
+                                <Button Content="Selected" Click="SkyCenterSelected_Click" Margin="0,0,6,0" ToolTip="Centre the chart on the selected object" />
+                                <Button Content="Telescope" Click="SkyCenterTelescope_Click" Margin="0,0,6,0" ToolTip="Centre the chart on where the telescope points"
+                                        IsEnabled="{Binding IsConnected}" />
+                                <Button Content="Whole sky" Click="SkyWholeSky_Click" Margin="0,0,6,0" ToolTip="Look straight up at the whole sky" />
+                                <Button Content="Horizon" Click="SkyHorizon_Click" Margin="0,0,14,0" ToolTip="Look towards the horizon" />
+                                <TextBlock Text="Time" Style="{StaticResource Label}" />
+                                <Slider x:Name="SkyTime" Width="150" Minimum="-12" Maximum="12" SmallChange="0.25" LargeChange="1"
+                                        IsSnapToTickEnabled="True" TickFrequency="0.25" VerticalAlignment="Center"
+                                        ToolTip="Show the sky up to 12 hours before or after now" />
+                                <TextBlock Text="{Binding Value, ElementName=SkyTime, StringFormat={}{0:+0.## h;-0.## h;now}}" Style="{StaticResource Value}"
+                                           Width="56" Margin="6,2,4,2" />
+                                <Button Content="Now" Click="SkyNow_Click" />
+                            </WrapPanel>
+                            <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Help}" Margin="0,6,0,0"
+                                       Text="Sky: drag to look around, wheel to zoom, click an object to select it (then GoTo), double-click to centre. 3D: drag to orbit, wheel to zoom, double-click to reset." />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" MinWidth="300" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="380" MinWidth="220" />
+                                </Grid.ColumnDefinitions>
+                                <Border CornerRadius="6" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}">
+                                    <sky:SkyChart x:Name="Sky" ObjectClicked="Sky_ObjectClicked"
+                                                  Catalog="{Binding Catalog}" Site="{Binding Site}"
+                                                  SelectedObject="{Binding SelectedObject.Object}"
+                                                  TelescopePosition="{Binding TelescopePosition}"
+                                                  TimeOffsetHours="{Binding Value, ElementName=SkyTime}"
+                                                  ShowAltAzGrid="{Binding IsChecked, ElementName=SkyAltAz}"
+                                                  ShowEquatorialGrid="{Binding IsChecked, ElementName=SkyEq}"
+                                                  ShowDeepSky="{Binding IsChecked, ElementName=SkyDeep}"
+                                                  ShowLabels="{Binding IsChecked, ElementName=SkyLabels}"
+                                                  FollowTelescope="{Binding IsChecked, ElementName=SkyFollow}" />
+                                </Border>
+                                <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent" />
+                                <Border Grid.Column="2" CornerRadius="6" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}">
+                                    <Grid>
+                                        <sky:TelescopeScene Catalog="{Binding Catalog}" Site="{Binding Site}"
+                                                            Target="{Binding SelectedObject.Object}"
+                                                            TelescopePosition="{Binding TelescopePosition}"
+                                                            IsSlewing="{Binding IsSlewing}"
+                                                            FollowTelescope="{Binding IsChecked, ElementName=Scene3DFollow}" />
+                                        <CheckBox x:Name="Scene3DFollow" Content="Camera follows telescope" IsChecked="True"
+                                                  HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,10,0" />
+                                    </Grid>
+                                </Border>
+                            </Grid>
                         </DockPanel>
                     </TabItem>
 

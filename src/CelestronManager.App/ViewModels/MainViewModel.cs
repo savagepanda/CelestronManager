@@ -213,6 +213,8 @@ public partial class MainViewModel : ObservableObject
         ConnectionStatus = "Not connected";
         MountState = "-";
         MountRa = MountDec = MountAlt = MountAz = "-";
+        TelescopePosition = null;
+        IsSlewing = false;
         AlignmentInfo = "";
         OnPropertyChanged(nameof(IsAuxConnection));
         SyncPoints.Clear();
@@ -257,6 +259,9 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _mountState = "-";
     [ObservableProperty] private string _alignmentInfo = "";
     [ObservableProperty] private bool _isTracking;
+    /// <summary>Where the telescope is pointing (for the sky and 3D views); null when not connected.</summary>
+    [ObservableProperty] private HorizontalCoordinates? _telescopePosition;
+    [ObservableProperty] private bool _isSlewing;
     [ObservableProperty] private string _localTime = "";
     [ObservableProperty] private string _siderealTime = "";
     [ObservableProperty] private string _skyCondition = "";
@@ -293,6 +298,8 @@ public partial class MainViewModel : ObservableObject
             MountAlt = AstroMath.FormatDegrees(s.Horizontal.AltDeg);
             MountAz = $"{AstroMath.FormatDegrees(s.Horizontal.AzDeg, signed: false)} {HorizontalCoordinates.CompassPoint(s.Horizontal.AzDeg)}";
             MountState = s.IsSlewing ? "Slewing" : s.IsTracking ? "Tracking" : "Stopped";
+            TelescopePosition = s.Horizontal;
+            IsSlewing = s.IsSlewing;
             AlignmentInfo = s.AlignmentInfo;
             _suppressTrackingSet = true;
             IsTracking = s.IsTracking || (s.IsSlewing && IsTracking);
@@ -356,6 +363,13 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _selectedDetails = "Pick an object from Search, Tonight or Alignment.";
 
     public bool HasSelection => SelectedObject is not null;
+
+    /// <summary>Selects an object picked outside the lists (e.g. clicked on the sky chart).</summary>
+    public void SelectObject(CelestialObject obj)
+    {
+        if (SelectedObject?.Object == obj) return;
+        SelectedObject = new ObjectRow(TonightPlanner.Evaluate(obj, Site, DateTime.UtcNow, MinGotoAltitude));
+    }
 
     partial void OnSelectedObjectChanged(ObjectRow? value) => UpdateSelectedDetails();
 
@@ -616,6 +630,7 @@ public partial class MainViewModel : ObservableObject
         _settings.ReverseAltitudeButtons = ReverseAltitudeButtons;
         _settings.Save();
         OnPropertyChanged(nameof(LocationNeedsSetting));
+        OnPropertyChanged(nameof(Site));
         AddLog($"Settings saved. Location {lat:0.0000}, {lon:0.0000}.");
         RefreshTonight();
         RefreshAlignmentStars();

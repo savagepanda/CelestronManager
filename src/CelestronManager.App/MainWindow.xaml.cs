@@ -5,6 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using CelestronManager.App.ViewModels;
+using CelestronManager.Core.Catalog;
 using CelestronManager.Core.Mount;
 
 namespace CelestronManager.App;
@@ -32,6 +33,15 @@ public partial class MainWindow : Window
     public MainViewModel ViewModel { get; }
 
     public void SelectTab(int index) => Tabs.SelectedIndex = index;
+
+    // --- sky view ---------------------------------------------------------------------------
+
+    private void Sky_ObjectClicked(object? sender, CelestialObject obj) => ViewModel.SelectObject(obj);
+    private void SkyCenterSelected_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.CenterOnSelected(); }
+    private void SkyCenterTelescope_Click(object sender, RoutedEventArgs e) => Sky.CenterOnTelescope();
+    private void SkyWholeSky_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.ShowWholeSky(); }
+    private void SkyHorizon_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.ShowHorizon(); }
+    private void SkyNow_Click(object sender, RoutedEventArgs e) => SkyTime.Value = 0;
 
     private static (MountAxis axis, int direction)? Direction(object? tag) => tag switch
     {
