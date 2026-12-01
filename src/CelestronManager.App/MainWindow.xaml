@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:CelestronManager.App.ViewModels"
         xmlns:sky="clr-namespace:CelestronManager.App.Sky"
-        Title="Celestron Manager" Height="860" Width="1360" MinHeight="640" MinWidth="1080"
+        Title="Celestron Manager" Icon="Assets/app.ico" Height="860" Width="1360" MinHeight="640" MinWidth="1080"
         Background="{DynamicResource AppBackgroundBrush}"
         Foreground="{DynamicResource TextBrush}"
         WindowStartupLocation="CenterScreen">
@@ -197,7 +197,7 @@
 
             <!-- Right: tabs -->
             <Border Grid.Column="2" Style="{StaticResource Card}" Padding="6" Margin="0,0,0,10">
-                <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0">
+                <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0" SelectedIndex="2"> <!-- opens on Sky view -->
                     <TabItem Header="Find object">
                         <DockPanel Margin="6">
                             <DockPanel DockPanel.Dock="Top" Margin="0,4,0,8">

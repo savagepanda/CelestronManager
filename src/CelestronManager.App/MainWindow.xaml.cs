@@ -27,7 +27,6 @@ public partial class MainWindow : Window
         _minuteTimer.Start();
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
-        Loaded += (_, _) => SearchBox.Focus();
     }
 
     public MainViewModel ViewModel { get; }
@@ -98,6 +97,8 @@ public partial class MainWindow : Window
         _closing = true;
         _minuteTimer.Stop();
         await ViewModel.ShutdownAsync();
-        Close();
+        // ShutdownAsync can finish synchronously (e.g. not connected), in which case we are still
+        // inside this Closing event, where Close() is not allowed. Close once the event is over.
+        await Dispatcher.InvokeAsync(Close, DispatcherPriority.Background);
     }
 }
