@@ -15,6 +15,13 @@ namespace CelestronManager.Core.Mount;
 /// <item>2 points: adds the tilt of the mount (exact fit).</item>
 /// <item>3+ points: least-squares fit, also detects the azimuth motor direction; RMS shows the fit quality.</item>
 /// </list>
+/// <para>
+/// On top of the fit, a manual correction (<see cref="AltCorrectionArcmin"/>, <see cref="AzCorrectionArcmin"/>)
+/// fine-tunes the pointing: it shifts the altitude zero point and turns the azimuth about the true
+/// vertical. A positive altitude correction points the telescope higher; a positive azimuth
+/// correction turns it clockwise (north to east). A new alignment point resets the correction,
+/// since the points are measured directly.
+/// </para>
 /// </summary>
 public sealed class AlignmentModel
 {
@@ -32,17 +39,38 @@ public sealed class AlignmentModel
     public double TiltDeg => AcosD(_rotation[2, 2]);
     public double RmsArcmin { get; private set; }
 
-    public string Describe() => _points.Count switch
+    /// <summary>Sky azimuth the azimuth motor's zero position points to (on a level mount).</summary>
+    public double AzimuthZeroDeg => Normalize360(Atan2D(_rotation[1, 0], _rotation[0, 0]));
+
+    /// <summary>Compass direction the mount's azimuth axis leans towards (meaningful once <see cref="TiltDeg"/> is not zero).</summary>
+    public double TiltTowardsDeg => Normalize360(Atan2D(_rotation[1, 2], _rotation[0, 2]));
+
+    /// <summary>Manual altitude correction in arcminutes; positive points the telescope higher.</summary>
+    public double AltCorrectionArcmin { get; set; }
+
+    /// <summary>Manual azimuth correction in arcminutes; positive turns the telescope clockwise (north to east).</summary>
+    public double AzCorrectionArcmin { get; set; }
+
+    public bool HasCorrection => AltCorrectionArcmin != 0 || AzCorrectionArcmin != 0;
+
+    public string Describe()
     {
-        0 => "Not aligned - centre a bright star and press Align on selected",
-        1 => "Aligned on 1 star (assumes a level mount) - align on a 2nd star far from the first to improve",
-        2 => $"2-star model, mount tilt {TiltDeg:0.0}° - a 3rd star adds a fit check",
-        _ => $"{_points.Count}-star model, tilt {TiltDeg:0.0}°, RMS {RmsArcmin:0.0}'",
-    };
+        string text = _points.Count switch
+        {
+            0 => "Not aligned - centre a bright star and press Align on selected",
+            1 => "Aligned on 1 star (assumes a level mount) - align on a 2nd star far from the first to improve",
+            2 => $"2-star model, mount tilt {TiltDeg:0.0}° - a 3rd star adds a fit check",
+            _ => $"{_points.Count}-star model, tilt {TiltDeg:0.0}°, RMS {RmsArcmin:0.0}'",
+        };
+        return HasCorrection && _points.Count > 0
+            ? $"{text}; fine-tuned by alt {AltCorrectionArcmin:+0.#;-0.#;0}', az {AzCorrectionArcmin:+0.#;-0.#;0}'"
+            : text;
+    }
 
     public void Clear()
     {
         _points.Clear();
+        AltCorrectionArcmin = AzCorrectionArcmin = 0;
         Solve();
     }
 
@@ -52,23 +80,40 @@ public sealed class AlignmentModel
         _points.RemoveAll(q => AngularSeparation(q.SkyAzDeg, q.SkyAltDeg, p.SkyAzDeg, p.SkyAltDeg) < 3.0);
         _points.Add(p);
         if (_points.Count > MaxPoints) _points.RemoveAt(0);
+        AltCorrectionArcmin = AzCorrectionArcmin = 0;
         Solve();
     }
 
-    public HorizontalCoordinates MotorToSky(double motorAzDeg, double motorAltDeg)
+    /// <summary>Names the most recent point (the object aligned on).</summary>
+    public void LabelLastPoint(string label)
     {
-        var u = ToVector(AzimuthSign * motorAzDeg, motorAltDeg + AltitudeIndexDeg);
-        var v = Multiply(_rotation, u, transpose: false);
+        if (_points.Count > 0) _points[^1] = _points[^1] with { Label = label };
+    }
+
+    /// <summary>How far the fitted model (without the manual correction) misses a point, in arcminutes.</summary>
+    public double ErrorArcmin(Point p)
+    {
+        var fitted = MotorToSky(p.MotorAzDeg, p.MotorAltDeg, withCorrection: false);
+        return AngularSeparation(fitted.AzDeg, fitted.AltDeg, p.SkyAzDeg, p.SkyAltDeg) * 60;
+    }
+
+    public HorizontalCoordinates MotorToSky(double motorAzDeg, double motorAltDeg) => MotorToSky(motorAzDeg, motorAltDeg, withCorrection: true);
+
+    private HorizontalCoordinates MotorToSky(double motorAzDeg, double motorAltDeg, bool withCorrection)
+    {
+        double altCorr = withCorrection ? AltCorrectionArcmin / 60 : 0, azCorr = withCorrection ? AzCorrectionArcmin / 60 : 0;
+        var u = ToVector(AzimuthSign * motorAzDeg, motorAltDeg + AltitudeIndexDeg - altCorr);
+        var v = Multiply(RotationZ(-azCorr), Multiply(_rotation, u, transpose: false), transpose: false);
         var (az, alt) = ToAngles(v);
         return new HorizontalCoordinates(alt, az);
     }
 
     public (double MotorAzDeg, double MotorAltDeg) SkyToMotor(HorizontalCoordinates sky)
     {
-        var v = ToVector(sky.AzDeg, sky.AltDeg);
+        var v = Multiply(RotationZ(AzCorrectionArcmin / 60), ToVector(sky.AzDeg, sky.AltDeg), transpose: false);
         var u = Multiply(_rotation, v, transpose: true);
         var (az, alt) = ToAngles(u);
-        return (Normalize360(AzimuthSign * az), alt - AltitudeIndexDeg);
+        return (Normalize360(AzimuthSign * az), alt - AltitudeIndexDeg + AltCorrectionArcmin / 60);
     }
 
     // --- fitting ------------------------------------------------------------------------

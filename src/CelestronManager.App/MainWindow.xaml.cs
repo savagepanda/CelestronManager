@@ -41,7 +41,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Developer aid (--tab N), numbered as the tabs used to be: 0 search, 1 Tonight, 2 Sky view (no
-    /// panel), 3 Weather, 4 Alignment, 5 Settings, 6 Log.
+    /// panel), 3 Weather, 4 Alignment, 5 Settings, 6 Log; and 7 the connection drop-down.
     /// </summary>
     public void SelectTab(int index)
     {
@@ -58,6 +58,7 @@ public partial class MainWindow : Window
             case 4: OpenPage(AlignmentPage); break;
             case 5: OpenPage(SettingsPage); break;
             case 6: OpenPage(LogPage); break;
+            case 7: ShowFlyout(ConnectionFlyout); break;
         }
     }
 
@@ -81,7 +82,7 @@ public partial class MainWindow : Window
 
     // --- right-hand panel (Tonight, Alignment, Weather, Settings, Log) -----------------------
 
-    private double _drawerWidth = 640;
+    private double _drawerWidth = 720;
 
     private bool DrawerOpen => Drawer.Visibility == Visibility.Visible;
 

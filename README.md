@@ -2,7 +2,7 @@
 
 A Windows desktop app for pointing a **Celestron Evolution** telescope (and other NexStar / AUX-bus Celestron mounts) at objects in the night sky.
 
-The window is the Sky view, always visible. A header bar holds the connection (its drop-down has the connection settings), search, **Tonight**, **Alignment**, a **View** menu (what the sky shows, following the telescope, reset zoom), the time slider, **Night** mode and a ☰ menu for **Weather**, **Settings** and **Log**. Those pages open in a panel on the right, beside the sky (drag its edge to resize; open the same page again or press ✕ to close). The telescope panel on the left (position, tracking, alignment, the slew pad) folds away with its chevron. Picking an object in search, Tonight or Alignment turns the sky to it, and its details, GoTo and Align appear in a card at the top right of the sky.
+The window is the Sky view, always visible. A header bar holds the connection (its drop-down has the telescope connection and the phone remote), search, **Tonight**, **Alignment**, a **View** menu (what the sky shows, following the telescope, reset zoom), the time slider, **Night** mode and a ☰ menu for **Weather**, **Settings** and **Log**. Those pages open in a panel on the right, beside the sky (drag its edge to resize; open the same page again or press ✕ to close). The telescope panel on the left (position, tracking, alignment, the slew pad) folds away with its chevron. Picking an object in search, Tonight or Alignment turns the sky to it, and its details, GoTo and Align appear in a card at the top right of the sky.
 
 - **Search**: search about 13,700 objects: all Messier, NGC and IC objects, about 285 bright stars, the planets and the Moon. Search by name or designation (`M 31`, `NGC 7000`, `Vega`, `Ring Nebula`, `Saturn`).
 - **Tonight**: lists what is above your altitude limit right now, with magnitude, direction, rising or setting, when each object is highest, and how long it stays up.
@@ -10,7 +10,7 @@ The window is the Sky view, always visible. A header bar holds the connection (i
 - **Weather**: an hourly forecast from [Open-Meteo](https://open-meteo.com) (free, no account) for your location: cloud cover by layer, precipitation, temperature and dew point, humidity, wind and visibility, with an observing rating per hour and the best dark window in the next 24 hours. The Sky view draws the forecast clouds (low, mid and high decks, drifting with the wind), rain, snow and fog for the time on its slider, and dims the stars for haze and thin cloud. The clouds show how much of the sky is covered, not where real clouds are. Turn the download off in Settings; the location is sent rounded to about 1 km.
 - **GoTo / Align**: slew to the selected object, or correct the pointing on it once it is centred (asks first).
 - **Manual slew**: hold the arrow buttons or arrow keys, with speeds 1–9. **Esc stops everything.**
-- **Alignment**: a list of bright alignment stars currently well placed, and the alignment points the app is using.
+- **Alignment**: bright alignment stars currently well placed, the objects you aligned on (with how far the model misses each), the model's numbers (azimuth zero, altitude index, tripod tilt and its direction, azimuth motor direction, RMS error), and **Fine-tune pointing** to nudge the alignment by hand.
 - **Phone remote**: run the telescope from your phone while you stand at the eyepiece. Its tabs mirror the laptop: **Scope** (the selected object with GoTo and Align, a hold-to-move arrow pad, tracking, where the telescope points, and connect/disconnect), **Find**, **Tonight**, **Align**, **Weather**, **Settings** and **Log**. On Align, point the phone at the sky to see which star is which; it picks alignment stars and aligns the telescope when you have one centred. Settings can set the observing location from the phone's GPS.
 - **Skyline**: sweep the phone's camera along the treetops and roofs around you to record what blocks your view. The Sky view draws them as a silhouette, Tonight and the alignment stars leave out what is behind them, and GoTo asks before slewing there. Each observing location keeps its own skyline.
 - **Night mode**: the whole window turns dim red to protect your dark adaptation.
@@ -48,18 +48,20 @@ On first start, open **Settings**, enter your latitude and longitude (longitude 
 
 Over WiFi the app talks straight to the motor controllers. They only know their own shaft angles, so the app builds its own pointing model:
 
-1. Open the **Alignment** tab and pick a bright star from the list.
+1. Open **Alignment** (in the header) and pick a bright star from the list.
 2. Use the arrow pad to centre it in the eyepiece. Use a high speed to get close, then speed 2–3 to centre it.
 3. Press **Align on selected** and confirm. One star is enough to start GoTo; this assumes a level tripod.
 4. Align on a 2nd and 3rd star, ideally 90° or more apart in azimuth. With 2 stars the model also corrects for tripod tilt. With 3 or more it fits all of them by least squares, detects which way the azimuth motor turns, and reports the RMS error.
 
-Aligning again near an existing point (within 3°) replaces that point. After a GoTo or a manual slew the app tracks the target for an alt-az mount by updating the motor rates every second.
+Aligning again near an existing point (within 3°) replaces that point.
+
+**Fine-tune pointing.** If a star is still off after aligning (say you aligned on the Moon, which is too big to centre precisely), go to it and use the ▲▼◀▶ buttons under **Fine-tune pointing** on the Alignment page. Each press moves the alignment, and with it the telescope, by one step (1′, 5′, 15′ or 1°; hold to repeat), so nudge until the star is centred. Later GoTos use the correction. While tracking, the telescope follows within a few seconds; with tracking off, a slow GoTo makes the move. The buttons follow the reverse-buttons settings, like the arrow pad. Aligning on another star resets the correction, since that star is measured directly; **Reset** removes it. After a GoTo or a manual slew the app tracks the target for an alt-az mount by updating the motor rates every second.
 
 ### Using your phone as a remote
 
 The phone remote lets you do everything from the telescope instead of walking back to the laptop. The laptop still talks to the telescope; the phone tells it what to do.
 
-1. On the **Alignment** tab, tick **Use my phone as a remote**. A QR code appears.
+1. Open the connection drop-down (the status button at the left of the header) and tick **Use my phone as a remote**. A QR code appears.
 2. Scan it with the phone (see step 2 below for the certificate warning) and tap **Start**.
 
 The tabs along the bottom of the phone:
@@ -78,7 +80,7 @@ The phone never makes the laptop ask a question, since nobody may be at the lapt
 
 The Align tab lets you align from the eyepiece. Your phone shows the sky where you point it, so you can tell which star is which, and the laptop does the syncing.
 
-1. On the **Alignment** tab, tick **Use my phone as a remote**. A QR code appears.
+1. Open the connection drop-down (the status button at the left of the header) and tick **Use my phone as a remote**. A QR code appears.
 2. Scan it with the phone's camera. The phone must be on the same network as the PC. The first time, the phone warns that the connection is not private, because the app makes its own certificate: tap *Advanced* (*Show details* on iPhone) and continue to the page. If the page does not load at all, allow Celestron Manager through Windows Firewall for that network.
 3. Tap **Start** (an iPhone then asks for motion access) and open the **Align** tab. Hold the phone up: the chart follows it. The assistant suggests a bright star that is easy to recognise. Turn until its ring is in the middle of the screen, then look past the phone to find it.
 4. Tap **I can see it**. Move the telescope with the phone's arrows until the star is centred in the eyepiece, then tap **It's centred: align**.
@@ -105,7 +107,7 @@ Trees and roofs hide part of the sky. Trace them once per observing location and
 
 It is easiest in daylight or twilight, when the skyline stands out. The compass error matters here too: before or after tracing, drag the picture sideways until the Sun or Moon marker sits on the real one, or aim the middle of the screen at it and tap *Compass off?*. The trace moves with the correction. If the traced line slides off the skyline as you turn, change **Picture width** to match your phone's camera.
 
-The skyline is kept per location (within 300 m) in `%AppData%\CelestronManager\horizon.json`. Directions you did not trace count as a clear horizon. The Alignment tab shows how much is traced and has **Clear skyline**.
+The skyline is kept per location (within 300 m) in `%AppData%\CelestronManager\horizon.json`. Directions you did not trace count as a clear horizon. Settings shows how much is traced and has **Clear skyline**.
 
 ## Safety
 

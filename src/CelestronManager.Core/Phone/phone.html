@@ -258,7 +258,7 @@ function chooseDefaultTarget() {
 function updateStatus() {
   const st = S.server;
   let banner = "";
-  if (!S.auth) banner = "This page needs the pairing key. Open it from the QR code on Celestron Manager's Alignment tab.";
+  if (!S.auth) banner = "This page needs the pairing key. Open it from the QR code in Celestron Manager's connection drop-down.";
   else if (!S.online) banner = "Can't reach Celestron Manager. Is the laptop on, with the phone remote switched on, and on the same WiFi as this phone?";
   else if (st && !st.connected && S.tab === "align") banner = "Celestron Manager isn't connected to the telescope yet. Connect on the Scope tab; you can practise finding stars meanwhile.";
   $("banner").textContent = banner;
@@ -1458,7 +1458,7 @@ $("startBtn").onclick = async () => {
   }, 1500);
 };
 if (!window.isSecureContext) $("startNote").textContent = "This page isn't on a secure (https) address, so the phone won't share its compass. Use the address from the QR code.";
-if (!KEY) $("startNote").textContent = "Open this page from the QR code on Celestron Manager's Alignment tab.";
+if (!KEY) $("startNote").textContent = "Open this page from the QR code in Celestron Manager's connection drop-down.";
 
 showTab(S.tab);
 pollState(); pollSky();

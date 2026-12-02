@@ -173,7 +173,7 @@ public sealed class AuxMount : IMount
         var (motorAz, motorAlt) = await GetMotorAnglesAsync(ct).ConfigureAwait(false);
         var hz = Transforms.ToHorizontal(actual, _site(), _clock());
         var apparent = AddRefraction(hz);
-        Alignment.AddPoint(new AlignmentModel.Point(motorAz, motorAlt, apparent.AzDeg, apparent.AltDeg, actual.ToString()));
+        Alignment.AddPoint(new AlignmentModel.Point(motorAz, motorAlt, apparent.AzDeg, apparent.AltDeg, ""));
         _lastGuideRate[0] = _lastGuideRate[1] = int.MinValue;
         _track = new TrackTarget(actual);
         Log?.Invoke(this, $"Synced. {Alignment.Describe()}");
@@ -218,6 +218,26 @@ public sealed class AuxMount : IMount
         {
             await TrackCurrentPositionAsync(ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Sets the alignment's manual correction (arcminutes, see <see cref="AlignmentModel"/>) and moves
+    /// the telescope by the change, so the object it is on stays put in the model while the eyepiece
+    /// view shifts. While tracking, the tracking loop re-points by itself within a couple of seconds;
+    /// otherwise a slow GoTo goes back to where it was pointing, with the new correction.
+    /// </summary>
+    public async Task SetPointingCorrectionAsync(double altArcmin, double azArcmin, CancellationToken ct)
+    {
+        if (!Alignment.IsAligned)
+            throw new InvalidOperationException("Align on a star before fine-tuning the pointing.");
+        Alignment.AltCorrectionArcmin = altArcmin;
+        Alignment.AzCorrectionArcmin = azArcmin;
+        _lastGuideRate[0] = _lastGuideRate[1] = int.MinValue; // send fresh tracking rates
+        if (_track is not { } target || IsGotoInProgress || _axisRates[0] != 0 || _axisRates[1] != 0) return;
+        if (_trackingEnabled) return;
+        var (azSteps, altSteps) = TargetSteps(target.Coordinates);
+        await RequestAsync(AuxDevice.AzmMotor, AuxCommand.GotoSlow, AuxPacket.Int24(azSteps), ct).ConfigureAwait(false);
+        await RequestAsync(AuxDevice.AltMotor, AuxCommand.GotoSlow, AuxPacket.Int24(altSteps), ct).ConfigureAwait(false);
     }
 
     public void ClearAlignment()

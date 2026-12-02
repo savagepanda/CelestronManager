@@ -100,7 +100,7 @@
                 </Grid.ColumnDefinitions>
 
                 <ToggleButton x:Name="ConnectionToggle" Style="{StaticResource HeaderToggle}" Margin="0" Click="FlyoutToggle_Click"
-                              ToolTip="{Binding SelectedConnection.Label}">
+                              ToolTip="Telescope connection and phone remote">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="9" Height="9" Margin="0,0,8,0" VerticalAlignment="Center">
                             <Ellipse.Style>
@@ -115,6 +115,8 @@
                             </Ellipse.Style>
                         </Ellipse>
                         <TextBlock Text="{Binding ConnectionStatus}" VerticalAlignment="Center" />
+                        <TextBlock Text="&#xE8EA;" FontFamily="Segoe MDL2 Assets" FontSize="13" Margin="8,0,0,0" VerticalAlignment="Center"
+                                   ToolTip="The phone remote is on" Visibility="{Binding PhoneRunning, Converter={StaticResource BoolToVis}}" />
                         <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="9" Margin="8,1,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                 </ToggleButton>
@@ -149,7 +151,7 @@
                     <ToggleButton x:Name="TonightToggle" Content="Tonight" Style="{StaticResource HeaderToggle}" Click="PageToggle_Click"
                                   Tag="{Binding ElementName=TonightPage}" ToolTip="What is well placed tonight" />
                     <ToggleButton x:Name="AlignmentToggle" Content="Alignment" Style="{StaticResource HeaderToggle}" Click="PageToggle_Click"
-                                  Tag="{Binding ElementName=AlignmentPage}" ToolTip="Align the telescope on stars; phone remote; skyline" />
+                                  Tag="{Binding ElementName=AlignmentPage}" ToolTip="Align the telescope on stars and fine-tune the pointing" />
                     <ToggleButton x:Name="ViewToggle" Style="{StaticResource HeaderToggle}" Click="FlyoutToggle_Click" ToolTip="What the Sky view shows">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="View" />
@@ -455,72 +457,114 @@
                                                 </DockPanel>
                                             </TabItem>
 
-                                            <TabItem x:Name="AlignmentPage" Header="Alignment">
-                                                <Grid Margin="6">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="16" />
-                                                        <ColumnDefinition Width="300" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <DockPanel>
-                                                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}" Margin="0,4,0,10" FontSize="13">
-                                                            <Run FontWeight="SemiBold" Text="Hand controller connections:" />
-                                                            <Run Text="align with the hand controller (SkyAlign etc.) as usual. Align here refines pointing on the selected object." />
-                                                            <LineBreak /><LineBreak />
-                                                            <Run FontWeight="SemiBold" Text="WiFi / AUX connections:" />
-                                                            <Run Text="this app keeps its own alignment. Pick a bright star from the list, move the telescope with the arrow pad until the star is centred in the eyepiece, then press Align on selected. One star is enough to start; 2-3 stars far apart (ideally 90°+ in azimuth) correct for an unlevel tripod." />
-                                                        </TextBlock>
-                                                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-                                                            <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshAlignmentStarsCommand}" />
-                                                            <TextBlock Text="Bright stars and planets well placed now" Style="{StaticResource CardTitle}" VerticalAlignment="Center" Margin="0" />
-                                                        </DockPanel>
-                                                        <DataGrid Style="{StaticResource ObjectGrid}" ItemsSource="{Binding AlignmentStars}" SelectionChanged="ObjectGrid_SelectionChanged" SelectedItem="{Binding SelectedObject}">
-                                                            <DataGrid.Columns>
-                                                                <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" />
-                                                                <DataGridTextColumn Header="Mag" Binding="{Binding MagText}" SortMemberPath="Magnitude" Width="55" />
-                                                                <DataGridTextColumn Header="Const" Binding="{Binding Constellation}" Width="60" />
-                                                                <DataGridTextColumn Header="Alt" Binding="{Binding AltText}" SortMemberPath="AltDeg" Width="55" />
-                                                                <DataGridTextColumn Header="Az" Binding="{Binding AzText}" SortMemberPath="AzDeg" Width="90" />
-                                                            </DataGrid.Columns>
-                                                        </DataGrid>
-                                                    </DockPanel>
-                                                    <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
-                                                    <StackPanel Margin="0,0,4,0">
-                                                        <TextBlock Text="ALIGNMENT POINTS (WiFi / AUX)" Style="{StaticResource CardTitle}" Margin="0,4,0,8" />
-                                                        <TextBlock Text="{Binding AlignmentInfo}" Style="{StaticResource Help}" Margin="0,0,0,8" />
-                                                        <ListBox ItemsSource="{Binding SyncPoints}" MinHeight="90" MaxHeight="220" Background="Transparent" />
-                                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                                                            <Button Content="Align on selected" Style="{StaticResource PrimaryButton}" Command="{Binding SyncCommand}"
-                                                                    IsEnabled="{Binding IsConnected}" />
-                                                            <Button Content="Clear" Margin="8,0,0,0" Command="{Binding ClearAlignmentCommand}" IsEnabled="{Binding IsAuxConnection}" />
-                                                        </StackPanel>
+                        <TabItem x:Name="AlignmentPage" Header="Alignment">
+                            <Grid Margin="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" MinWidth="220" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="330" />
+                                </Grid.ColumnDefinitions>
 
-                                                        <TextBlock Text="PHONE REMOTE" Style="{StaticResource CardTitle}" Margin="0,22,0,8" />
-                                                        <CheckBox Content="Use my phone as a remote" IsChecked="{Binding PhoneEnabled}" Margin="0,0,0,6" />
-                                                        <StackPanel Visibility="{Binding PhoneRunning, Converter={StaticResource BoolToVis}}">
-                                                            <Border Background="White" Padding="6" HorizontalAlignment="Left" Margin="0,4,0,8">
-                                                                <Image Source="{Binding PhoneQr}" Width="176" Height="176" RenderOptions.BitmapScalingMode="NearestNeighbor" />
-                                                            </Border>
-                                                            <ComboBox ItemsSource="{Binding PhoneAddresses}" SelectedItem="{Binding SelectedPhoneAddress}" Margin="0,0,0,6"
-                                                                      ToolTip="This PC's network address the phone connects to. Pick the one on the WiFi the phone uses." />
-                                                            <TextBox Text="{Binding PhoneUrl, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,6" />
-                                                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                                                <Button Content="Open on this PC" Command="{Binding OpenPhonePageHereCommand}"
-                                                                        ToolTip="Try the phone page in this PC's browser (drag to look around)" />
-                                                                <Button Content="Refresh" Margin="8,0,0,0" Command="{Binding RestartPhoneServerCommand}"
-                                                                        ToolTip="Use after this PC joins another network" />
-                                                            </StackPanel>
-                                                        </StackPanel>
-                                                        <TextBlock Text="{Binding PhoneStatus}" Style="{StaticResource Help}" TextWrapping="Wrap" />
+                                <!-- Stars to align on. -->
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}" Margin="0,4,0,10"
+                                               Text="Pick a bright star, centre it in the eyepiece with the slew pad, then press Align on selected. One star is enough to start; 2-3 stars far apart (ideally 90°+ in azimuth) measure the tripod's tilt. With a hand controller connection, align with the hand controller as usual; Align here refines it." />
+                                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                        <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshAlignmentStarsCommand}" />
+                                        <TextBlock Text="STARS AND PLANETS WELL PLACED NOW" Style="{StaticResource CardTitle}" VerticalAlignment="Center" Margin="0" />
+                                    </DockPanel>
+                                    <DataGrid Style="{StaticResource ObjectGrid}" ItemsSource="{Binding AlignmentStars}" SelectionChanged="ObjectGrid_SelectionChanged" SelectedItem="{Binding SelectedObject}">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*" MinWidth="90" />
+                                            <DataGridTextColumn Header="Mag" Binding="{Binding MagText}" SortMemberPath="Magnitude" Width="50" />
+                                            <DataGridTextColumn Header="Alt" Binding="{Binding AltText}" SortMemberPath="AltDeg" Width="50" />
+                                            <DataGridTextColumn Header="Az" Binding="{Binding AzText}" SortMemberPath="AzDeg" Width="80" />
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </DockPanel>
 
-                                                        <TextBlock Text="SKYLINE" Style="{StaticResource CardTitle}" Margin="0,22,0,8" />
-                                                        <TextBlock Text="{Binding HorizonStatus}" Style="{StaticResource Help}" TextWrapping="Wrap" Margin="0,0,0,6" />
-                                                        <Button Content="Clear skyline" HorizontalAlignment="Left" Command="{Binding ClearHorizonCommand}"
-                                                                IsEnabled="{Binding HasHorizon}" />
-                                                    </StackPanel>
-                                                    </ScrollViewer>
-                                                </Grid>
-                                            </TabItem>
+                                <!-- What the alignment is made of, its numbers, and fine-tuning. -->
+                                <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                                    <StackPanel Margin="0,0,6,0">
+                                        <TextBlock Text="ALIGNED ON" Style="{StaticResource CardTitle}" Margin="0,4,0,6" />
+                                        <TextBlock Text="{Binding AlignmentInfo}" Style="{StaticResource Help}" Margin="0,0,0,6" />
+                                        <ItemsControl ItemsSource="{Binding SyncPoints}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,2" Foreground="{DynamicResource TextBrush}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                            <Button Content="Align on selected" Style="{StaticResource PrimaryButton}" Command="{Binding SyncCommand}"
+                                                    IsEnabled="{Binding IsConnected}" />
+                                            <Button Content="Clear" Margin="8,0,0,0" Command="{Binding ClearAlignmentCommand}" IsEnabled="{Binding IsAuxConnection}" />
+                                        </StackPanel>
+
+                                        <TextBlock Text="ALIGNMENT MODEL" Style="{StaticResource CardTitle}" Margin="0,22,0,6" />
+                                        <TextBlock Text="Connect to the telescope and align on a star to see the model.">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Help}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding AlignmentValues.Count}" Value="0">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <ItemsControl ItemsSource="{Binding AlignmentValues}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:AlignmentValue}">
+                                                    <Grid Margin="0,2">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="112" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <TextBlock Text="FINE-TUNE POINTING" Style="{StaticResource CardTitle}" Margin="0,22,0,6" />
+                                        <TextBlock Style="{StaticResource Help}"
+                                                   Text="Still off on a star (say after aligning on the Moon)? Nudge the alignment until the star is centred: the telescope moves with each step, and later GoTos use the correction. Hold a button to repeat. Aligning on another star resets it." />
+                                        <Grid Margin="0,10,0,0" IsEnabled="{Binding CanFineTune}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="80" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="72" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition /><RowDefinition /><RowDefinition />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="Altitude" Style="{StaticResource Label}" />
+                                            <RepeatButton Grid.Column="1" Content="▼" Width="44" Delay="450" Interval="220" Margin="0,3"
+                                                          Command="{Binding NudgeAlignmentCommand}" CommandParameter="Down" ToolTip="Move the telescope down by one step" />
+                                            <TextBlock Grid.Column="2" Text="{Binding AltCorrectionText}" Style="{StaticResource Value}" HorizontalAlignment="Center" />
+                                            <RepeatButton Grid.Column="3" Content="▲" Width="44" Delay="450" Interval="220" Margin="0,3"
+                                                          Command="{Binding NudgeAlignmentCommand}" CommandParameter="Up" ToolTip="Move the telescope up by one step" />
+                                            <TextBlock Grid.Row="1" Text="Azimuth" Style="{StaticResource Label}" />
+                                            <RepeatButton Grid.Row="1" Grid.Column="1" Content="◀" Width="44" Delay="450" Interval="220" Margin="0,3"
+                                                          Command="{Binding NudgeAlignmentCommand}" CommandParameter="Left" ToolTip="Move the telescope left by one step" />
+                                            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding AzCorrectionText}" Style="{StaticResource Value}" HorizontalAlignment="Center" />
+                                            <RepeatButton Grid.Row="1" Grid.Column="3" Content="▶" Width="44" Delay="450" Interval="220" Margin="0,3"
+                                                          Command="{Binding NudgeAlignmentCommand}" CommandParameter="Right" ToolTip="Move the telescope right by one step" />
+                                            <TextBlock Grid.Row="2" Text="Step" Style="{StaticResource Label}" />
+                                            <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,6,0,0">
+                                                <ComboBox Width="80" ItemsSource="{Binding CorrectionStepLabels}" SelectedIndex="{Binding CorrectionStepIndex}" />
+                                                <Button Content="Reset" Margin="8,0,0,0" Command="{Binding ResetCorrectionCommand}" ToolTip="Remove the fine-tuning" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Style="{StaticResource Help}" Margin="0,8,0,0" Text="Fine-tuning needs a WiFi / AUX connection and at least one alignment star." />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </TabItem>
 
                                             <TabItem x:Name="SettingsPage" Header="Settings">
                                                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -552,6 +596,11 @@
                                                         </Grid>
                                                         <TextBlock Style="{StaticResource Help}" Margin="0,6,0,16"
                                                                    Text="Decimal degrees (40.7128) or degrees minutes seconds (40 42 46). The time comes from this PC's clock and time zone, so make sure they are correct." />
+
+                                                        <TextBlock Text="SKYLINE" Style="{StaticResource CardTitle}" />
+                                                        <TextBlock Text="{Binding HorizonStatus}" Style="{StaticResource Help}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                                        <Button Content="Clear skyline" HorizontalAlignment="Left" Command="{Binding ClearHorizonCommand}"
+                                                                IsEnabled="{Binding HasHorizon}" Margin="0,0,0,16" />
 
                                                         <TextBlock Text="TELESCOPE" Style="{StaticResource CardTitle}" />
                                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
@@ -616,8 +665,13 @@
 
         <!-- Flyouts (drop-downs under the header buttons); positioned by ShowFlyout. -->
         <Border x:Name="ConnectionFlyout" Grid.Row="1" Style="{StaticResource Flyout}" Tag="{Binding ElementName=ConnectionToggle}">
+            <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <StackPanel MaxWidth="460">
-                <TextBlock Text="CONNECTION" Style="{StaticResource CardTitle}" />
+                <TextBlock Text="TELESCOPE" Style="{StaticResource CardTitle}" />
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="Connect via" Style="{StaticResource Label}" />
                     <ComboBox Width="290" ItemsSource="{Binding ConnectionOptions}" DisplayMemberPath="Label"
@@ -647,6 +701,30 @@
                                Foreground="{DynamicResource SubtleTextBrush}" />
                 </StackPanel>
             </StackPanel>
+
+            <!-- The phone remote: run the telescope and align from the phone. -->
+            <Border Grid.Column="1" BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1,0,0,0" Margin="18,0,0,0" Padding="18,0,0,0">
+                <StackPanel Width="240">
+                    <TextBlock Text="PHONE REMOTE" Style="{StaticResource CardTitle}" />
+                    <CheckBox Content="Use my phone as a remote" IsChecked="{Binding PhoneEnabled}" Margin="0,0,0,6" />
+                    <StackPanel Visibility="{Binding PhoneRunning, Converter={StaticResource BoolToVis}}">
+                        <Border Background="White" Padding="6" HorizontalAlignment="Left" Margin="0,0,0,8">
+                            <Image Source="{Binding PhoneQr}" Width="176" Height="176" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                        </Border>
+                        <ComboBox ItemsSource="{Binding PhoneAddresses}" SelectedItem="{Binding SelectedPhoneAddress}" Margin="0,0,0,6"
+                                  ToolTip="This PC's network address the phone connects to. Pick the one on the WiFi the phone uses." />
+                        <TextBox Text="{Binding PhoneUrl, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,6" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <Button Content="Open on this PC" Command="{Binding OpenPhonePageHereCommand}"
+                                    ToolTip="Try the phone page in this PC's browser (drag to look around)" />
+                            <Button Content="Refresh" Margin="8,0,0,0" Command="{Binding RestartPhoneServerCommand}"
+                                    ToolTip="Use after this PC joins another network" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="{Binding PhoneStatus}" Style="{StaticResource Help}" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+            </Grid>
         </Border>
 
         <Border x:Name="SearchFlyout" Grid.Row="1" Style="{StaticResource Flyout}" Tag="{Binding ElementName=SearchBox}"

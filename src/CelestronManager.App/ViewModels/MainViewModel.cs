@@ -143,7 +143,7 @@ public partial class MainViewModel : ObservableObject
             ConnectionStatus = "Connected";
             AddLog($"Connected: {_mount.Description}");
             if (_mount is AuxMount)
-                AddLog("WiFi/AUX mode: centre a bright star, select it and press Align on selected (Alignment tab) before using GoTo.");
+                AddLog("WiFi/AUX mode: centre a bright star, select it and press Align on selected (Alignment, in the header) before using GoTo.");
             SaveConnectionSettings();
             _pollFailures = 0;
             _statusTimer.Start();
@@ -525,7 +525,11 @@ public partial class MainViewModel : ObservableObject
         if (SelectedObject is null || _mount is null) return;
         var obj = SelectedObject.Object;
         var target = obj.GetPositionOfDate(DateTime.UtcNow, Site);
-        await RunMountActionAsync(m => m.SyncAsync(target, Timeout(10)), $"Aligned on {obj.DisplayName}.");
+        await RunMountActionAsync(async m =>
+        {
+            await m.SyncAsync(target, Timeout(10));
+            if (m is AuxMount aux) aux.Alignment.LabelLastPoint(obj.DisplayName);
+        }, $"Aligned on {obj.DisplayName}.");
         RefreshSyncPoints();
         await PollStatusAsync();
     }
@@ -669,15 +673,107 @@ public partial class MainViewModel : ObservableObject
         ReplaceRows(AlignmentStars, Core.Catalog.AlignmentStars.Candidates(Catalog, Site, DateTime.UtcNow, horizon: Horizon).Select(s => new ObjectRow(s)));
     }
 
+    /// <summary>The fitted alignment's numbers, as name / value rows for the Alignment page.</summary>
+    public ObservableCollection<AlignmentValue> AlignmentValues { get; } = [];
+
+    /// <summary>Fine-tuning is possible on a WiFi / AUX connection once aligned on at least one star.</summary>
+    [ObservableProperty] private bool _canFineTune;
+    [ObservableProperty] private string _altCorrectionText = "0′";
+    [ObservableProperty] private string _azCorrectionText = "0′";
+
+    /// <summary>Fine-tuning step sizes in arcminutes; <see cref="CorrectionStepIndex"/> picks one.</summary>
+    public static IReadOnlyList<string> CorrectionStepLabels { get; } = ["1′", "5′", "15′", "1°"];
+    private static readonly double[] CorrectionSteps = [1, 5, 15, 60];
+    [ObservableProperty] private int _correctionStepIndex = 1;
+
+    /// <summary>
+    /// Refreshes everything the Alignment page shows: the points aligned on (with how far the fitted
+    /// model misses each, once there are 3+), the model's numbers and the manual correction.
+    /// </summary>
     private void RefreshSyncPoints()
     {
         SyncPoints.Clear();
-        if (_mount is AuxMount aux)
+        AlignmentValues.Clear();
+        if (_mount is not AuxMount aux)
         {
-            int i = 1;
-            foreach (var p in aux.Alignment.Points)
-                SyncPoints.Add($"{i++}.  Alt {p.SkyAltDeg:0.0}°   Az {p.SkyAzDeg:0.0}° {HorizontalCoordinates.CompassPoint(p.SkyAzDeg)}");
+            CanFineTune = false;
+            AltCorrectionText = AzCorrectionText = "0′";
+            if (_mount is not null)
+                AlignmentValues.Add(new("Pointing model", "kept in the hand controller"));
+            return;
         }
+
+        var model = aux.Alignment;
+        int i = 1;
+        foreach (var p in model.Points)
+        {
+            string name = p.Label.Length > 0 ? p.Label : "Alignment point";
+            string fit = model.Points.Count >= 3 ? $"   fit error {model.ErrorArcmin(p):0.0}′" : "";
+            SyncPoints.Add($"{i++}.  {name}   Alt {p.SkyAltDeg:0.0}°  Az {p.SkyAzDeg:0.0}° {HorizontalCoordinates.CompassPoint(p.SkyAzDeg)}{fit}");
+        }
+
+        int n = model.Points.Count;
+        if (n > 0)
+        {
+            AlignmentValues.Add(new("Model", n switch
+            {
+                1 => "1 star: assumes a level mount",
+                2 => "2 stars: exact fit, measures the tilt",
+                _ => $"{n} stars: best fit",
+            }));
+            AlignmentValues.Add(new("Azimuth zero", $"{model.AzimuthZeroDeg:0.00}°  (where the azimuth motor's zero points)"));
+            AlignmentValues.Add(new("Altitude index", $"{model.AltitudeIndexDeg:+0.00;-0.00;0.00}°"));
+            AlignmentValues.Add(new("Mount tilt", n >= 2
+                ? $"{model.TiltDeg:0.00}° towards {HorizontalCoordinates.CompassPoint(model.TiltTowardsDeg)} ({model.TiltTowardsDeg:0}°)"
+                : "not measured (needs 2 stars)"));
+            AlignmentValues.Add(new("Azimuth motor", n >= 3 ? (model.AzimuthSign > 0 ? "normal direction" : "reversed") : "assumed normal (3 stars check it)"));
+            AlignmentValues.Add(new("Fit error (RMS)", n >= 3 ? $"{model.RmsArcmin:0.0}′" : "needs 3 stars"));
+            AlignmentValues.Add(new("Fine-tuning", model.HasCorrection
+                ? $"alt {model.AltCorrectionArcmin:+0.#;-0.#;0}′, az {model.AzCorrectionArcmin:+0.#;-0.#;0}′"
+                : "none"));
+        }
+        CanFineTune = model.IsAligned;
+        AltCorrectionText = $"{model.AltCorrectionArcmin:+0.#;-0.#;0}′";
+        AzCorrectionText = $"{model.AzCorrectionArcmin:+0.#;-0.#;0}′";
+    }
+
+    /// <summary>
+    /// Fine-tunes the alignment by one step in a direction (as on the slew pad: Up, Down, Left, Right,
+    /// following the reverse-buttons settings). The telescope moves with the correction, so nudge until
+    /// the star is centred; later GoTos use it too. A new alignment point resets it.
+    /// </summary>
+    [RelayCommand]
+    private void NudgeAlignment(string direction)
+    {
+        if (_mount is not AuxMount { Alignment.IsAligned: true } aux) return;
+        double step = CorrectionSteps[Math.Clamp(CorrectionStepIndex, 0, CorrectionSteps.Length - 1)];
+        double alt = aux.Alignment.AltCorrectionArcmin, az = aux.Alignment.AzCorrectionArcmin;
+        double altSign = ReverseAltitudeButtons ? -1 : 1, azSign = ReverseAzimuthButtons ? -1 : 1;
+        switch (direction)
+        {
+            case "Up": alt += step * altSign; break;
+            case "Down": alt -= step * altSign; break;
+            case "Left": az -= step * azSign; break;
+            case "Right": az += step * azSign; break;
+            default: return;
+        }
+        _ = ApplyCorrectionAsync(aux, alt, az, null);
+    }
+
+    [RelayCommand]
+    private void ResetCorrection()
+    {
+        if (_mount is AuxMount { Alignment.HasCorrection: true } aux)
+            _ = ApplyCorrectionAsync(aux, 0, 0, "Alignment fine-tuning reset.");
+    }
+
+    private async Task ApplyCorrectionAsync(AuxMount aux, double altArcmin, double azArcmin, string? message)
+    {
+        // The model takes the new values at once (before the first await), so quick repeated
+        // nudges add up; the telescope then follows.
+        var task = RunMountActionAsync(_ => aux.SetPointingCorrectionAsync(altArcmin, azArcmin, Timeout(5)), message);
+        RefreshSyncPoints();
+        await task;
     }
 
     [RelayCommand]

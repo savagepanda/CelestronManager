@@ -108,6 +108,50 @@ public class AlignmentModelTests
     }
 
     [Fact]
+    public void Correction_MovesTheTelescopeTheWayItSays()
+    {
+        var hidden = new HiddenMount(17, 0.7, 0.3, 1.2, 1);
+        var model = Align(hidden, 3);
+        var target = new HorizontalCoordinates(35, 120);
+        var (az0, alt0) = model.SkyToMotor(target);
+
+        model.AltCorrectionArcmin = 10;
+        var (az1, alt1) = model.SkyToMotor(target);
+        Assert.Equal(10 / 60.0, alt1 - alt0, 6);  // up by 10'
+        Assert.Equal(0, Normalize180(az1 - az0), 6);
+
+        model.AltCorrectionArcmin = 0;
+        model.AzCorrectionArcmin = -30;
+        var (az2, alt2) = model.SkyToMotor(target);
+        Assert.InRange(Normalize180(az2 - az0), -0.51, -0.49); // anticlockwise by about 30' (the mount is slightly tilted)
+
+        // The corrected model is still a consistent pair of mappings.
+        model.AltCorrectionArcmin = 7;
+        var (maz, malt) = model.SkyToMotor(target);
+        Assert.True(model.MotorToSky(maz, malt).SeparationTo(target) < 1e-6);
+    }
+
+    [Fact]
+    public void Correction_IsResetByANewPointAndReportedWithPointErrors()
+    {
+        var hidden = new HiddenMount(17, 0.7, 0.3, 1.2, 1);
+        var model = Align(hidden, 2);
+        model.AltCorrectionArcmin = 5;
+        Assert.Contains("fine-tuned", model.Describe());
+        // Fit errors leave the manual correction out: a 2-star fit is exact.
+        Assert.All(model.Points, p => Assert.True(model.ErrorArcmin(p) < 0.01));
+
+        var star = Stars[2];
+        var (maz, malt) = hidden.SkyToMotor(star);
+        model.AddPoint(new AlignmentModel.Point(maz, malt, star.AzDeg, star.AltDeg, ""));
+        model.LabelLastPoint("Vega");
+        Assert.False(model.HasCorrection);
+        Assert.Equal("Vega", model.Points[^1].Label);
+        Assert.Equal(17, model.AzimuthZeroDeg, 0);
+        Assert.InRange(model.TiltDeg, 0.6, 0.9);
+    }
+
+    [Fact]
     public void ResyncNearSamePoint_ReplacesIt()
     {
         var model = new AlignmentModel();
@@ -238,6 +282,35 @@ public class MountIntegrationTests
         await Task.Delay(3500);
         var later = (await mount.GetStatusAsync(CancellationToken.None)).Position;
         Assert.True(later.SeparationTo(stoppedAt) < 0.01, "should keep tracking the spot where the slew stopped");
+    }
+
+    [Fact]
+    public async Task Aux_PointingCorrectionMovesTheTelescope()
+    {
+        await using var sim = new AuxSimulator { GotoSlowDegPerSec = 2 };
+        sim.Start();
+        await using var mount = new AuxMount(new TcpTransport("127.0.0.1", sim.Port), () => Site);
+        await mount.ConnectAsync(CancellationToken.None);
+        var hidden = new HiddenMount(0, 0, 0, 0, 1);
+        var star = SkyAt(40, 100);
+        PointSimulatorAt(sim, hidden, star);
+        await mount.SyncAsync(star, CancellationToken.None);
+
+        // While tracking: the tracking loop moves the telescope 30' up (relative to the star's own motion).
+        await mount.SetPointingCorrectionAsync(30, 0, CancellationToken.None);
+        await Task.Delay(6000); // tracking closes the gap over a few seconds
+        var (_, altNow) = hidden.SkyToMotor(Apparent(star));
+        double moved = sim.GetMotorDegrees(MountAxis.Altitude) - altNow;
+        Assert.InRange(moved * 60, 27, 33);
+        Assert.True((await mount.GetStatusAsync(CancellationToken.None)).Position.SeparationTo(star) < 0.05,
+            "the model still says it is on the star");
+
+        // Not tracking: a slow GoTo makes the move.
+        await mount.SetTrackingAsync(false, CancellationToken.None);
+        await mount.SetPointingCorrectionAsync(30, 60, CancellationToken.None);
+        await Task.Delay(2000);
+        double azMoved = Normalize180(sim.GetMotorDegrees(MountAxis.Azimuth) - hidden.SkyToMotor(Apparent(star)).az);
+        Assert.InRange(azMoved * 60, 50, 70);
     }
 
     [Fact]

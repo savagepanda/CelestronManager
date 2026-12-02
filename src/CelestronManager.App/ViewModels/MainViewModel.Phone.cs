@@ -263,7 +263,8 @@ public partial class MainViewModel
         {
             SelectObject(obj);
             await mount.SyncAsync(obj.GetPositionOfDate(now, Site), Timeout(10));
-            if (mount is not AuxMount)
+            if (mount is AuxMount aux) aux.Alignment.LabelLastPoint(obj.DisplayName);
+            else
             {
                 _phoneSyncs.RemoveAll(p => p.SeparationTo(hz) < 3);
                 _phoneSyncs.Add(hz);
