@@ -7,6 +7,7 @@ using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Catalog;
+using CelestronManager.Core.Horizon;
 using CelestronManager.Core.Weather;
 using static CelestronManager.Core.Astronomy.AstroMath;
 
@@ -37,6 +38,7 @@ public sealed class SkyView : Grid
     public static readonly DependencyProperty FollowTelescopeProperty = Register(nameof(FollowTelescope), false);
     public static readonly DependencyProperty WeatherProperty = Register<WeatherForecast?>(nameof(Weather), null);
     public static readonly DependencyProperty ShowWeatherProperty = Register(nameof(ShowWeather), true);
+    public static readonly DependencyProperty HorizonProperty = Register<HorizonProfile?>(nameof(Horizon), null);
 
     public ObjectCatalog? Catalog { get => (ObjectCatalog?)GetValue(CatalogProperty); set => SetValue(CatalogProperty, value); }
     public ObserverLocation? Site { get => (ObserverLocation?)GetValue(SiteProperty); set => SetValue(SiteProperty, value); }
@@ -59,6 +61,9 @@ public sealed class SkyView : Grid
     /// <summary>The forecast; the sky shows the clouds, rain, snow and fog forecast for the time shown.</summary>
     public WeatherForecast? Weather { get => (WeatherForecast?)GetValue(WeatherProperty); set => SetValue(WeatherProperty, value); }
     public bool ShowWeather { get => (bool)GetValue(ShowWeatherProperty); set => SetValue(ShowWeatherProperty, value); }
+
+    /// <summary>The local skyline (trees, roofs), drawn as a dark silhouette in front of the sky.</summary>
+    public HorizonProfile? Horizon { get => (HorizonProfile?)GetValue(HorizonProperty); set => SetValue(HorizonProperty, value); }
 
     /// <summary>Raised when the user clicks on an object.</summary>
     public event EventHandler<CelestialObject>? ObjectClicked;
@@ -596,6 +601,8 @@ public sealed class SkyView : Grid
             _fogColor = WeatherPainter.OvercastColor(light, wx);
         }
 
+        if (Horizon is { IsEmpty: false } skyline) DrawSkyline(dc, skyline, skyColor);
+
         // Selected object.
         if (SelectedObject is { } sel)
         {
@@ -627,6 +634,61 @@ public sealed class SkyView : Grid
                 _telescopeScreen = new Point(p.X + r, p.Y - r);
             }
         }
+    }
+
+    /// <summary>
+    /// The skyline as a dark silhouette in front of the sky (and the stars behind it). Each run of
+    /// directions in front of the camera becomes one shape: along the top of the skyline, then back
+    /// along a line just below the horizon, which the 3D ground covers.
+    /// </summary>
+    private void DrawSkyline(DrawingContext dc, HorizonProfile skyline, Color sky)
+    {
+        var fill = new SolidColorBrush(Color.FromRgb((byte)(sky.R * 0.25 + 4), (byte)(sky.G * 0.25 + 7), (byte)(sky.B * 0.22 + 5)));
+        fill.Freeze();
+        var edge = P(B((byte)Math.Min(255, sky.R * 0.5 + 18), (byte)Math.Min(255, sky.G * 0.5 + 24), (byte)Math.Min(255, sky.B * 0.45 + 20)), 1);
+        double limit = (ActualWidth + ActualHeight) * 20;
+        bool Project(double alt, double az, out Point p) =>
+            _cam.ProjectDirection(SkyCamera.ToScene(new HorizontalCoordinates(alt, az)), out p) && Math.Abs(p.X) < limit && Math.Abs(p.Y) < limit;
+
+        var shape = new StreamGeometry();
+        var line = new StreamGeometry();
+        using (var shapes = shape.Open())
+        using (var lines = line.Open())
+        {
+            var top = new List<Point>();
+            var bottom = new List<Point>();
+            void Flush()
+            {
+                if (top.Count >= 2)
+                {
+                    shapes.BeginFigure(top[0], true, true);
+                    shapes.PolyLineTo(top.Skip(1).Concat(Enumerable.Reverse(bottom)).ToList(), false, true);
+                    lines.BeginFigure(top[0], false, false);
+                    lines.PolyLineTo(top.Skip(1).ToList(), true, true);
+                }
+                top.Clear();
+                bottom.Clear();
+            }
+            const double step = 0.5;
+            for (double az = 0; az <= 360; az += step)
+            {
+                double alt = skyline.AltitudeAt(az);
+                if (Project(alt, az, out var t) && Project(-2, az, out var b))
+                {
+                    top.Add(t);
+                    bottom.Add(b);
+                }
+                else
+                {
+                    Flush();
+                }
+            }
+            Flush();
+        }
+        shape.Freeze();
+        line.Freeze();
+        dc.DrawGeometry(fill, null, shape);
+        dc.DrawGeometry(null, edge, line);
     }
 
     /// <summary>A soft glow above the horizon, which is a straight line in a perspective view.</summary>

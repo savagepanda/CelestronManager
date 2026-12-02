@@ -14,7 +14,7 @@ public sealed class ObjectRow
         Magnitude = v.Magnitude;
         AltText = $"{v.Horizontal.AltDeg:0}°";
         AzText = $"{v.Horizontal.AzDeg:0}° {HorizontalCoordinates.CompassPoint(v.Horizontal.AzDeg)}";
-        Trend = v.Horizontal.AltDeg < 0 ? "Below horizon" : v.Rising ? "Rising" : "Setting";
+        Trend = v.Horizontal.AltDeg < 0 ? "Below horizon" : v.BehindSkyline ? "Behind skyline" : v.Rising ? "Rising" : "Setting";
         TransitText = v.TransitUtc.ToLocalTime().ToString("HH:mm");
         Remaining = v.HoursUntilBelowLimit switch
         {

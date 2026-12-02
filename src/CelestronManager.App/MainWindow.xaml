@@ -313,7 +313,8 @@
                                                  ShowLabels="{Binding IsChecked, ElementName=SkyLabels}"
                                                  FollowTelescope="{Binding IsChecked, ElementName=SkyFollow}"
                                                  Weather="{Binding Weather}"
-                                                 ShowWeather="{Binding IsChecked, ElementName=SkyWeather}" />
+                                                 ShowWeather="{Binding IsChecked, ElementName=SkyWeather}"
+                                                 Horizon="{Binding Horizon}" />
                                     <!-- Bird's-eye map, bottom left, above the cursor read-out. -->
                                     <sky:MiniMap x:Name="Map" LocationPicked="Map_LocationPicked" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6,0,0,36"
                                                  Visibility="{Binding IsChecked, ElementName=SkyMap, Converter={StaticResource BoolToVis}}"
@@ -446,6 +447,11 @@
                                     </StackPanel>
                                 </StackPanel>
                                 <TextBlock Text="{Binding PhoneStatus}" Style="{StaticResource Help}" TextWrapping="Wrap" />
+
+                                <TextBlock Text="SKYLINE" Style="{StaticResource CardTitle}" Margin="0,22,0,8" />
+                                <TextBlock Text="{Binding HorizonStatus}" Style="{StaticResource Help}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                                <Button Content="Clear skyline" HorizontalAlignment="Left" Command="{Binding ClearHorizonCommand}"
+                                        IsEnabled="{Binding HasHorizon}" />
                             </StackPanel>
                             </ScrollViewer>
                         </Grid>

@@ -1,5 +1,6 @@
 using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Catalog;
+using CelestronManager.Core.Horizon;
 using CelestronManager.Core.Mount;
 
 namespace CelestronManager.Core.Phone;
@@ -28,7 +29,10 @@ public sealed record PhonePoint(double Alt, double Az);
 /// <param name="Candidate">True for the stars and planets offered for alignment.</param>
 public sealed record PhoneSkyObject(string Id, string Name, string Kind, double? Mag, double Alt, double Az, string Constellation, bool Candidate);
 
-public sealed record PhoneSky(DateTime Utc, IReadOnlyList<PhoneSkyObject> Objects, string? SuggestedId);
+/// <param name="Horizon">The saved skyline, one altitude per degree of azimuth from north (null where not traced).</param>
+/// <param name="Sun">Where the Sun is (to line the compass up on it when tracing the skyline); null when it is down.</param>
+public sealed record PhoneSky(DateTime Utc, IReadOnlyList<PhoneSkyObject> Objects, string? SuggestedId,
+    IReadOnlyList<double?>? Horizon = null, PhonePoint? Sun = null);
 
 public sealed record PhoneResult(bool Ok, string Message);
 
@@ -50,6 +54,12 @@ public interface IPhoneBridge
     /// <summary>The object is centred in the eyepiece: sync the telescope on it.</summary>
     Task<PhoneResult> SyncAsync(string id);
 
+    /// <summary>
+    /// The skyline traced with the phone: one altitude per degree of azimuth from north, null where not
+    /// traced. It replaces the saved skyline for the observing location.
+    /// </summary>
+    Task<PhoneResult> SetHorizonAsync(IReadOnlyList<double?> altitudes);
+
     Task AbortAsync();
 }
 
@@ -59,9 +69,10 @@ public static class PhoneSkyBuilder
     /// <summary>Stars down to this magnitude are drawn so the user can match the pattern to the real sky.</summary>
     public const double StarMagnitudeLimit = 4.5;
 
-    public static PhoneSky Build(ObjectCatalog catalog, ObserverLocation site, DateTime utc, IReadOnlyList<HorizontalCoordinates> synced)
+    public static PhoneSky Build(ObjectCatalog catalog, ObserverLocation site, DateTime utc, IReadOnlyList<HorizontalCoordinates> synced,
+        HorizonProfile? horizon = null)
     {
-        var candidates = AlignmentStars.Candidates(catalog, site, utc);
+        var candidates = AlignmentStars.Candidates(catalog, site, utc, horizon: horizon);
         var candidateSet = candidates.Select(c => c.Object).ToHashSet();
         var objects = new List<PhoneSkyObject>();
         foreach (var obj in catalog.Objects)
@@ -80,7 +91,10 @@ public static class PhoneSkyBuilder
                 obj.Constellation, candidateSet.Contains(obj)));
         }
         var suggested = AlignmentStars.Suggest(candidates, synced);
-        return new PhoneSky(utc, objects, suggested?.Object.Id);
+        var sun = new SolarSystemObject(SolarSystemBody.Sun).GetHorizontal(utc, site);
+        return new PhoneSky(utc, objects, suggested?.Object.Id,
+            horizon is { IsEmpty: false } ? horizon.Altitudes : null,
+            sun.AltDeg > -1 ? new PhonePoint(Math.Round(sun.AltDeg, 2), Math.Round(sun.AzDeg, 2)) : null);
     }
 
     /// <summary>One object as the phone sees it, e.g. the one selected on the PC (which may not be on the chart).</summary>

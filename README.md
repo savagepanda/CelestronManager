@@ -10,6 +10,7 @@ A Windows desktop app for pointing a **Celestron Evolution** telescope (and othe
 - **Manual slew**: hold the arrow buttons or arrow keys, with speeds 1–9. **Esc stops everything.**
 - **Alignment**: a list of bright alignment stars currently well placed, and the alignment points the app is using.
 - **Phone assistant**: point your phone at the sky to see which star is which. It picks alignment stars, has a hold-to-move arrow pad, and aligns the telescope when you have a star centred, so you can do the whole alignment from the eyepiece.
+- **Skyline**: sweep the phone's camera along the treetops and roofs around you to record what blocks your view. The Sky view draws them as a silhouette, Tonight and the alignment stars leave out what is behind them, and GoTo asks before slewing there. Each observing location keeps its own skyline.
 - **Night mode**: the whole window turns dim red to protect your dark adaptation.
 - **Simulators**: built-in simulated mounts, so you can try everything indoors.
 
@@ -72,6 +73,19 @@ Notes:
 - With a hand controller connection, the assistant syncs the hand controller, which refines its own alignment.
 - The certificates are kept in `%AppData%\CelestronManager`. If the PC joins another network, press **Refresh** under the QR code.
 
+### Tracing your skyline
+
+Trees and roofs hide part of the sky. Trace them once per observing location and the app knows what you can really see.
+
+1. On the phone page, tap **Skyline**. The phone shows the camera picture with a dashed line across the middle (allow the camera when asked).
+2. Stand at the telescope with the phone at eyepiece height: a tree 5 m away looks very different from 2 m to one side.
+3. Put the dashed line on the treetops and roofs, hold **Hold and sweep** and turn slowly all the way round. The traced line is drawn over the picture; sweep again over any part to redo it. **Undo** takes back the last sweep.
+4. Tap **Save on the laptop**.
+
+It is easiest in daylight or twilight, when the skyline stands out. The compass error matters here too: before or after tracing, drag the picture sideways until the Sun or Moon marker sits on the real one, or aim the middle of the screen at it and tap *Compass off?*. The trace moves with the correction. If the traced line slides off the skyline as you turn, change **Picture width** to match your phone's camera.
+
+The skyline is kept per location (within 300 m) in `%AppData%\CelestronManager\horizon.json`. Directions you did not trace count as a clear horizon. The Alignment tab shows how much is traced and has **Clear skyline**.
+
 ## Safety
 
 - GoTo refuses targets below the **Lowest GoTo altitude** setting (default 5°) or above the **Highest GoTo altitude** setting (default 85°). The upper limit keeps a diagonal or camera from hitting the mount near overhead. It does not stop an object that is already being tracked from rising past it, and the arrow buttons are not limited.
@@ -92,6 +106,7 @@ src/CelestronManager.Core     Astronomy, catalogue, mount protocols, simulators 
   Astronomy/                  Time, precession, alt-az transforms, Sun/Moon/planets
   Catalog/                    Object catalogue, search, Tonight planner
   Weather/                    Open-Meteo client, hourly forecast, observing rating
+  Horizon/                    Skyline (horizon profile) and where it is kept per location
   Phone/                      Phone assistant: web server, certificates, phone.html
   Mount/                      IMount, NexStarMount (hand controller), AuxMount (motors), AlignmentModel, transports
   Simulation/                 AuxSimulator, NexStarSimulator (TCP on localhost)

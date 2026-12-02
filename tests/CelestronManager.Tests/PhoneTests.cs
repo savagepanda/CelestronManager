@@ -251,6 +251,21 @@ public sealed class PhoneServerTests : IAsyncLifetime
         Assert.Equal(ca.Thumbprint, X509CertificateLoader.LoadCertificate(der).Thumbprint);
     }
 
+    [Fact]
+    public async Task Skyline_reaches_the_app_and_bad_ones_are_refused()
+    {
+        var altitudes = new double?[360];
+        for (int i = 90; i < 180; i++) altitudes[i] = 25;
+        var r = await _http.PostAsJsonAsync("api/horizon", new { altitudes });
+        r.EnsureSuccessStatusCode();
+        Assert.True((await r.Content.ReadFromJsonAsync<PhoneResult>())!.Ok);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await _http.PostAsJsonAsync("api/horizon", new { altitudes = new double?[10] })).StatusCode);
+        altitudes[0] = 400;
+        Assert.Equal(HttpStatusCode.BadRequest, (await _http.PostAsJsonAsync("api/horizon", new { altitudes })).StatusCode);
+        Assert.Equal(["horizon 90"], _bridge.Calls.ToArray());
+    }
+
     private static async Task WaitFor(Func<bool> condition, int ms)
     {
         var until = DateTime.UtcNow.AddMilliseconds(ms);
@@ -273,5 +288,11 @@ public sealed class PhoneServerTests : IAsyncLifetime
         public Task<PhoneResult> SelectAsync(string id) { Calls.Enqueue($"select {id}"); return Task.FromResult(new PhoneResult(true, "")); }
         public Task<PhoneResult> SyncAsync(string id) { Calls.Enqueue($"sync {id}"); return Task.FromResult(new PhoneResult(true, "Synced")); }
         public Task AbortAsync() { Calls.Enqueue("abort"); return Task.CompletedTask; }
+
+        public Task<PhoneResult> SetHorizonAsync(IReadOnlyList<double?> altitudes)
+        {
+            Calls.Enqueue($"horizon {altitudes.Count(a => a is not null)}");
+            return Task.FromResult(new PhoneResult(true, "Saved"));
+        }
     }
 }

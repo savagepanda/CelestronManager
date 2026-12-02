@@ -22,6 +22,13 @@
   #stop { background: #5a0d08; color: #ffb3a8; border: 1px solid #c0392b; border-radius: 8px; font-weight: 700; padding: 7px 16px; font-size: 15px; letter-spacing: .5px; }
   #skywrap { position: relative; flex: 1; min-height: 120px; touch-action: none; }
   #sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; filter: brightness(.85); }
+  #skylineBtn { font-size: 13px; padding: 7px 10px; }
+  #skylineBtn.on { background: #3a0b07; border-color: var(--text); color: var(--bright); }
+  button.sweep { width: 100%; padding: 18px 14px; font-size: 17px; touch-action: none; }
+  button.sweep.held { background: #5a140d; color: #ffd0c8; }
+  body.skyline #panel { max-height: 40vh; }
+  body.skyline #panel p { margin: 2px 0 6px; font-size: 13px; }
   #hint { position: absolute; left: 8px; right: 8px; top: 8px; font-size: 12px; color: var(--dim); text-align: center; pointer-events: none; text-shadow: 0 0 4px #000, 0 0 4px #000; }
   #compassbar { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
   #compassbar button { font-size: 12px; padding: 5px 9px; }
@@ -53,10 +60,12 @@
 <body>
 <div id="top">
   <div id="status">Connecting…</div>
+  <button id="skylineBtn" title="Trace the trees and roofs around you">Skyline</button>
   <button id="stop" title="Stop all telescope motion">STOP</button>
 </div>
 <div id="banner"></div>
 <div id="skywrap">
+  <video id="cam" playsinline muted autoplay></video>
   <canvas id="sky"></canvas>
   <div id="hint"></div>
   <div id="compassbar">
@@ -111,6 +120,8 @@ const S = {
   offset: parseFloat(localStorage.getItem("cmCompassOffset") || "0") || 0, // degrees added to the phone's heading
   sensor: "none",      // none | absolute | ios | relative | drag
   view: { alt: 35, az: 180 },   // used when there is no compass (drag to look around)
+  mode: "align",       // align | skyline
+  camFov: parseFloat(localStorage.getItem("cmCamFov") || "64") || 64, // degrees across the long side of the camera picture
 };
 const $ = id => document.getElementById(id);
 const deg = Math.PI / 180;
@@ -147,7 +158,7 @@ function followLaptop(st) {
   S.laptopObject = sel;
   S.targetId = sel.id;
   if (S.step !== "finished") S.step = "pick";
-  renderPanel();
+  if (S.mode === "align") renderPanel();
   toast(`Selected on the laptop: ${sel.name}`);
   navigator.vibrate?.(15);
 }
@@ -160,7 +171,7 @@ async function pollSky() {
   try {
     S.sky = await api("sky");
     if (!S.targetId || !target()) chooseDefaultTarget();
-    if (S.step === "pick") renderPanel();
+    if (S.step === "pick" && S.mode === "align") renderPanel();
   } catch (e) { if (e instanceof AuthError) S.auth = false; }
 }
 function chooseDefaultTarget() {
@@ -213,6 +224,7 @@ function describe(o) {
 
 function renderPanel() {
   stopAllHolds();
+  if (S.mode === "skyline") { renderSkylinePanel(); return; }
   const p = $("panel");
   const t = target();
   const n = (S.server?.syncCount || 0) + 1;
@@ -491,8 +503,10 @@ function resize() {
   dpr = window.devicePixelRatio || 1;
   W = r.width; H = r.height;
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-  F = 0.5 * Math.max(W, H) / Math.tan(32 * deg); // about 64° across the long side, like a phone camera
+  updateScale();
 }
+/** About 64° across the long side, like a phone camera; adjustable while tracing so the picture and the chart match. */
+function updateScale() { F = 0.5 * Math.max(W, H) / Math.tan((S.mode === "skyline" ? S.camFov : 64) / 2 * deg); }
 new ResizeObserver(resize).observe(canvas);
 
 function project(v, view) {
@@ -506,9 +520,14 @@ function draw() {
   requestAnimationFrame(draw);
   if (!W) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  const tracing = S.mode === "skyline";
+  if (tracing && camStream) ctx.clearRect(0, 0, W, H);
+  else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
   const view = currentView();
   const off = S.sensor === "drag" ? 0 : S.offset;
+  if (tracing) recordSample(view);
+  // The saved skyline (true azimuths) as a dark silhouette; while tracing, the new trace instead.
+  if (!tracing && S.sky?.horizon) drawSkyline(view, az => valueAt(S.sky.horizon, az + off), "#160504", "#5a1a14", 1.2);
 
   // Ground and horizon
   ctx.strokeStyle = "#5a1a14"; ctx.lineWidth = 1.2; ctx.beginPath();
@@ -531,6 +550,8 @@ function draw() {
     const p = project(objVec(o), view);
     if (!p.on || !inView(p, 10)) continue;
     const m = o.mag ?? 3;
+    const sl = S.sky?.horizon ? valueAt(S.sky.horizon, o.az) : null;
+    ctx.globalAlpha = sl != null && o.alt < sl ? 0.3 : 1; // behind the trees or roofs
     if (o.kind === "moon") {
       ctx.fillStyle = "#b0392c"; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, 7); ctx.fill();
     } else {
@@ -540,6 +561,7 @@ function draw() {
       if (o.kind === "planet") { ctx.strokeStyle = "#d4473a"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, r + 3, 0, 7); ctx.stroke(); }
     }
   }
+  ctx.globalAlpha = 1;
   ctx.textAlign = "left"; ctx.font = "12px sans-serif";
   for (const o of sky) {
     if (!(o.candidate || o.kind !== "star") || o === t) continue;
@@ -562,6 +584,8 @@ function draw() {
       ctx.fillStyle = "#ff8a75"; ctx.font = "11px sans-serif"; ctx.fillText("telescope", p.x + 14, p.y + 24);
     }
   }
+
+  if (tracing) { drawTracing(view, off); updateHint(); return; }
 
   // The middle of the screen
   ctx.strokeStyle = "#6a2018"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(W / 2, H / 2, 26, 0, 7); ctx.stroke();
@@ -598,6 +622,14 @@ const inView = (p, m) => p.x > -m && p.x < W + m && p.y > -m && p.y < H + m;
 
 function updateHint() {
   let h = "";
+  if (S.mode === "skyline") {
+    h = S.sensor === "drag" || !raw ? "Tracing the skyline needs the phone's motion sensors."
+      : recording ? "Keep the line on the skyline and turn slowly."
+      : "Drag sideways to line the Sun, Moon or a star up with the real one.";
+    if ($("hint").textContent !== h) $("hint").textContent = h;
+    $("resetCompass").style.display = "none";
+    return;
+  }
   if (S.sensor === "drag") h = "No compass on this device: drag to look around.";
   else if (S.sensor === "relative") h = "This browser gives no compass direction. Drag sideways to line the chart up with the real sky.";
   else if (S.sensor === "ios" && performance.now() - startedAt < 6000) h = "Hold the phone flat for a moment to set the compass, then point it at the sky.";
@@ -636,6 +668,7 @@ wrap.addEventListener("pointerup", e => {
 wrap.addEventListener("pointercancel", () => drag = null);
 
 function tapAt(e) {
+  if (S.mode === "skyline") return;
   const r = canvas.getBoundingClientRect();
   const x = e.clientX - r.left, y = e.clientY - r.top;
   const view = currentView();
@@ -660,14 +693,201 @@ function setOffset(v) {
 $("resetCompass").onclick = () => setOffset(0);
 
 /** The user has aimed the middle of the screen at the target in the real sky: correct the compass to match. */
-function fixCompass() {
-  const t = target();
+function fixCompass() { fixCompassOn(target()); }
+function fixCompassOn(t) {
   if (!t || !raw || S.sensor === "drag") { toast("Needs the phone's motion sensors"); return; }
   const look = currentView().look;
   const lookAz = norm360(Math.atan2(look[0], look[1]) / deg);
   setOffset(t.az - lookAz);
   toast(`Compass corrected by ${S.offset > 0 ? "+" : ""}${S.offset.toFixed(0)}°`);
 }
+
+// ---------------------------------------------------------------------------------------------
+// Skyline: sweep the middle of the screen along the treetops and roofs to record what blocks the
+// view. The trace is kept in the phone's own compass directions (like the camera picture), so
+// correcting the compass afterwards moves it with the picture; it is turned into true directions
+// when it is saved on the laptop.
+let trace = new Array(360).fill(null);   // altitude per degree of the phone's own heading
+const traceHistory = [];
+let recording = false, lastSample = null, camStream = null;
+
+/** Value at an azimuth from a 360-entry array (one per degree), interpolated; null where unknown. */
+function valueAt(arr, az) {
+  const a = norm360(az), i = Math.floor(a) % 360, j = (i + 1) % 360, t = a - Math.floor(a);
+  const x = arr[i], y = arr[j];
+  if (x != null && y != null) return x + (y - x) * t;
+  if (x != null) return t < 0.5 ? x : null;
+  if (y != null) return t >= 0.5 ? y : null;
+  return null;
+}
+const traced = () => trace.filter(v => v != null).length;
+
+function recordSample(view) {
+  if (!recording) { lastSample = null; return; }
+  const look = view.look;
+  const alt = Math.asin(Math.max(-1, Math.min(1, look[2]))) / deg;
+  if (alt > 75 || alt < -20) { lastSample = null; return; } // looking straight up or down: the direction is unreliable
+  const az = norm360(Math.atan2(look[0], look[1]) / deg);
+  const bin = Math.round(az) % 360;
+  if (lastSample) {
+    // Fill the degrees passed since the last frame, so a quick turn leaves no gaps.
+    let d = ((bin - lastSample.bin + 540) % 360) - 180;
+    const n = Math.abs(d);
+    if (n > 1 && n <= 20) for (let k = 1; k < n; k++) trace[(lastSample.bin + Math.sign(d) * k + 360) % 360] = lastSample.alt + (alt - lastSample.alt) * k / n;
+  }
+  trace[bin] = alt;
+  lastSample = { bin, alt };
+  const info = $("traceInfo");
+  if (info) info.textContent = traceText();
+}
+const traceText = () => `Traced ${traced()}° of 360°.`;
+
+/** A skyline as a filled shape: along its top, then back along a line below the horizon. altAt(az) gives the altitude in view directions. */
+function drawSkyline(view, altAt, fill, stroke, width) {
+  const runs = [];
+  let run = [];
+  for (let az = 0; az <= 360; az += 1) {
+    const alt = altAt(az);
+    const top = alt == null ? null : project(enu(alt, az), view);
+    const bottom = alt == null ? null : project(enu(-4, az), view);
+    if (top && bottom && top.on && bottom.on && Math.abs(top.x) < 4 * W && Math.abs(bottom.x) < 4 * W) run.push([top, bottom]);
+    else { if (run.length > 1) runs.push(run); run = []; }
+  }
+  if (run.length > 1) runs.push(run);
+  for (const r of runs) {
+    ctx.beginPath();
+    r.forEach(([t], i) => i ? ctx.lineTo(t.x, t.y) : ctx.moveTo(t.x, t.y));
+    for (let i = r.length - 1; i >= 0; i--) ctx.lineTo(r[i][1].x, r[i][1].y);
+    ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+    ctx.beginPath();
+    r.forEach(([t], i) => i ? ctx.lineTo(t.x, t.y) : ctx.moveTo(t.x, t.y));
+    ctx.strokeStyle = stroke; ctx.lineWidth = width; ctx.stroke();
+  }
+}
+
+function drawTracing(view, off) {
+  drawSkyline(view, az => valueAt(trace, az), "rgba(255, 80, 60, 0.16)", "#ff6a55", 2.5);
+  // The Sun, for lining up the compass in daylight.
+  const sun = S.sky?.sun;
+  if (sun) {
+    const p = project(enu(sun.alt, sun.az - off), view);
+    if (p.on && inView(p, 30)) {
+      ctx.strokeStyle = "#ffb070"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, 7); ctx.stroke();
+      ctx.fillStyle = "#ffb070"; ctx.font = "600 13px sans-serif"; ctx.textAlign = "left"; ctx.fillText("Sun", p.x + 20, p.y + 5);
+    }
+  }
+  // The aiming line across the middle.
+  const c = recording ? "#ffd0c8" : "#ff8a75";
+  ctx.strokeStyle = c; ctx.lineWidth = recording ? 2 : 1.4;
+  ctx.setLineDash([10, 6]);
+  ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W / 2 - 16, H / 2); ctx.moveTo(W / 2 + 16, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.arc(W / 2, H / 2, 6, 0, 7); ctx.stroke();
+  if (recording) { ctx.fillStyle = c; ctx.font = "600 13px sans-serif"; ctx.textAlign = "center"; ctx.fillText("● Recording", W / 2, H / 2 - 18); ctx.textAlign = "left"; }
+}
+
+/** The body to line the compass up on while tracing: the Sun by day, else the Moon, else the alignment target. */
+function compassBody() {
+  if (S.sky?.sun && S.sky.sun.alt > 0) return { ...S.sky.sun, name: "the Sun" };
+  const moon = S.sky?.objects.find(o => o.kind === "moon" && o.alt > 0);
+  if (moon) return { ...moon, name: "the Moon" };
+  const t = target();
+  return t && t.alt > 0 ? { ...t, name: t.name } : null;
+}
+
+function renderSkylinePanel() {
+  const p = $("panel");
+  const body = compassBody();
+  p.innerHTML = `
+    <p>Stand at the telescope with the phone at eyepiece height. Put the dashed line on the treetops and roofs, hold the button and turn slowly all the way round. Sweep again over a part to redo it.</p>
+    <button class="primary sweep" id="sweepBtn">Hold and sweep</button>
+    <p class="small" id="traceInfo">${traceText()}</p>
+    <div class="row">
+      <button class="primary" id="saveTrace">Save on the laptop</button>
+      <button id="undoTrace">Undo</button>
+      <button id="clearTrace">Clear</button>
+    </div>
+    ${body ? `<div class="row"><button class="link" id="sunFix">Compass off? Aim the middle at ${esc(body.name)} and tap here${body.name === "the Sun" ? " (don't look at the Sun itself)" : ""}</button></div>` : ""}
+    <div class="control"><span class="small">Picture width</span><input type="range" id="camFov" min="40" max="90" step="1" value="${S.camFov}"></div>
+    <p class="small">Easiest in daylight or twilight. If the traced line slides off the skyline as you turn, change the picture width.</p>
+    <div class="row"><button id="doneSkyline">Back to alignment</button></div>`;
+  const sweep = $("sweepBtn");
+  const end = () => { if (!recording) return; recording = false; sweep.classList.remove("held"); };
+  sweep.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    if (!raw || S.sensor === "drag") { toast("Needs the phone's motion sensors"); return; }
+    try { sweep.setPointerCapture(e.pointerId); } catch (_) {}
+    traceHistory.push(trace.slice());
+    if (traceHistory.length > 30) traceHistory.shift();
+    recording = true; lastSample = null; sweep.classList.add("held");
+    navigator.vibrate?.(10);
+  });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) sweep.addEventListener(ev, end);
+  sweep.addEventListener("contextmenu", e => e.preventDefault());
+  $("saveTrace").onclick = saveTrace;
+  $("undoTrace").onclick = () => { if (traceHistory.length) { trace = traceHistory.pop(); $("traceInfo").textContent = traceText(); } };
+  $("clearTrace").onclick = () => { traceHistory.push(trace.slice()); trace = new Array(360).fill(null); $("traceInfo").textContent = traceText(); };
+  if (body) $("sunFix").onclick = () => fixCompassOn(compassBody());
+  $("camFov").addEventListener("input", e => { S.camFov = +e.target.value; localStorage.setItem("cmCamFov", String(S.camFov)); updateScale(); });
+  $("doneSkyline").onclick = () => setMode("align");
+}
+
+async function saveTrace() {
+  if (traced() === 0) { toast("Nothing traced yet"); return; }
+  // Into true directions: the phone's heading plus the compass correction.
+  const off = S.sensor === "drag" ? 0 : S.offset;
+  const altitudes = [];
+  for (let az = 0; az < 360; az++) {
+    const v = valueAt(trace, az - off);
+    altitudes.push(v == null ? null : Math.round(v * 10) / 10);
+  }
+  try {
+    const r = await api("horizon", { altitudes });
+    toast(r.message);
+    if (r.ok) await pollSky();
+  } catch (_) { toast("Could not reach the laptop"); }
+}
+
+async function startCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) { toast("This browser can't share the camera; trace by looking past the phone."); return; }
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+    const v = $("cam");
+    v.srcObject = camStream; v.style.display = "block";
+    await v.play().catch(() => {});
+  } catch (_) {
+    camStream = null;
+    toast("No camera access: allow the camera for this page, or trace by looking past the phone.");
+  }
+}
+function stopCamera() {
+  camStream?.getTracks().forEach(t => t.stop());
+  camStream = null;
+  const v = $("cam"); v.srcObject = null; v.style.display = "none";
+}
+
+function setMode(mode) {
+  if (S.mode === mode) return;
+  S.mode = mode;
+  recording = false;
+  document.body.classList.toggle("skyline", mode === "skyline");
+  $("skylineBtn").classList.toggle("on", mode === "skyline");
+  $("skylineBtn").textContent = mode === "skyline" ? "Done" : "Skyline";
+  if (mode === "skyline") {
+    // Start from the skyline saved on the laptop, in the phone's own directions.
+    if (traced() === 0 && S.sky?.horizon) {
+      const off = S.sensor === "drag" ? 0 : S.offset;
+      trace = Array.from({ length: 360 }, (_, az) => valueAt(S.sky.horizon, az + off));
+    }
+    startCamera();
+  } else {
+    stopCamera();
+  }
+  updateScale();
+  renderPanel();
+}
+$("skylineBtn").onclick = () => setMode(S.mode === "skyline" ? "align" : "skyline");
+document.addEventListener("visibilitychange", () => { if (document.hidden) recording = false; });
 
 // ---------------------------------------------------------------------------------------------
 // Start-up

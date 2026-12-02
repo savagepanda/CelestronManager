@@ -396,7 +396,7 @@ public partial class MainViewModel : ObservableObject
     public void SelectObject(CelestialObject obj)
     {
         if (SelectedObject?.Object == obj) return;
-        SelectedObject = new ObjectRow(TonightPlanner.Evaluate(obj, Site, DateTime.UtcNow, MinGotoAltitude));
+        SelectedObject = new ObjectRow(TonightPlanner.Evaluate(obj, Site, DateTime.UtcNow, MinGotoAltitude, Horizon));
     }
 
     partial void OnSelectedObjectChanged(ObjectRow? value)
@@ -415,7 +415,7 @@ public partial class MainViewModel : ObservableObject
         }
         var obj = SelectedObject.Object;
         var now = DateTime.UtcNow;
-        var v = TonightPlanner.Evaluate(obj, Site, now, MinGotoAltitude);
+        var v = TonightPlanner.Evaluate(obj, Site, now, MinGotoAltitude, Horizon);
         var eqNow = obj.GetPositionOfDate(now, Site);
         var lines = new List<string>
         {
@@ -426,6 +426,7 @@ public partial class MainViewModel : ObservableObject
         lines.Add($"Now    RA {AstroMath.FormatHours(eqNow.RaHours)}   Dec {AstroMath.FormatDegrees(eqNow.DecDeg)}");
         lines.Add($"Altitude {v.Horizontal.AltDeg:0.0}°, azimuth {v.Horizontal.AzDeg:0.0}° ({HorizontalCoordinates.CompassPoint(v.Horizontal.AzDeg)})" +
                   (v.Horizontal.AltDeg < 0 ? "  - below the horizon" : v.Rising ? ", rising" : ", setting") +
+                  (SkylineNote(v.Horizontal) is { Length: > 0 } skyline ? $"  - {skyline}" : "") +
                   (v.Horizontal.AltDeg > MaxGotoAltitude ? $"  - above the GoTo limit of {MaxGotoAltitude:0}°" : ""));
         lines.Add($"Highest at {v.TransitUtc.ToLocalTime():HH:mm} (altitude {v.TransitAltitudeDeg:0}°)");
         if (obj is SolarSystemObject ss && ss.Body != SolarSystemBody.Sun)
@@ -445,6 +446,7 @@ public partial class MainViewModel : ObservableObject
         var now = DateTime.UtcNow;
         var hz = obj.GetHorizontal(now, Site);
         if (!CheckGotoAltitude(hz, obj.DisplayName)) return;
+        if (!ConfirmClearOfSkyline(hz, obj.DisplayName)) return;
         if (!ConfirmSunSafety(obj, now)) return;
 
         var target = obj.GetPositionOfDate(now, Site);
@@ -542,6 +544,7 @@ public partial class MainViewModel : ObservableObject
         var hz = Transforms.ToHorizontal(target, Site, now);
         string name = $"RA {AstroMath.FormatHours(target.RaHours)}  Dec {AstroMath.FormatDegrees(target.DecDeg)}";
         if (!CheckGotoAltitude(hz, "That point")) return;
+        if (!ConfirmClearOfSkyline(hz, "That point")) return;
         if (!ConfirmNotNearSun(hz, "That point", now)) return;
         await RunMountActionAsync(m => m.GotoAsync(target, Timeout(10)), $"Slewing to {name}...");
     }
@@ -588,7 +591,7 @@ public partial class MainViewModel : ObservableObject
             ? Catalog.Objects.Where(o => o is SolarSystemObject { Body: not SolarSystemBody.Sun })
                 .Concat(Catalog.Objects.Where(o => o.Id.StartsWith("M ", StringComparison.Ordinal)).OrderBy(o => int.Parse(o.Id[2..])))
             : Catalog.Search(SearchText, 150);
-        ReplaceRows(SearchResults, found.Select(o => new ObjectRow(TonightPlanner.Evaluate(o, Site, now, MinGotoAltitude))));
+        ReplaceRows(SearchResults, found.Select(o => new ObjectRow(TonightPlanner.Evaluate(o, Site, now, MinGotoAltitude, Horizon))));
     }
 
     /// <summary>
@@ -632,11 +635,12 @@ public partial class MainViewModel : ObservableObject
             MessierOnly = PlannerMessierOnly,
             Categories = cats,
             MaxResults = 400,
+            Horizon = Horizon,
         };
         var now = DateTime.UtcNow;
         var list = TonightPlanner.GetVisible(Catalog, Site, now, options);
         ReplaceRows(Tonight, list.Select(v => new ObjectRow(v)));
-        TonightSummary = $"{list.Count} objects above {PlannerMinAltitude:0}° and brighter than magnitude {PlannerMagnitudeLimit:0.#} " +
+        TonightSummary = $"{list.Count} objects above {PlannerMinAltitude:0}°{(HasHorizon ? ", clear of your skyline," : "")} and brighter than magnitude {PlannerMagnitudeLimit:0.#} " +
                          $"at {now.ToLocalTime():HH:mm}. Sky: {TonightPlanner.GetSkyCondition(Site, now) switch
                          {
                              Core.Catalog.SkyCondition.Dark => "dark",
@@ -658,7 +662,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void RefreshAlignmentStars()
     {
-        ReplaceRows(AlignmentStars, Core.Catalog.AlignmentStars.Candidates(Catalog, Site, DateTime.UtcNow).Select(s => new ObjectRow(s)));
+        ReplaceRows(AlignmentStars, Core.Catalog.AlignmentStars.Candidates(Catalog, Site, DateTime.UtcNow, horizon: Horizon).Select(s => new ObjectRow(s)));
     }
 
     private void RefreshSyncPoints()
@@ -776,6 +780,7 @@ public partial class MainViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(LocationNeedsSetting));
         OnPropertyChanged(nameof(Site));
+        OnHorizonChanged(); // each location has its own skyline
         RefreshTonight();
         RefreshAlignmentStars();
         UpdateSearchResults();

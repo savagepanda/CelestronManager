@@ -133,6 +133,13 @@ public sealed class PhoneServer : IAsyncDisposable
         api.MapPost("/goto", (IdRequest req) => _bridge.GotoAsync(req.Id ?? ""));
         api.MapPost("/select", (IdRequest req) => _bridge.SelectAsync(req.Id ?? ""));
         api.MapPost("/sync", (IdRequest req) => _bridge.SyncAsync(req.Id ?? ""));
+        api.MapPost("/horizon", async (HorizonRequest req) =>
+        {
+            if (req.Altitudes is not { Length: Horizon.HorizonProfile.Bins } alts ||
+                alts.Any(a => a is { } v && !(double.IsFinite(v) && v is >= -90 and <= 90)))
+                return Results.BadRequest(new PhoneResult(false, "The skyline needs one altitude per degree of azimuth."));
+            return Results.Ok(await _bridge.SetHorizonAsync(alts));
+        });
     }
 
     private bool HasKey(HttpRequest request)
@@ -221,6 +228,7 @@ public sealed class PhoneServer : IAsyncDisposable
     private sealed record MoveRequest(string? Axis, int Dir);
     private sealed record RateRequest(int Rate);
     private sealed record IdRequest(string? Id);
+    private sealed record HorizonRequest(double?[]? Altitudes);
 }
 
 /// <summary>The phone page, embedded in this assembly.</summary>

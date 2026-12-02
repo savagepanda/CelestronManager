@@ -235,7 +235,8 @@ public partial class MainViewModel
             SelectObject(obj);
             await mount.GotoAsync(obj.GetPositionOfDate(now, Site), Timeout(10));
             AddLog($"Phone: slewing to {obj.DisplayName}...");
-            return new(true, $"Slewing to {obj.Name}...");
+            string skyline = SkylineNote(hz);
+            return new(true, skyline.Length > 0 ? $"Slewing to {obj.Name}. It is {skyline}." : $"Slewing to {obj.Name}...");
         }
         catch (InvalidOperationException ex)
         {

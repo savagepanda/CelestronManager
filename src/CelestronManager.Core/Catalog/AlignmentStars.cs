@@ -1,4 +1,5 @@
 using CelestronManager.Core.Astronomy;
+using CelestronManager.Core.Horizon;
 
 namespace CelestronManager.Core.Catalog;
 
@@ -8,8 +9,14 @@ public static class AlignmentStars
     public const double MinAltitudeDeg = 20;
     public const double MaxAltitudeDeg = 75;
 
-    /// <summary>Named stars brighter than magnitude 2.2 and the bright planets between 20° and 75° altitude, brightest first.</summary>
-    public static IReadOnlyList<VisibleObject> Candidates(ObjectCatalog catalog, ObserverLocation site, DateTime utc, int max = 20) =>
+    /// <summary>A candidate must stand at least this far above the skyline, so it is clear of the treetops.</summary>
+    public const double SkylineClearanceDeg = 3;
+
+    /// <summary>
+    /// Named stars brighter than magnitude 2.2 and the bright planets between 20° and 75° altitude, brightest first.
+    /// With a <paramref name="horizon"/>, stars behind or just above the skyline are left out.
+    /// </summary>
+    public static IReadOnlyList<VisibleObject> Candidates(ObjectCatalog catalog, ObserverLocation site, DateTime utc, int max = 20, HorizonProfile? horizon = null) =>
         catalog.Objects
             .OfType<FixedObject>()
             .Where(o => o.Kind == ObjectKind.Star && o.Magnitude < 2.2 && !o.Name.StartsWith("HR", StringComparison.Ordinal))
@@ -18,6 +25,7 @@ public static class AlignmentStars
                 .Where(p => p.Body is SolarSystemBody.Jupiter or SolarSystemBody.Saturn or SolarSystemBody.Venus or SolarSystemBody.Mars)
                 .Select(p => TonightPlanner.Evaluate(p, site, utc, MinAltitudeDeg)))
             .Where(v => v.Horizontal.AltDeg is > MinAltitudeDeg and < MaxAltitudeDeg)
+            .Where(v => horizon is null || v.Horizontal.AltDeg >= horizon.AltitudeAt(v.Horizontal.AzDeg) + SkylineClearanceDeg)
             .OrderBy(v => v.Magnitude)
             .Take(max)
             .ToList();

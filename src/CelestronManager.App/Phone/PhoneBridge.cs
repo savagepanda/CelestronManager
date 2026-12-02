@@ -16,8 +16,8 @@ internal sealed class PhoneBridge(MainViewModel vm, Dispatcher dispatcher) : IPh
 
     public async Task<PhoneSky> GetSkyAsync()
     {
-        var (site, synced) = await OnUi(() => (vm.Site, vm.SyncedPositions()));
-        return await Task.Run(() => PhoneSkyBuilder.Build(vm.Catalog, site, DateTime.UtcNow, synced));
+        var (site, synced, horizon) = await OnUi(() => (vm.Site, vm.SyncedPositions(), vm.Horizon));
+        return await Task.Run(() => PhoneSkyBuilder.Build(vm.Catalog, site, DateTime.UtcNow, synced, horizon));
     }
 
     public Task MoveAsync(MountAxis axis, int direction) => OnUi(() => vm.PhoneMoveAsync(axis, direction));
@@ -26,4 +26,5 @@ internal sealed class PhoneBridge(MainViewModel vm, Dispatcher dispatcher) : IPh
     public Task<PhoneResult> SelectAsync(string id) => OnUi(() => vm.PhoneSelect(id));
     public Task<PhoneResult> SyncAsync(string id) => OnUi(() => vm.PhoneSyncAsync(id));
     public Task AbortAsync() => OnUi(vm.PhoneAbortAsync);
+    public Task<PhoneResult> SetHorizonAsync(IReadOnlyList<double?> altitudes) => OnUi(() => vm.PhoneSetHorizon(altitudes));
 }
