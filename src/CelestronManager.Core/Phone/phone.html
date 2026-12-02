@@ -232,11 +232,7 @@ function askPrompts(prompts) {
   if (!p || askingPrompt === p.id) return;
   askingPrompt = p.id;
   setTimeout(() => {
-    const yes = p.question ? confirm(p.title + "
-
-" + p.message) : (alert(p.title + "
-
-" + p.message), true);
+    const yes = p.question ? confirm(p.title + "\n\n" + p.message) : (alert(p.title + "\n\n" + p.message), true);
     api("prompt", { id: p.id, yes }).catch(() => {});
   }, 0);
 }
