@@ -9,6 +9,7 @@ A Windows desktop app for pointing a **Celestron Evolution** telescope (and othe
 - **GoTo / Sync**: slew to the selected object, or correct the pointing on it.
 - **Manual slew**: hold the arrow buttons or arrow keys, with speeds 1–9. **Esc stops everything.**
 - **Alignment**: a list of bright alignment stars currently well placed, and the sync points the app is using.
+- **Phone assistant**: point your phone at the sky to see which star is which. It picks alignment stars, has a hold-to-move arrow pad, and aligns the telescope when you have a star centred, so you can do the whole alignment from the eyepiece.
 - **Night mode**: the whole window turns dim red to protect your dark adaptation.
 - **Simulators**: built-in simulated mounts, so you can try everything indoors.
 
@@ -51,6 +52,26 @@ Over WiFi the app talks straight to the motor controllers. They only know their 
 
 Syncing again near an existing point (within 3°) replaces that point. After a GoTo or a manual slew the app tracks the target for an alt-az mount by updating the motor rates every second.
 
+### Aligning with your phone
+
+The phone assistant lets you align from the eyepiece. Your phone shows the sky where you point it, so you can tell which star is which, and the laptop does the syncing.
+
+1. On the **Alignment** tab, tick **Let my phone help with alignment**. A QR code appears.
+2. Scan it with the phone's camera. The phone must be on the same network as the PC. The first time, the phone warns that the connection is not private, because the app makes its own certificate: tap *Advanced* (*Show details* on iPhone) and continue to the page. If the page does not load at all, allow Celestron Manager through Windows Firewall for that network.
+3. Tap **Start** (an iPhone then asks for motion access). Hold the phone up: the chart follows it. The assistant suggests a bright star that is easy to recognise. Turn until its ring is in the middle of the screen, then look past the phone to find it.
+4. Tap **I can see it**. Move the telescope with the phone's arrows until the star is centred in the eyepiece, then tap **It's centred: align**.
+5. Add a 2nd and 3rd star if you like. The assistant suggests stars far apart in azimuth, and once the telescope is aligned on one star it offers **GoTo** for the next.
+
+Notes:
+
+- The phone's compass is often 10–20° off, more near the metal mount, and it points to magnetic north. Drag the chart sideways to line it up with the real sky, or aim the middle of the screen at the suggested star and tap *Chart off?* to correct it. The correction is remembered.
+- The arrows are hold-to-move. If the phone stops talking to the PC while you hold one (screen locks, WiFi drops), the PC stops that axis within a second. **STOP** on the phone stops everything.
+- GoTo from the phone keeps to the Settings altitude limits, and refuses the Sun and anything near it in daylight. Use the PC for those.
+- The page needs the pairing key in the QR code, so other people on the same network cannot move the telescope. The page is served over HTTPS on port 8743. Port 8744 serves it to this PC only (**Open on this PC**), where you drag to look around.
+- In Evolution direct mode, the phone joins the telescope's `CELESTRON-xx` WiFi too. Whether the telescope's WiFi lets the phone reach the PC has not been tested; a home network or the PC's mobile hotspot also works.
+- With a hand controller connection, the assistant syncs the hand controller, which refines its own alignment.
+- The certificates are kept in `%AppData%\CelestronManager`. If the PC joins another network, press **Refresh** under the QR code.
+
 ## Safety
 
 - GoTo refuses targets below the **Lowest GoTo altitude** setting (default 5°) or above the **Highest GoTo altitude** setting (default 85°). The upper limit keeps a diagonal or camera from hitting the mount near overhead. It does not stop an object that is already being tracked from rising past it, and the arrow buttons are not limited.
@@ -71,6 +92,7 @@ src/CelestronManager.Core     Astronomy, catalogue, mount protocols, simulators 
   Astronomy/                  Time, precession, alt-az transforms, Sun/Moon/planets
   Catalog/                    Object catalogue, search, Tonight planner
   Weather/                    Open-Meteo client, hourly forecast, observing rating
+  Phone/                      Phone assistant: web server, certificates, phone.html
   Mount/                      IMount, NexStarMount (hand controller), AuxMount (motors), AlignmentModel, transports
   Simulation/                 AuxSimulator, NexStarSimulator (TCP on localhost)
   Data/catalog.csv            Generated catalogue (embedded resource)

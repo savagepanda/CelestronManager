@@ -72,12 +72,24 @@ public sealed class AppSettings
     /// <summary>Size of the Sky view's map.</summary>
     public Sky.MiniMapSize MapSize { get; set; } = Sky.MiniMapSize.Small;
 
+    /// <summary>Run the web server for the phone alignment assistant.</summary>
+    public bool PhoneEnabled { get; set; }
+
+    /// <summary>HTTPS port for the phone page; the next port up serves it to this PC only, without HTTPS.</summary>
+    public int PhonePort { get; set; } = 8743;
+
+    /// <summary>Pairing key in the phone page's address (the QR code), so only phones given it can move the telescope.</summary>
+    public string PhoneKey { get; set; } = "";
+
     /// <summary>When set (screenshot/demo runs), nothing is written to disk.</summary>
     [JsonIgnore]
     public bool ReadOnly { get; set; }
 
-    private static string FilePath =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CelestronManager", "settings.json");
+    /// <summary>Where settings (and the phone page's certificates) are kept.</summary>
+    public static string Folder =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CelestronManager");
+
+    private static string FilePath => Path.Combine(Folder, "settings.json");
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 

@@ -406,16 +406,36 @@
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </DockPanel>
-                            <StackPanel Grid.Column="2">
+                            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                            <StackPanel Margin="0,0,4,0">
                                 <TextBlock Text="SYNC POINTS (WiFi / AUX)" Style="{StaticResource CardTitle}" Margin="0,4,0,8" />
                                 <TextBlock Text="{Binding AlignmentInfo}" Style="{StaticResource Help}" Margin="0,0,0,8" />
-                                <ListBox ItemsSource="{Binding SyncPoints}" MinHeight="120" MaxHeight="300" Background="Transparent" />
+                                <ListBox ItemsSource="{Binding SyncPoints}" MinHeight="90" MaxHeight="220" Background="Transparent" />
                                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                                     <Button Content="Sync on selected" Style="{StaticResource PrimaryButton}" Command="{Binding SyncCommand}"
                                             IsEnabled="{Binding IsConnected}" />
                                     <Button Content="Clear" Margin="8,0,0,0" Command="{Binding ClearAlignmentCommand}" IsEnabled="{Binding IsAuxConnection}" />
                                 </StackPanel>
+
+                                <TextBlock Text="PHONE ASSISTANT" Style="{StaticResource CardTitle}" Margin="0,22,0,8" />
+                                <CheckBox Content="Let my phone help with alignment" IsChecked="{Binding PhoneEnabled}" Margin="0,0,0,6" />
+                                <StackPanel Visibility="{Binding PhoneRunning, Converter={StaticResource BoolToVis}}">
+                                    <Border Background="White" Padding="6" HorizontalAlignment="Left" Margin="0,4,0,8">
+                                        <Image Source="{Binding PhoneQr}" Width="176" Height="176" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                                    </Border>
+                                    <ComboBox ItemsSource="{Binding PhoneAddresses}" SelectedItem="{Binding SelectedPhoneAddress}" Margin="0,0,0,6"
+                                              ToolTip="This PC's network address the phone connects to. Pick the one on the WiFi the phone uses." />
+                                    <TextBox Text="{Binding PhoneUrl, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontSize="11" Margin="0,0,0,6" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                        <Button Content="Open on this PC" Command="{Binding OpenPhonePageHereCommand}"
+                                                ToolTip="Try the phone page in this PC's browser (drag to look around)" />
+                                        <Button Content="Refresh" Margin="8,0,0,0" Command="{Binding RestartPhoneServerCommand}"
+                                                ToolTip="Use after this PC joins another network" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <TextBlock Text="{Binding PhoneStatus}" Style="{StaticResource Help}" TextWrapping="Wrap" />
                             </StackPanel>
+                            </ScrollViewer>
                         </Grid>
                     </TabItem>
 

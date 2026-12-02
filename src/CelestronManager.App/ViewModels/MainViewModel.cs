@@ -51,7 +51,9 @@ public partial class MainViewModel : ObservableObject
         _weatherEnabled = settings.WeatherEnabled;
         _mapTilesEnabled = settings.MapTilesEnabled;
         _mapSize = settings.MapSize;
+        _phoneEnabled = settings.PhoneEnabled;
         RefreshSerialPorts();
+        InitPhone();
 
         _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _statusTimer.Tick += async (_, _) => await PollStatusAsync();
@@ -236,6 +238,8 @@ public partial class MainViewModel : ObservableObject
         TelescopePosition = null;
         IsSlewing = false;
         AlignmentInfo = "";
+        _lastStatus = null;
+        _phoneSyncs.Clear();
         OnPropertyChanged(nameof(IsAuxConnection));
         SyncPoints.Clear();
     }
@@ -258,6 +262,7 @@ public partial class MainViewModel : ObservableObject
         _clockTimer.Stop();
         _weatherTimer.Stop();
         _weatherFetch?.Cancel();
+        await StopPhoneServerAsync();
         await CleanupMountAsync();
     }
 
@@ -315,6 +320,7 @@ public partial class MainViewModel : ObservableObject
         {
             var s = await _mount.GetStatusAsync(Timeout(8));
             _pollFailures = 0;
+            _lastStatus = s;
             MountRa = AstroMath.FormatHours(s.Position.RaHours);
             MountDec = AstroMath.FormatDegrees(s.Position.DecDeg);
             MountAlt = AstroMath.FormatDegrees(s.Horizontal.AltDeg);
@@ -624,19 +630,8 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void RefreshAlignmentStars()
     {
-        var now = DateTime.UtcNow;
-        var stars = Catalog.Objects
-            .OfType<FixedObject>()
-            .Where(o => o.Kind == ObjectKind.Star && o.Magnitude < 2.2 && !o.Name.StartsWith("HR", StringComparison.Ordinal))
-            .Select(o => TonightPlanner.Evaluate(o, Site, now, 20))
-            .Concat(Catalog.Objects.OfType<SolarSystemObject>()
-                .Where(p => p.Body is SolarSystemBody.Jupiter or SolarSystemBody.Saturn or SolarSystemBody.Venus or SolarSystemBody.Mars)
-                .Select(p => TonightPlanner.Evaluate(p, Site, now, 20)))
-            .Where(v => v.Horizontal.AltDeg is > 20 and < 75)
-            .OrderBy(v => v.Magnitude)
-            .Take(20);
         AlignmentStars.Clear();
-        foreach (var s in stars) AlignmentStars.Add(new ObjectRow(s));
+        foreach (var s in Core.Catalog.AlignmentStars.Candidates(Catalog, Site, DateTime.UtcNow)) AlignmentStars.Add(new ObjectRow(s));
     }
 
     private void RefreshSyncPoints()
@@ -655,6 +650,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (_mount is null) return;
         _mount.ClearAlignment();
+        _phoneSyncs.Clear();
         RefreshSyncPoints();
         AddLog(_mount is AuxMount ? "Alignment cleared." : "Alignment is kept in the hand controller; nothing to clear here.");
     }
