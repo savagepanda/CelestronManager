@@ -6,9 +6,9 @@ A Windows desktop app for pointing a **Celestron Evolution** telescope (and othe
 - **Tonight**: lists what is above your altitude limit right now, with magnitude, direction, rising or setting, when each object is highest, and how long it stays up.
 - **Sky view**: a 3D planetarium. You stand in a field behind a model of the telescope, which turns to where the mount points and shines a beam into the sky. The sky shows stars, planets, the Moon and Messier/NGC objects, and a dashed green line leads from the telescope to the selected object. Drag to look around, use the wheel to zoom, and click an object to select it. Right-click an object to slew to it, or to align (sync) on it once it is centred in the eyepiece; right-click empty sky to slew there. A time slider shows the sky up to 12 hours ahead or back. A small map in the corner shows where you are, with a cone in the direction the telescope points and a line towards the selected object (map tiles © OpenStreetMap contributors, kept on disk for use in the field; downloads can be turned off in Settings). Drag the map to move around and use the wheel to zoom; to correct your location, drag the blue dot (or double-click) to the exact spot, use the map's size button (it steps through small, large and very small, and is remembered) to make it large for precision, and press Set location.
 - **Weather**: an hourly forecast from [Open-Meteo](https://open-meteo.com) (free, no account) for your location: cloud cover by layer, precipitation, temperature and dew point, humidity, wind and visibility, with an observing rating per hour and the best dark window in the next 24 hours. The Sky view draws the forecast clouds (low, mid and high decks, drifting with the wind), rain, snow and fog for the time on its slider, and dims the stars for haze and thin cloud. The clouds show how much of the sky is covered, not where real clouds are. Turn the download off in Settings; the location is sent rounded to about 1 km.
-- **GoTo / Sync**: slew to the selected object, or correct the pointing on it.
+- **GoTo / Align**: slew to the selected object, or correct the pointing on it once it is centred (asks first).
 - **Manual slew**: hold the arrow buttons or arrow keys, with speeds 1–9. **Esc stops everything.**
-- **Alignment**: a list of bright alignment stars currently well placed, and the sync points the app is using.
+- **Alignment**: a list of bright alignment stars currently well placed, and the alignment points the app is using.
 - **Phone assistant**: point your phone at the sky to see which star is which. It picks alignment stars, has a hold-to-move arrow pad, and aligns the telescope when you have a star centred, so you can do the whole alignment from the eyepiece.
 - **Night mode**: the whole window turns dim red to protect your dark adaptation.
 - **Simulators**: built-in simulated mounts, so you can try everything indoors.
@@ -47,10 +47,10 @@ Over WiFi the app talks straight to the motor controllers. They only know their 
 
 1. Open the **Alignment** tab and pick a bright star from the list.
 2. Use the arrow pad to centre it in the eyepiece. Use a high speed to get close, then speed 2–3 to centre it.
-3. Press **Sync**. One star is enough to start GoTo; this assumes a level tripod.
-4. Sync on a 2nd and 3rd star, ideally 90° or more apart in azimuth. With 2 stars the model also corrects for tripod tilt. With 3 or more it fits all of them by least squares, detects which way the azimuth motor turns, and reports the RMS error.
+3. Press **Align on selected** and confirm. One star is enough to start GoTo; this assumes a level tripod.
+4. Align on a 2nd and 3rd star, ideally 90° or more apart in azimuth. With 2 stars the model also corrects for tripod tilt. With 3 or more it fits all of them by least squares, detects which way the azimuth motor turns, and reports the RMS error.
 
-Syncing again near an existing point (within 3°) replaces that point. After a GoTo or a manual slew the app tracks the target for an alt-az mount by updating the motor rates every second.
+Aligning again near an existing point (within 3°) replaces that point. After a GoTo or a manual slew the app tracks the target for an alt-az mount by updating the motor rates every second.
 
 ### Aligning with your phone
 

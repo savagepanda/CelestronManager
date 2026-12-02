@@ -34,8 +34,8 @@ public sealed class AlignmentModel
 
     public string Describe() => _points.Count switch
     {
-        0 => "Not aligned - centre a bright star and press Sync",
-        1 => "1-star sync (assumes a level mount) - sync on a 2nd star far from the first to improve",
+        0 => "Not aligned - centre a bright star and press Align on selected",
+        1 => "Aligned on 1 star (assumes a level mount) - align on a 2nd star far from the first to improve",
         2 => $"2-star model, mount tilt {TiltDeg:0.0}° - a 3rd star adds a fit check",
         _ => $"{_points.Count}-star model, tilt {TiltDeg:0.0}°, RMS {RmsArcmin:0.0}'",
     };

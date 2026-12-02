@@ -106,7 +106,7 @@ public sealed class AuxMount : IMount
     {
         if (!Alignment.IsAligned)
             throw new InvalidOperationException("Sync on at least one star before using GoTo in WiFi/AUX mode " +
-                                                "(slew to a bright star with the arrow buttons, centre it, select it and press Sync).");
+                                                "(slew to a bright star with the arrow buttons, centre it, select it and press Align on selected).");
         var hz = Transforms.ToHorizontal(target, _site(), _clock());
         if (GotoAltitudeLimits.Problem(hz.AltDeg, MinGotoAltitudeDeg, MaxGotoAltitudeDeg) is { } problem)
             throw new InvalidOperationException($"Target is {problem} (altitude {hz.AltDeg:0.0}°).");

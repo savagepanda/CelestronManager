@@ -25,7 +25,7 @@ public sealed record ConnectionOption(ConnectionKind Kind, string Label, string 
     [
         new(ConnectionKind.WifiAux, "Evolution WiFi (built-in)",
             "Join the telescope's CELESTRON-xx WiFi network (direct mode, host 1.2.3.4), or use the address it has on your home network. " +
-            "This app drives the motors itself, so sync on 1-3 bright stars before using GoTo. Close SkyPortal first."),
+            "This app drives the motors itself, so align on 1-3 bright stars before using GoTo. Close SkyPortal first."),
         new(ConnectionKind.HandControllerUsb, "Hand controller USB / serial",
             "USB cable to the NexStar+ hand controller (9600 baud). Align with the hand controller first (e.g. SkyAlign); " +
             "this app then uses the hand controller's own pointing model."),

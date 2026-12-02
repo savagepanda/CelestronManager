@@ -41,6 +41,11 @@ public sealed class ObjectRow
     public string TransitText { get; }
     public string Remaining { get; }
     public double RemainingHours { get; }
+
+    // Rows are equal when they show the same object, so every list highlights the selected object
+    // however it was picked (another list, the sky view, the phone).
+    public override bool Equals(object? obj) => obj is ObjectRow other && ReferenceEquals(Object, other.Object);
+    public override int GetHashCode() => Object.GetHashCode();
 }
 
 public sealed record LogEntry(DateTime Time, string Message, bool IsError)

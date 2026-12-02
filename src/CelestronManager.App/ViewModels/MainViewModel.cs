@@ -143,7 +143,7 @@ public partial class MainViewModel : ObservableObject
             ConnectionStatus = "Connected";
             AddLog($"Connected: {_mount.Description}");
             if (_mount is AuxMount)
-                AddLog("WiFi/AUX mode: centre a bright star, select it and press Sync (Alignment tab) before using GoTo.");
+                AddLog("WiFi/AUX mode: centre a bright star, select it and press Align on selected (Alignment tab) before using GoTo.");
             SaveConnectionSettings();
             _pollFailures = 0;
             _statusTimer.Start();
@@ -252,7 +252,7 @@ public partial class MainViewModel : ObservableObject
         if (AlignmentStars.Count > 0)
         {
             SelectedObject = AlignmentStars[0];
-            await SyncAsync();
+            await SyncOnSelectedAsync(); // no question in screenshot runs
         }
         SelectedObject = SearchResults.FirstOrDefault(r => r.Id == "M 31") ?? SearchResults.FirstOrDefault();
     }
@@ -491,13 +491,38 @@ public partial class MainViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>The Align buttons: asks first, since aligning on the wrong object throws GoTo off.</summary>
     [RelayCommand]
     private async Task SyncAsync()
     {
         if (SelectedObject is null || _mount is null) return;
+        if (!ConfirmSync(SelectedObject.Object)) return;
+        await SyncOnSelectedAsync();
+    }
+
+    /// <summary>
+    /// Asks whether <paramref name="obj"/> really is centred in the eyepiece. Once aligned, also says how
+    /// far away the telescope thinks it is pointing, which gives away a wrong star.
+    /// </summary>
+    private bool ConfirmSync(CelestialObject obj)
+    {
+        string message = $"Align on {obj.DisplayName}?\n\nOnly do this if {obj.Name} is centred in the eyepiece right now. " +
+                         "The telescope's pointing will be corrected to match it; aligning on the wrong object will throw GoTo off.";
+        if (TelescopePosition is { } scope && (_lastStatus?.IsAligned ?? false))
+        {
+            double sep = scope.SeparationTo(obj.GetHorizontal(DateTime.UtcNow, Site));
+            if (sep >= 1)
+                message += $"\n\nThe telescope thinks it is pointing {sep:0.#}° away from {obj.Name}.";
+        }
+        return MessageBox.Show(message, "Align", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+    }
+
+    private async Task SyncOnSelectedAsync()
+    {
+        if (SelectedObject is null || _mount is null) return;
         var obj = SelectedObject.Object;
         var target = obj.GetPositionOfDate(DateTime.UtcNow, Site);
-        await RunMountActionAsync(m => m.SyncAsync(target, Timeout(10)), $"Synced on {obj.DisplayName}.");
+        await RunMountActionAsync(m => m.SyncAsync(target, Timeout(10)), $"Aligned on {obj.DisplayName}.");
         RefreshSyncPoints();
         await PollStatusAsync();
     }
@@ -524,19 +549,9 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Selects an object the user has centred in the eyepiece and syncs on it (sky view right-click menu).</summary>
     public async Task AlignOnAsync(CelestialObject obj)
     {
-        if (_mount is null) return;
-        string message = $"Align on {obj.DisplayName}?\n\nOnly do this if {obj.Name} is centred in the eyepiece right now. " +
-                         "The telescope's pointing will be corrected to match it; aligning on the wrong object will throw GoTo off.";
-        if (TelescopePosition is { } scope)
-        {
-            double sep = scope.SeparationTo(obj.GetHorizontal(DateTime.UtcNow, Site));
-            if (sep >= 1)
-                message += $"\n\nThe telescope thinks it is pointing {sep:0.#}° away from {obj.Name}.";
-        }
-        if (MessageBox.Show(message, "Align", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
-            return;
+        if (_mount is null || !ConfirmSync(obj)) return;
         SelectObject(obj);
-        await SyncAsync();
+        await SyncOnSelectedAsync();
     }
 
     private async Task RunMountActionAsync(Func<IMount, Task> action, string? successMessage)
@@ -573,9 +588,19 @@ public partial class MainViewModel : ObservableObject
             ? Catalog.Objects.Where(o => o is SolarSystemObject { Body: not SolarSystemBody.Sun })
                 .Concat(Catalog.Objects.Where(o => o.Id.StartsWith("M ", StringComparison.Ordinal)).OrderBy(o => int.Parse(o.Id[2..])))
             : Catalog.Search(SearchText, 150);
-        SearchResults.Clear();
-        foreach (var o in found)
-            SearchResults.Add(new ObjectRow(TonightPlanner.Evaluate(o, Site, now, MinGotoAltitude)));
+        ReplaceRows(SearchResults, found.Select(o => new ObjectRow(TonightPlanner.Evaluate(o, Site, now, MinGotoAltitude))));
+    }
+
+    /// <summary>
+    /// Refills a list without losing the selection: a list drops its selected row when its rows are
+    /// replaced, which would otherwise clear the selected object every time positions are refreshed.
+    /// </summary>
+    private void ReplaceRows(ObservableCollection<ObjectRow> list, IEnumerable<ObjectRow> rows)
+    {
+        var keep = SelectedObject;
+        list.Clear();
+        foreach (var r in rows) list.Add(r);
+        if (keep is not null && SelectedObject is null) SelectedObject = keep;
     }
 
     // --- tonight ----------------------------------------------------------------------------
@@ -610,8 +635,7 @@ public partial class MainViewModel : ObservableObject
         };
         var now = DateTime.UtcNow;
         var list = TonightPlanner.GetVisible(Catalog, Site, now, options);
-        Tonight.Clear();
-        foreach (var v in list) Tonight.Add(new ObjectRow(v));
+        ReplaceRows(Tonight, list.Select(v => new ObjectRow(v)));
         TonightSummary = $"{list.Count} objects above {PlannerMinAltitude:0}° and brighter than magnitude {PlannerMagnitudeLimit:0.#} " +
                          $"at {now.ToLocalTime():HH:mm}. Sky: {TonightPlanner.GetSkyCondition(Site, now) switch
                          {
@@ -634,8 +658,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void RefreshAlignmentStars()
     {
-        AlignmentStars.Clear();
-        foreach (var s in Core.Catalog.AlignmentStars.Candidates(Catalog, Site, DateTime.UtcNow)) AlignmentStars.Add(new ObjectRow(s));
+        ReplaceRows(AlignmentStars, Core.Catalog.AlignmentStars.Candidates(Catalog, Site, DateTime.UtcNow).Select(s => new ObjectRow(s)));
     }
 
     private void RefreshSyncPoints()
