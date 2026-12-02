@@ -27,6 +27,8 @@ Requires the .NET 10 SDK on Windows.
 
 Double-click **Launch Celestron Manager.bat** in the project folder. It builds the app if anything has changed, then starts it. Close the app before launching it again so the new build can replace it.
 
+To run [the server](#the-server-linux-raspberry-pi-macos-and-the-browser) from the source on Windows instead, double-click **Launch Celestron Manager Server.bat**. It builds the server and runs it in its window, which shows the server page's address with the admin key; close the window to stop it. The desktop app and the server can't run at the same time, because their phone remotes use the same port.
+
 Or from a terminal:
 
 ```powershell
