@@ -4,8 +4,37 @@ using CelestronManager.Core.Phone;
 namespace CelestronManager.Core.Session;
 
 /// <summary>Connects the phone page's web server (background threads) to the session (its own thread).</summary>
-internal sealed class SessionPhoneBridge(TelescopeSession vm, SynchronizationContext context) : IPhoneBridge
+public sealed class SessionPhoneBridge : IPhoneBridge, IPhoneEvents, IDisposable
 {
+    private readonly TelescopeSession vm;
+    private readonly SynchronizationContext context;
+
+    public SessionPhoneBridge(TelescopeSession session, SynchronizationContext context)
+    {
+        vm = session;
+        this.context = context;
+        vm.PropertyChanged += OnSessionChanged;
+        vm.Log.CollectionChanged += OnSessionChanged;
+        if (vm.Prompt is WebPrompt web) web.Changed += OnSessionChanged;
+    }
+
+    /// <summary>Raised when anything in the session changes, so the API can push the new state.</summary>
+    public event EventHandler? Changed;
+
+    private void OnSessionChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
+
+    public void Dispose()
+    {
+        vm.PropertyChanged -= OnSessionChanged;
+        vm.Log.CollectionChanged -= OnSessionChanged;
+        if (vm.Prompt is WebPrompt web) web.Changed -= OnSessionChanged;
+    }
+
+    public Task<PhoneResult> AnswerPromptAsync(int id, bool yes) =>
+        Task.FromResult(vm.Prompt is WebPrompt web && web.Answer(id, yes)
+            ? new PhoneResult(true, "")
+            : new PhoneResult(false, "That question has already been answered."));
+
     private Task<T> OnUi<T>(Func<T> f) => context.InvokeAsync(f);
     private Task<T> OnUi<T>(Func<Task<T>> f) => context.InvokeAsync(f);
     private Task OnUi(Func<Task> f) => context.InvokeAsync(f);

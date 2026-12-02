@@ -16,7 +16,7 @@ public partial class TelescopeSession
 
     private HorizonStore HorizonStore => _horizonStore ??= _settings.ReadOnly
         ? HorizonStore.InMemory()
-        : HorizonStore.Load(Path.Combine(AppSettings.Folder, "horizon.json"));
+        : HorizonStore.Load(Path.Combine(_settings.FolderPath, "horizon.json"));
 
     /// <summary>The skyline at the observing location; empty (a flat horizon) until one is traced.</summary>
     public HorizonProfile Horizon => _horizon ??= HorizonStore.Find(Site);

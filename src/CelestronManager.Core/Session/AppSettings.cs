@@ -74,6 +74,9 @@ public enum MiniMapSize
 
 public sealed class AppSettings
 {
+    /// <summary>The telescope's name, shown when one server runs several (e.g. "Ann's 8SE").</summary>
+    public string Name { get; set; } = "";
+
     public double LatitudeDeg { get; set; } = 40.0;
     public double LongitudeDeg { get; set; } = -75.0;
     public double ElevationM { get; set; }
@@ -126,26 +129,37 @@ public sealed class AppSettings
     [JsonIgnore]
     public bool ReadOnly { get; set; }
 
-    /// <summary>Where settings (and the phone page's certificates) are kept.</summary>
+    /// <summary>
+    /// Where the desktop app keeps its settings (and the phone page's certificates): the user's
+    /// application data folder (%APPDATA% on Windows, ~/.config on Linux).
+    /// </summary>
     public static string Folder =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CelestronManager");
 
-    private static string FilePath => Path.Combine(Folder, "settings.json");
+    /// <summary>The folder these settings were loaded from and are saved to, with this telescope's skyline next to them.</summary>
+    [JsonIgnore]
+    public string FolderPath { get; set; } = Folder;
+
+    private string FilePath => Path.Combine(FolderPath, "settings.json");
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    public static AppSettings Load()
+    /// <param name="folder">The folder holding settings.json; the desktop app's (<see cref="Folder"/>) when null.</param>
+    public static AppSettings Load(string? folder = null)
     {
+        folder ??= Folder;
+        var settings = new AppSettings { FolderPath = folder };
         try
         {
-            if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), JsonOptions) ?? new AppSettings();
+            if (File.Exists(settings.FilePath))
+                settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(settings.FilePath), JsonOptions) ?? settings;
         }
         catch (Exception)
         {
             // Corrupt or unreadable settings: start from defaults.
         }
-        return new AppSettings();
+        settings.FolderPath = folder;
+        return settings;
     }
 
     public void Save()

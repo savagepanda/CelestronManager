@@ -23,7 +23,14 @@ public sealed record PhoneState(
     /// Goes up every time the selection on the PC changes, so the phone can follow it.
     int SelectionSeq,
     /// The rest of the laptop's panel, for the phone remote.
-    PhoneRemoteState? Remote = null);
+    PhoneRemoteState? Remote = null,
+    /// Questions and messages waiting for an answer in the browser (a headless host has no screen to show them on).
+    IReadOnlyList<PhonePrompt>? Prompts = null);
+
+/// <summary>A question (yes/no) or a message (OK) for whoever is using the telescope in a browser.</summary>
+/// <param name="Style">"question", "warning" or "information".</param>
+/// <param name="Question">True for a yes/no question; false for a message that only needs dismissing.</param>
+public sealed record PhonePrompt(int Id, string Title, string Message, string Style, bool Question);
 
 public sealed record PhonePoint(double Alt, double Az);
 
@@ -90,6 +97,9 @@ public interface IPhoneBridge
 
     /// <summary>The newest log lines first.</summary>
     Task<IReadOnlyList<PhoneLogEntry>> GetLogAsync();
+
+    /// <summary>Answers one of the <see cref="PhoneState.Prompts"/> (yes/no, or dismisses a message).</summary>
+    Task<PhoneResult> AnswerPromptAsync(int id, bool yes) => Task.FromResult(new PhoneResult(false, "There is no question to answer."));
 }
 
 /// <summary>Builds the star chart the phone draws: bright stars, the planets and the Moon, with the alignment candidates marked.</summary>

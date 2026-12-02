@@ -96,6 +96,9 @@ public partial class TelescopeSession : ObservableObject
     /// <summary>The settings this session reads and saves (also the UI's own preferences).</summary>
     public AppSettings Settings => _settings;
 
+    /// <summary>How the session asks the user things.</summary>
+    public IUserPrompt Prompt => _prompt;
+
     /// <summary>The thread the session runs on; post to it to use the session from elsewhere.</summary>
     public SynchronizationContext Context => _context;
 

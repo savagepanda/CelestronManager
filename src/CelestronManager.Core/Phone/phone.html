@@ -163,7 +163,7 @@ const KEY = hashKey || localStorage.getItem("cmKey") || "";
 
 class AuthError extends Error {}
 async function api(path, body) {
-  const r = await fetch("/api/" + path, {
+  const r = await fetch("api/" + path, {
     method: body === undefined ? "GET" : "POST",
     headers: { "X-Key": KEY, "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),

@@ -61,8 +61,8 @@ public partial class TelescopeSession
             var addresses = PhoneCertificates.LocalAddresses();
             var (authority, certificate) = await Task.Run(() =>
             {
-                var ca = PhoneCertificates.LoadOrCreateAuthority(AppSettings.Folder);
-                return (ca, PhoneCertificates.LoadOrCreateServerCertificate(AppSettings.Folder, ca, addresses));
+                var ca = PhoneCertificates.LoadOrCreateAuthority(_settings.FolderPath);
+                return (ca, PhoneCertificates.LoadOrCreateServerCertificate(_settings.FolderPath, ca, addresses));
             });
             var server = new PhoneServer(new SessionPhoneBridge(this, _context), _settings.PhoneKey,
                 certificate, authority, _settings.PhonePort, _settings.PhonePort + 1);
@@ -149,7 +149,8 @@ public partial class TelescopeSession
             LastMessage,
             SelectedObject is { } row ? PhoneSkyBuilder.Describe(row.Object, Site, DateTime.UtcNow) : null,
             _selectionSeq,
-            GetPhoneRemoteState());
+            GetPhoneRemoteState(),
+            _prompt is WebPrompt web ? web.Pending : null);
     }
 
     /// <summary>The phone picked an object to align on: show it on the PC too.</summary>
