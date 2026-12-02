@@ -20,6 +20,31 @@
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="EnableRowVirtualization" Value="True" />
         </Style>
+
+        <!-- Small, quiet chevron button that hides and shows a panel. -->
+        <Style x:Key="ChevronButton" TargetType="Button">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelBorderBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid Margin="14">
@@ -29,9 +54,14 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Connection bar -->
-        <Border Grid.Row="0" Style="{StaticResource Card}">
+        <!-- Connection bar; the chevron folds it to one line (see SetTopBarCollapsed). -->
+        <Border x:Name="TopBar" Grid.Row="0" Style="{StaticResource Card}">
             <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid x:Name="TopBarFull">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
@@ -80,19 +110,49 @@
                     </StackPanel>
                 </StackPanel>
             </Grid>
+
+            <!-- Folded: the connection and the clocks on one line. -->
+            <Grid x:Name="TopBarCompact" Visibility="Collapsed" VerticalAlignment="Center">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding SelectedConnection.Label}" Style="{StaticResource Label}" />
+                    <TextBlock Text="{Binding ConnectionStatus}" VerticalAlignment="Center" FontWeight="SemiBold"
+                               Foreground="{DynamicResource SubtleTextBrush}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Local" Style="{StaticResource Label}" />
+                    <TextBlock Text="{Binding LocalTime}" Style="{StaticResource Value}" Margin="0,2,14,2" />
+                    <TextBlock Text="Sidereal" Style="{StaticResource Label}" />
+                    <TextBlock Text="{Binding SiderealTime}" Style="{StaticResource Value}" Margin="0,2,14,2" />
+                    <ToggleButton Content="Night mode" IsChecked="{Binding NightMode}" ToolTip="Red, dim display that preserves night vision" />
+                </StackPanel>
+            </Grid>
+
+            <Button x:Name="TopBarToggle" Grid.Column="1" Style="{StaticResource ChevronButton}" Width="22" Height="22"
+                    Margin="8,0,-6,0" VerticalAlignment="Top" Content="&#xE70E;" ToolTip="Fold the connection bar"
+                    Click="TopBarToggle_Click" />
+            </Grid>
         </Border>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="340" />
-                <ColumnDefinition Width="14" />
+                <ColumnDefinition x:Name="LeftPanelColumn" Width="340" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
+
+            <!-- Hides / shows the left panel (see SetLeftPanelCollapsed). -->
+            <Button x:Name="LeftPanelToggle" Grid.Column="1" Style="{StaticResource ChevronButton}" Width="14" Height="56"
+                    Margin="2,0,2,10" VerticalAlignment="Center" Content="&#xE76B;" ToolTip="Hide the telescope panel"
+                    Click="LeftPanelToggle_Click" />
 
             <!-- Left column: the telescope and slew cards keep their full size; the selected object
                  card (GoTo / Align) fills the rest, and its details scroll when space is short.
                  Only on a very small window do the top cards scroll (see LeftColumn_SizeChanged). -->
-            <Grid Grid.Column="0" SizeChanged="LeftColumn_SizeChanged">
+            <Grid x:Name="LeftPanel" Grid.Column="0" SizeChanged="LeftColumn_SizeChanged">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />

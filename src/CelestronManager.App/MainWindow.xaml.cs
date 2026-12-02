@@ -15,11 +15,15 @@ namespace CelestronManager.App;
 public partial class MainWindow : Window
 {
     private readonly DispatcherTimer _minuteTimer = new() { Interval = TimeSpan.FromMinutes(1) };
+    private readonly AppSettings _settings;
     private bool _closing;
 
     public MainWindow(AppSettings settings)
     {
         InitializeComponent();
+        _settings = settings;
+        SetLeftPanelCollapsed(settings.LeftPanelCollapsed);
+        SetTopBarCollapsed(settings.TopBarCollapsed);
         // Fit smaller (laptop) screens.
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 20);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 20);
@@ -44,6 +48,42 @@ public partial class MainWindow : Window
     {
         const double SelectedCardMinHeight = 170;
         LeftTopScroll.MaxHeight = Math.Max(120, e.NewSize.Height - SelectedCardMinHeight);
+    }
+
+    // --- collapsible panels -------------------------------------------------------------------
+
+    private void LeftPanelToggle_Click(object sender, RoutedEventArgs e)
+    {
+        SetLeftPanelCollapsed(!_settings.LeftPanelCollapsed);
+        _settings.Save();
+    }
+
+    private void TopBarToggle_Click(object sender, RoutedEventArgs e)
+    {
+        SetTopBarCollapsed(!_settings.TopBarCollapsed);
+        _settings.Save();
+    }
+
+    /// <summary>Hide the left panel so the tabs (the Sky view) get the whole width, or show it again.</summary>
+    private void SetLeftPanelCollapsed(bool collapsed)
+    {
+        _settings.LeftPanelCollapsed = collapsed;
+        LeftPanel.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        LeftPanelColumn.Width = collapsed ? new GridLength(0) : new GridLength(340);
+        LeftPanelToggle.Content = collapsed ? "" : ""; // chevron right / left
+        LeftPanelToggle.ToolTip = collapsed ? "Show the telescope panel" : "Hide the telescope panel";
+    }
+
+    /// <summary>Fold the connection bar to one line (connection, clocks, night mode), or open it again.</summary>
+    private void SetTopBarCollapsed(bool collapsed)
+    {
+        _settings.TopBarCollapsed = collapsed;
+        TopBarFull.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        TopBarCompact.Visibility = collapsed ? Visibility.Visible : Visibility.Collapsed;
+        TopBar.Padding = collapsed ? new Thickness(14, 6, 14, 6) : new Thickness(14, 12, 14, 12);
+        TopBarToggle.VerticalAlignment = collapsed ? VerticalAlignment.Center : VerticalAlignment.Top;
+        TopBarToggle.Content = collapsed ? "" : ""; // chevron down / up
+        TopBarToggle.ToolTip = collapsed ? "Show the connection settings" : "Fold the connection bar";
     }
 
     // --- sky view ---------------------------------------------------------------------------
