@@ -36,6 +36,7 @@ public partial class MainViewModel : ObservableObject
         _host = settings.Host;
         _port = settings.Port.ToString(CultureInfo.InvariantCulture);
         _serialPort = settings.SerialPort;
+        _alpacaDevice = settings.AlpacaDevice.ToString(CultureInfo.InvariantCulture);
         _slewRate = settings.SlewRate;
         _latitudeText = settings.LatitudeDeg.ToString("0.000000", CultureInfo.InvariantCulture);
         _longitudeText = settings.LongitudeDeg.ToString("0.000000", CultureInfo.InvariantCulture);
@@ -53,6 +54,7 @@ public partial class MainViewModel : ObservableObject
         _mapSize = settings.MapSize;
         _phoneEnabled = settings.PhoneEnabled;
         RefreshSerialPorts();
+        RefreshAscomDrivers();
         InitPhone();
 
         _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
@@ -96,7 +98,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _serialPort;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanConnect), nameof(IsAuxConnection))]
+    [NotifyPropertyChangedFor(nameof(CanConnect), nameof(IsAuxConnection), nameof(PadUpHint), nameof(PadDownHint), nameof(PadLeftHint), nameof(PadRightHint))]
     private bool _isConnected;
 
     [ObservableProperty]
@@ -108,10 +110,97 @@ public partial class MainViewModel : ObservableObject
     public bool CanConnect => !IsConnected && !IsBusy;
     public bool IsAuxConnection => _mount is AuxMount;
 
+    // The arrow pad turns RA/Dec on an equatorial mount.
+    private bool IsEquatorialMount => _mount?.IsEquatorial == true;
+    public string PadUpHint => IsEquatorialMount ? "Up (declination axis +)" : "Up (altitude +)";
+    public string PadDownHint => IsEquatorialMount ? "Down (declination axis -)" : "Down (altitude -)";
+    public string PadLeftHint => IsEquatorialMount ? "Left (RA axis -)" : "Left (azimuth -)";
+    public string PadRightHint => IsEquatorialMount ? "Right (RA axis +)" : "Right (azimuth +)";
+
     partial void OnSelectedConnectionChanged(ConnectionOption value)
     {
-        if (value.Kind == ConnectionKind.WifiAux && Port == "4030") { Host = AuxMount.DefaultWifiHost; Port = "2000"; }
-        if (value.Kind == ConnectionKind.NexStarTcp && Port == "2000") { Host = "1.2.3.4"; Port = "4030"; }
+        // Moving between network connections, swap in the new one's usual address if the old one's is showing.
+        if (value.DefaultAddress is not { } address) return;
+        bool showingOtherDefault = ConnectionOptions.Any(o => o.Kind != value.Kind && o.DefaultAddress is { } d &&
+            d.Port.ToString(CultureInfo.InvariantCulture) == Port && string.Equals(d.Host, Host.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (!showingOtherDefault) return;
+        Host = address.Host;
+        Port = address.Port.ToString(CultureInfo.InvariantCulture);
+    }
+
+    // --- ASCOM -------------------------------------------------------------------------------
+
+    public ObservableCollection<AscomDriverInfo> AscomDrivers { get; } = [];
+    public ObservableCollection<AlpacaTelescopeInfo> AlpacaFound { get; } = [];
+    [ObservableProperty] private AscomDriverInfo? _selectedAscomDriver;
+    [ObservableProperty] private AlpacaTelescopeInfo? _selectedAlpacaFound;
+    [ObservableProperty] private bool _hasAlpacaFound;
+    [ObservableProperty] private string _alpacaDevice;
+    [ObservableProperty] private string _ascomNote = "";
+    [ObservableProperty] private string _alpacaNote = "";
+    [ObservableProperty] private bool _isFindingAlpaca;
+
+    [RelayCommand]
+    private void RefreshAscomDrivers()
+    {
+        string wanted = SelectedAscomDriver?.ProgId ?? _settings.AscomDriver;
+        AscomDrivers.Clear();
+        foreach (var d in AscomMount.InstalledDrivers()) AscomDrivers.Add(d);
+        SelectedAscomDriver = AscomDrivers.FirstOrDefault(d => d.ProgId == wanted) ?? AscomDrivers.FirstOrDefault();
+        AscomNote = AscomDrivers.Count == 0
+            ? "No ASCOM telescope drivers found. Install the ASCOM Platform (ascom-standards.org) and your mount's driver, then press ↻."
+            : "";
+    }
+
+    [RelayCommand]
+    private async Task AscomSetupAsync()
+    {
+        if (SelectedAscomDriver is not { } driver) return;
+        try
+        {
+            await AscomMount.ShowSetupDialogAsync(driver.ProgId);
+        }
+        catch (Exception ex)
+        {
+            AddLog($"Couldn't open {driver.Name}'s settings: {ex.Message}", isError: true);
+        }
+    }
+
+    [RelayCommand]
+    private async Task FindAlpacaAsync()
+    {
+        IsFindingAlpaca = true;
+        AlpacaNote = "Looking for Alpaca telescopes...";
+        try
+        {
+            var found = await AscomMount.DiscoverAlpacaAsync(Timeout(10));
+            AlpacaFound.Clear();
+            foreach (var f in found) AlpacaFound.Add(f);
+            HasAlpacaFound = AlpacaFound.Count > 0;
+            SelectedAlpacaFound = AlpacaFound.FirstOrDefault();
+            AlpacaNote = found.Count switch
+            {
+                0 => "No Alpaca telescopes answered. Check it is on and on this network, or enter its address.",
+                1 => "Found 1 telescope.",
+                _ => $"Found {found.Count} telescopes; pick one.",
+            };
+        }
+        catch (Exception ex)
+        {
+            AlpacaNote = $"Search failed: {ex.Message}";
+        }
+        finally
+        {
+            IsFindingAlpaca = false;
+        }
+    }
+
+    partial void OnSelectedAlpacaFoundChanged(AlpacaTelescopeInfo? value)
+    {
+        if (value is null) return;
+        Host = value.Host;
+        Port = value.Port.ToString(CultureInfo.InvariantCulture);
+        AlpacaDevice = value.DeviceNumber.ToString(CultureInfo.InvariantCulture);
     }
 
     [RelayCommand]
@@ -138,7 +227,10 @@ public partial class MainViewModel : ObservableObject
                 aux.MaxGotoAltitudeDeg = MaxGotoAltitude;
                 aux.Log += (_, msg) => Application.Current.Dispatcher.BeginInvoke(() => AddLog(msg, msg.Contains("failed")));
             }
-            await _mount.ConnectAsync(Timeout(15));
+            if (_mount is AscomMount ascom)
+                ascom.Log += (_, msg) => Application.Current.Dispatcher.BeginInvoke(() => AddLog(msg));
+            // ASCOM drivers may open a serial port and talk to the mount, or show their own window first.
+            await _mount.ConnectAsync(Timeout(_mount is AscomMount ? 60 : 15));
             IsConnected = true;
             ConnectionStatus = "Connected";
             AddLog($"Connected: {_mount.Description}");
@@ -184,6 +276,24 @@ public partial class MainViewModel : ObservableObject
                 _simulator = sim;
                 await Task.Yield();
                 return new AuxMount(new TcpTransport("127.0.0.1", sim.Port), site);
+            }
+            case ConnectionKind.AscomDriver:
+                if (SelectedAscomDriver is not { } driver)
+                    throw new InvalidOperationException(AscomDrivers.Count == 0
+                        ? "No ASCOM telescope drivers are installed. Install the ASCOM Platform and your mount's driver."
+                        : "Pick an ASCOM driver first.");
+                return AscomMount.ForDriver(driver.ProgId, site);
+            case ConnectionKind.Alpaca:
+            {
+                int device = int.TryParse(AlpacaDevice, out int d) ? d : 0;
+                return AscomMount.ForAlpaca(Host.Trim(), int.TryParse(Port, out int ap) ? ap : AscomMount.DefaultAlpacaPort, device, site);
+            }
+            case ConnectionKind.SimulatorAlpaca:
+            {
+                var sim = new AlpacaSimulator { SiteLatitude = Site.LatitudeDeg, SiteLongitude = Site.LongitudeDeg };
+                await sim.StartAsync();
+                _simulator = sim;
+                return AscomMount.ForAlpaca("127.0.0.1", sim.Port, 0, site);
             }
             case ConnectionKind.SimulatorHandController:
             {
@@ -245,6 +355,17 @@ public partial class MainViewModel : ObservableObject
         SyncPoints.Clear();
     }
 
+    /// <summary>Developer aid used by the --screenshot option ("--sim-ascom"): connect to the simulated ASCOM mount and GoTo a star that is up.</summary>
+    public async Task ConnectToAscomSimulatorForDemoAsync()
+    {
+        SelectedConnection = ConnectionOptions.First(o => o.Kind == ConnectionKind.SimulatorAlpaca);
+        await ConnectAsync();
+        SelectedObject = AlignmentStars.FirstOrDefault();
+        await GotoAsync();
+        await Task.Delay(2500);
+        await PollStatusAsync();
+    }
+
     /// <summary>Developer aid used by the --screenshot option: connect to the simulator and show some activity.</summary>
     public async Task ConnectToSimulatorForDemoAsync()
     {
@@ -273,6 +394,8 @@ public partial class MainViewModel : ObservableObject
         _settings.Host = Host.Trim();
         if (int.TryParse(Port, out int p)) _settings.Port = p;
         _settings.SerialPort = SerialPort;
+        if (SelectedAscomDriver is { } driver) _settings.AscomDriver = driver.ProgId;
+        if (int.TryParse(AlpacaDevice, out int device)) _settings.AlpacaDevice = device;
         _settings.Save();
     }
 
@@ -699,7 +822,7 @@ public partial class MainViewModel : ObservableObject
             CanFineTune = false;
             AltCorrectionText = AzCorrectionText = "0′";
             if (_mount is not null)
-                AlignmentValues.Add(new("Pointing model", "kept in the hand controller"));
+                AlignmentValues.Add(new("Pointing model", _mount is AscomMount ? "kept by the mount's driver" : "kept in the hand controller"));
             return;
         }
 
@@ -783,7 +906,9 @@ public partial class MainViewModel : ObservableObject
         _mount.ClearAlignment();
         _phoneSyncs.Clear();
         RefreshSyncPoints();
-        AddLog(_mount is AuxMount ? "Alignment cleared." : "Alignment is kept in the hand controller; nothing to clear here.");
+        AddLog(_mount is AuxMount ? "Alignment cleared."
+            : _mount is AscomMount ? "Alignment is kept by the mount's driver; nothing to clear here."
+            : "Alignment is kept in the hand controller; nothing to clear here.");
     }
 
     // --- settings ----------------------------------------------------------------------------

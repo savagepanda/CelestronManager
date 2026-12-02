@@ -26,7 +26,10 @@ public sealed class NexStarSimulator : IAsyncDisposable
 
     public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
     public double GotoSeconds { get; set; } = 2;
-    public byte TrackingMode { get; private set; } = 1;
+    public byte TrackingMode { get; set; } = 1;
+
+    /// <summary>Answer to the 'm' (model) command; 22 is the Evolution.</summary>
+    public byte Model { get; set; } = 22;
     public EquatorialCoordinates? LastSync { get; private set; }
     public int[] AxisRates { get; } = new int[2];
 
@@ -121,6 +124,7 @@ public sealed class NexStarSimulator : IAsyncDisposable
                 case 'e': return Encoding.ASCII.GetBytes(NexStarMount.FormatPreciseRaDec(_position) + "#");
                 case 'L': return [_gotoTarget is null ? (byte)'0' : (byte)'1', (byte)'#'];
                 case 't': return [TrackingMode, (byte)'#'];
+                case 'm': return [Model, (byte)'#'];
                 case 'J': return [1, (byte)'#'];
                 case 'T': TrackingMode = cmd[1]; return "#"u8.ToArray();
                 case 'M': _gotoTarget = null; return "#"u8.ToArray();

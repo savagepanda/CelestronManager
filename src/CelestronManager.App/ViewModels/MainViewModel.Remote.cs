@@ -110,7 +110,9 @@ public partial class MainViewModel
         MinGotoAltitude, MaxGotoAltitude, ReverseAzimuthButtons, ReverseAltitudeButtons,
         WeatherEnabled, NightMode,
         SelectedConnection.Kind.ToString(),
-        ConnectionOptions.Select(o => new PhoneConnectionOption(o.Kind.ToString(), o.Label, o.Help, o.UsesNetwork, o.UsesSerial)).ToList(),
+        ConnectionOptions.Select(o => new PhoneConnectionOption(o.Kind.ToString(), o.Label,
+            o.UsesAscomDriver ? $"Uses the ASCOM driver picked on the laptop: {SelectedAscomDriver?.Name ?? "none yet"}." : o.Help,
+            o.UsesNetwork, o.UsesSerial)).ToList(),
         Host, Port, SerialPort, [.. SerialPorts]);
 
     /// <summary>Saves what the phone changed, checked like the laptop's Save settings button.</summary>

@@ -25,6 +25,9 @@ public interface IMount : IAsyncDisposable
 
     bool IsConnected { get; }
 
+    /// <summary>The mount turns on RA/Dec axes rather than azimuth/altitude (known once connected).</summary>
+    bool IsEquatorial => false;
+
     /// <summary>Raised from a background thread when the connection drops unexpectedly.</summary>
     event EventHandler<Exception>? ConnectionLost;
 

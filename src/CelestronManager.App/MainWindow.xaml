@@ -236,16 +236,16 @@
                                 <Grid.RowDefinitions>
                                     <RowDefinition /><RowDefinition /><RowDefinition />
                                 </Grid.RowDefinitions>
-                                <Button Grid.Row="0" Grid.Column="1" Content="▲" Tag="Up" Style="{StaticResource PadButton}" ToolTip="Up (altitude +)"
+                                <Button Grid.Row="0" Grid.Column="1" Content="▲" Tag="Up" Style="{StaticResource PadButton}" ToolTip="{Binding PadUpHint}"
                                         PreviewMouseLeftButtonDown="Pad_Down" LostMouseCapture="Pad_Up" />
-                                <Button Grid.Row="1" Grid.Column="0" Content="◀" Tag="Left" Style="{StaticResource PadButton}" ToolTip="Left (azimuth -)"
+                                <Button Grid.Row="1" Grid.Column="0" Content="◀" Tag="Left" Style="{StaticResource PadButton}" ToolTip="{Binding PadLeftHint}"
                                         PreviewMouseLeftButtonDown="Pad_Down" LostMouseCapture="Pad_Up" />
                                 <Button Grid.Row="1" Grid.Column="1" Content="STOP" FontSize="13" FontWeight="Bold" Style="{StaticResource PadButton}"
                                         Background="{DynamicResource StopBrush}" Foreground="White" Command="{Binding AbortCommand}"
                                         ToolTip="Stop all motion (Esc)" />
-                                <Button Grid.Row="1" Grid.Column="2" Content="▶" Tag="Right" Style="{StaticResource PadButton}" ToolTip="Right (azimuth +)"
+                                <Button Grid.Row="1" Grid.Column="2" Content="▶" Tag="Right" Style="{StaticResource PadButton}" ToolTip="{Binding PadRightHint}"
                                         PreviewMouseLeftButtonDown="Pad_Down" LostMouseCapture="Pad_Up" />
-                                <Button Grid.Row="2" Grid.Column="1" Content="▼" Tag="Down" Style="{StaticResource PadButton}" ToolTip="Down (altitude -)"
+                                <Button Grid.Row="2" Grid.Column="1" Content="▼" Tag="Down" Style="{StaticResource PadButton}" ToolTip="{Binding PadDownHint}"
                                         PreviewMouseLeftButtonDown="Pad_Down" LostMouseCapture="Pad_Up" />
                             </Grid>
                             <Grid Margin="0,10,0,0">
@@ -468,7 +468,7 @@
                                 <!-- Stars to align on. -->
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Help}" Margin="0,4,0,10"
-                                               Text="Pick a bright star, centre it in the eyepiece with the slew pad, then press Align on selected. One star is enough to start; 2-3 stars far apart (ideally 90°+ in azimuth) measure the tripod's tilt. With a hand controller connection, align with the hand controller as usual; Align here refines it." />
+                                               Text="Pick a bright star, centre it in the eyepiece with the slew pad, then press Align on selected. One star is enough to start; 2-3 stars far apart (ideally 90°+ in azimuth) measure the tripod's tilt. With a hand controller or ASCOM connection, align the mount as usual; Align here refines it." />
                                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                                         <Button DockPanel.Dock="Right" Content="Refresh" Command="{Binding RefreshAlignmentStarsCommand}" />
                                         <TextBlock Text="STARS AND PLANETS WELL PLACED NOW" Style="{StaticResource CardTitle}" VerticalAlignment="Center" Margin="0" />
@@ -684,6 +684,31 @@
                     <TextBlock Text="Port" Style="{StaticResource Label}" Margin="10,2,10,2" />
                     <TextBox Width="70" Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanConnect}" />
                 </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
+                            Visibility="{Binding SelectedConnection.UsesAlpaca, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Device" Style="{StaticResource Label}" />
+                    <TextBox Width="40" Text="{Binding AlpacaDevice, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanConnect}"
+                             ToolTip="Alpaca device number; 0 unless the server has several telescopes" />
+                    <Button Content="Find" Margin="10,0,0,0" Command="{Binding FindAlpacaCommand}" IsEnabled="{Binding CanConnect}"
+                            ToolTip="Look for Alpaca telescopes on this network" />
+                    <ComboBox Width="190" Margin="8,0,0,0" ItemsSource="{Binding AlpacaFound}" SelectedItem="{Binding SelectedAlpacaFound}"
+                              IsEnabled="{Binding CanConnect}" Visibility="{Binding HasAlpacaFound, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
+                            Visibility="{Binding SelectedConnection.UsesAscomDriver, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Driver" Style="{StaticResource Label}" />
+                    <ComboBox Width="230" ItemsSource="{Binding AscomDrivers}" DisplayMemberPath="Name" SelectedItem="{Binding SelectedAscomDriver}"
+                              IsEnabled="{Binding CanConnect}" />
+                    <Button Content="↻" Margin="6,0,0,0" ToolTip="Refresh the driver list" Command="{Binding RefreshAscomDriversCommand}" />
+                    <Button Content="Settings" Margin="6,0,0,0" Command="{Binding AscomSetupCommand}" IsEnabled="{Binding CanConnect}"
+                            ToolTip="The driver's own settings: serial port, mount model and so on" />
+                </StackPanel>
+                <Border Visibility="{Binding SelectedConnection.UsesAscomDriver, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding AscomNote}" Style="{StaticResource HelpNote}" />
+                </Border>
+                <Border Visibility="{Binding SelectedConnection.UsesAlpaca, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="{Binding AlpacaNote}" Style="{StaticResource HelpNote}" />
+                </Border>
                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
                             Visibility="{Binding SelectedConnection.UsesSerial, Converter={StaticResource BoolToVis}}">
                     <TextBlock Text="Port" Style="{StaticResource Label}" />

@@ -24,7 +24,7 @@ public partial class App : Application
         ThemeManager.Apply(settings.NightMode);
         window.Show();
 
-        // Developer aid: "--screenshot out.png [--tab N] [--select M42] [--sim] [--night] [--weather forecast.json] [--sky-time H] [--map-size VerySmall|Small|Large] [--map-pick] [--skyline]" renders the window to a PNG and exits.
+        // Developer aid: "--screenshot out.png [--tab N] [--select M42] [--sim | --sim-ascom] [--connection Kind] [--night] [--weather forecast.json] [--sky-time H] [--map-size VerySmall|Small|Large] [--map-pick] [--skyline]" renders the window to a PNG and exits.
         int shot = Array.IndexOf(e.Args, "--screenshot");
         if (shot >= 0 && shot + 1 < e.Args.Length)
             _ = TakeScreenshotAndExitAsync(window, e.Args[shot + 1], e.Args);
@@ -36,6 +36,11 @@ public partial class App : Application
         if (tabArg >= 0 && int.TryParse(args[tabArg + 1], out int tab)) window.SelectTab(tab);
         if (args.Contains("--night")) window.ViewModel.NightMode = true;
         if (args.Contains("--sim")) await window.ViewModel.ConnectToSimulatorForDemoAsync();
+        if (args.Contains("--sim-ascom")) await window.ViewModel.ConnectToAscomSimulatorForDemoAsync();
+        // "--connection AscomDriver" shows that connection type in the connection drop-down (--tab 7).
+        int connArg = Array.IndexOf(args, "--connection");
+        if (connArg >= 0 && connArg + 1 < args.Length && Enum.TryParse<ConnectionKind>(args[connArg + 1], true, out var kind))
+            window.ViewModel.SelectedConnection = window.ViewModel.ConnectionOptions.First(o => o.Kind == kind);
         if (args.Contains("--skyline")) window.ViewModel.LoadSkylineForDemo();
         // "--weather forecast.json" uses a saved Open-Meteo response; otherwise wait for the download.
         int wxArg = Array.IndexOf(args, "--weather");

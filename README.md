@@ -1,6 +1,6 @@
 # Celestron Manager
 
-A Windows desktop app for pointing a **Celestron Evolution** telescope (and other NexStar / AUX-bus Celestron mounts) at objects in the night sky.
+A Windows desktop app for pointing a **Celestron Evolution** telescope (and other NexStar / AUX-bus Celestron mounts) at objects in the night sky. Other mounts (Meade, Sky-Watcher, iOptron and others) connect through **ASCOM**.
 
 The window is the Sky view, always visible. A header bar holds the connection (its drop-down has the telescope connection and the phone remote), search, **Tonight**, **Alignment**, a **View** menu (what the sky shows, following the telescope, reset zoom), the time slider, **Night** mode and a ☰ menu for **Weather**, **Settings** and **Log**. Those pages open in a panel on the right, beside the sky (drag its edge to resize; open the same page again or press ✕ to close). The telescope panel on the left (position, tracking, alignment, the slew pad) folds away with its chevron. Picking an object in search, Tonight or Alignment turns the sky to it, and its details, GoTo and Align appear in a card at the top right of the sky.
 
@@ -14,7 +14,7 @@ The window is the Sky view, always visible. A header bar holds the connection (i
 - **Phone remote**: run the telescope from your phone while you stand at the eyepiece. Its tabs mirror the laptop: **Scope** (the selected object with GoTo and Align, a hold-to-move arrow pad, tracking, where the telescope points, and connect/disconnect), **Find**, **Tonight**, **Align**, **Weather**, **Settings** and **Log**. On Align, point the phone at the sky to see which star is which; it picks alignment stars and aligns the telescope when you have one centred. Settings can set the observing location from the phone's GPS.
 - **Skyline**: sweep the phone's camera along the treetops and roofs around you to record what blocks your view. The Sky view draws them as a silhouette, Tonight and the alignment stars leave out what is behind them, and GoTo asks before slewing there. Each observing location keeps its own skyline.
 - **Night mode**: the whole window turns dim red to protect your dark adaptation.
-- **Simulators**: built-in simulated mounts, so you can try everything indoors.
+- **Simulators**: built-in simulated mounts (an Evolution, a hand controller and an ASCOM equatorial mount), so you can try everything indoors.
 
 ## Running
 
@@ -42,7 +42,11 @@ On first start, open **Settings**, enter your latitude and longitude (longitude 
 | **Hand controller USB / serial** | USB cable to the NexStar+ hand controller, 9600 baud. Align with the hand controller as usual (SkyAlign etc.). | Hand controller |
 | **AUX / PC port on the mount** | Serial cable to the mount's AUX/PC port, 19200 baud. | This app |
 | **NexStar protocol over TCP** | A serial-to-WiFi bridge on the hand controller, such as SkyFi (port 4030). | Hand controller |
-| **Simulator – Evolution WiFi / hand controller** | Testing without a telescope. | – |
+| **ASCOM driver (other brands)** | Any mount with an ASCOM driver on this PC: Meade, Sky-Watcher, iOptron, Losmandy, OnStep, Celestron's own driver and so on. Needs the free [ASCOM Platform](https://ascom-standards.org) and the mount's driver. Pick the driver; **Settings** opens the driver's own window (serial port, mount model). | The mount / driver |
+| **ASCOM Alpaca (network)** | A mount or program serving ASCOM Alpaca on the network (ASCOM Remote, OnStep, mounts with Alpaca built in). **Find** looks for one; otherwise enter its address, port (usually 11111) and device number. | The mount / driver |
+| **Simulator – Evolution WiFi / hand controller / ASCOM equatorial mount** | Testing without a telescope. | – |
+
+With an ASCOM mount, the app sends GoTo, sync (Align), arrow-pad moves and tracking; the mount or its driver does the alignment, so the Alignment page's model numbers and Fine-tune pointing aren't available. A parked mount is unparked when you first move it, and coordinates are converted if the driver works in J2000. On an equatorial mount the arrow pad turns the RA and Dec axes. The Sky view still draws the alt-az telescope model.
 
 ### Aligning in WiFi / AUX mode
 

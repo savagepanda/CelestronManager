@@ -25,6 +25,12 @@ public sealed class NexStarMount : IMount
     private ByteInbox? _inbox;
     private readonly int[] _axisRates = new int[2];
     private string _version = "?";
+    private byte _trackingMode; // last non-zero mode the hand controller reported: 1 alt-az, 2 EQ north, 3 EQ south
+    private bool _equatorialModel;
+
+    /// <summary>Hand controller model numbers ('m' command) of Celestron's equatorial mounts:
+    /// CGE, Advanced GT, CGE Pro, CGEM, AVX, CGX, CGX-L.</summary>
+    private static readonly byte[] EquatorialModels = [5, 6, 13, 14, 20, 23, 24];
 
     public NexStarMount(ITransport transport, Func<ObserverLocation> site, Func<DateTime>? clock = null)
     {
@@ -35,6 +41,7 @@ public sealed class NexStarMount : IMount
 
     public string Description => $"NexStar hand controller v{_version} via {_transport.Description}";
     public bool IsConnected { get; private set; }
+    public bool IsEquatorial => _trackingMode is 2 or 3 || (_trackingMode == 0 && _equatorialModel);
     public event EventHandler<Exception>? ConnectionLost;
 
     public async Task ConnectAsync(CancellationToken ct)
@@ -52,6 +59,19 @@ public sealed class NexStarMount : IMount
 
         var v = await CommandAsync("V"u8.ToArray(), ReplyKind.Exact(3), ct).ConfigureAwait(false);
         _version = $"{v[0]}.{v[1]:00}";
+
+        // Which way to track: keep the mode the hand controller is using; otherwise go by the mount model.
+        var t = await CommandAsync("t"u8.ToArray(), ReplyKind.Exact(2), ct).ConfigureAwait(false);
+        if (t[0] is >= 1 and <= 3) _trackingMode = t[0];
+        if (v[0] > 2 || (v[0] == 2 && v[1] >= 2)) // 'm' arrived in hand controller version 2.2
+        {
+            try
+            {
+                var m = await CommandAsync("m"u8.ToArray(), ReplyKind.Exact(2), ct).ConfigureAwait(false);
+                _equatorialModel = EquatorialModels.Contains(m[0]);
+            }
+            catch (TimeoutException) { }
+        }
         IsConnected = true;
     }
 
@@ -63,6 +83,7 @@ public sealed class NexStarMount : IMount
         var tracking = await CommandAsync("t"u8.ToArray(), ReplyKind.Exact(2), ct).ConfigureAwait(false);
         var aligned = await CommandAsync("J"u8.ToArray(), ReplyKind.Exact(2), ct).ConfigureAwait(false);
 
+        if (tracking[0] is >= 1 and <= 3) _trackingMode = tracking[0];
         bool slewing = gotoReply[0] == (byte)'1' || _axisRates[0] != 0 || _axisRates[1] != 0;
         bool isAligned = aligned[0] == 1;
         var utc = _clock();
@@ -102,7 +123,11 @@ public sealed class NexStarMount : IMount
     public async Task SetTrackingAsync(bool enabled, CancellationToken ct)
     {
         // 0 = off, 1 = alt-az (the Evolution's mode), 2 = EQ north, 3 = EQ south.
-        await CommandAsync([(byte)'T', enabled ? (byte)1 : (byte)0], ReplyKind.UntilHash, ct).ConfigureAwait(false);
+        byte mode = !enabled ? (byte)0
+            : _trackingMode != 0 ? _trackingMode
+            : _equatorialModel ? (_site().LatitudeDeg >= 0 ? (byte)2 : (byte)3)
+            : (byte)1;
+        await CommandAsync([(byte)'T', mode], ReplyKind.UntilHash, ct).ConfigureAwait(false);
     }
 
     public void ClearAlignment() { /* alignment lives in the hand controller */ }

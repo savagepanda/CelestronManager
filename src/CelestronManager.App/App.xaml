@@ -41,6 +41,16 @@
             <Setter Property="FontSize" Value="12" />
         </Style>
 
+        <!-- A Help line that takes no space while it is empty. -->
+        <Style x:Key="HelpNote" TargetType="TextBlock" BasedOn="{StaticResource Help}">
+            <Setter Property="Margin" Value="0,6,0,0" />
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />

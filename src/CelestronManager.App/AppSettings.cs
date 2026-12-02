@@ -13,13 +13,28 @@ public enum ConnectionKind
     NexStarTcp,
     SimulatorAux,
     SimulatorHandController,
+    // Saved settings store the number, so new kinds go at the end.
+    AscomDriver,
+    Alpaca,
+    SimulatorAlpaca,
 }
 
 public sealed record ConnectionOption(ConnectionKind Kind, string Label, string Help)
 {
-    public bool UsesNetwork => Kind is ConnectionKind.WifiAux or ConnectionKind.NexStarTcp;
+    public bool UsesNetwork => Kind is ConnectionKind.WifiAux or ConnectionKind.NexStarTcp or ConnectionKind.Alpaca;
     public bool UsesSerial => Kind is ConnectionKind.HandControllerUsb or ConnectionKind.AuxSerial;
     public bool IsAux => Kind is ConnectionKind.WifiAux or ConnectionKind.AuxSerial or ConnectionKind.SimulatorAux;
+    public bool UsesAscomDriver => Kind is ConnectionKind.AscomDriver;
+    public bool UsesAlpaca => Kind is ConnectionKind.Alpaca;
+
+    /// <summary>The usual address for this connection type, or null when it has none.</summary>
+    public (string Host, int Port)? DefaultAddress => Kind switch
+    {
+        ConnectionKind.WifiAux => (AuxMount.DefaultWifiHost, AuxMount.DefaultWifiPort),
+        ConnectionKind.NexStarTcp => ("1.2.3.4", 4030),
+        ConnectionKind.Alpaca => ("localhost", AscomMount.DefaultAlpacaPort),
+        _ => null,
+    };
 
     public static IReadOnlyList<ConnectionOption> All { get; } =
     [
@@ -33,10 +48,19 @@ public sealed record ConnectionOption(ConnectionKind Kind, string Label, string 
             "Serial cable to the mount's AUX or PC port (19200 baud). Like WiFi, this app drives the motors and keeps its own alignment."),
         new(ConnectionKind.NexStarTcp, "NexStar protocol over TCP (SkyFi etc.)",
             "A serial-to-WiFi bridge attached to the hand controller, e.g. SkyFi (port 4030)."),
+        new(ConnectionKind.AscomDriver, "ASCOM driver (other brands)",
+            "Meade, Sky-Watcher, iOptron or any mount with an ASCOM driver installed on this PC (needs the free ASCOM Platform from ascom-standards.org). " +
+            "Pick the driver and use its Settings to choose the port and mount model. The mount or its driver keeps the alignment; " +
+            "Align here sends it a sync."),
+        new(ConnectionKind.Alpaca, "ASCOM Alpaca (network)",
+            "A mount or program that serves ASCOM Alpaca on the network, e.g. ASCOM Remote, OnStep or a mount with Alpaca built in. " +
+            "Press Find to look for one, or enter its address, port (usually 11111) and device number."),
         new(ConnectionKind.SimulatorAux, "Simulator - Evolution WiFi",
             "Built-in simulated Evolution motors, for trying the app without the telescope."),
         new(ConnectionKind.SimulatorHandController, "Simulator - hand controller",
             "Built-in simulated, already-aligned NexStar+ hand controller."),
+        new(ConnectionKind.SimulatorAlpaca, "Simulator - ASCOM equatorial mount",
+            "Built-in simulated German equatorial mount, reached through ASCOM Alpaca like a real one. It starts parked."),
     ];
 }
 
@@ -51,6 +75,12 @@ public sealed class AppSettings
     public string Host { get; set; } = AuxMount.DefaultWifiHost;
     public int Port { get; set; } = AuxMount.DefaultWifiPort;
     public string SerialPort { get; set; } = "COM3";
+
+    /// <summary>ProgID of the ASCOM driver last used, e.g. "ASCOM.Celestron.Telescope".</summary>
+    public string AscomDriver { get; set; } = "";
+
+    /// <summary>Alpaca device number on the server at Host:Port.</summary>
+    public int AlpacaDevice { get; set; }
 
     public int SlewRate { get; set; } = 7;
     public bool ReverseAzimuthButtons { get; set; }
