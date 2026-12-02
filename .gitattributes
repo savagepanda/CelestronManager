@@ -1,2 +1,6 @@
 # Batch files must keep Windows line endings.
 *.bat text eol=crlf
+
+# Scripts and units run on Linux: keep LF even in a Windows checkout.
+*.sh text eol=lf
+*.service text eol=lf

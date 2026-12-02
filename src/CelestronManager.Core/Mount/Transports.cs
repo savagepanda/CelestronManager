@@ -75,7 +75,42 @@ public sealed class SerialTransport(string portName, int baudRate) : ITransport
     public string Description => $"{portName} @ {baudRate}";
     public bool IsOpen => _port?.IsOpen == true;
 
-    public static string[] AvailablePorts() => SerialPort.GetPortNames().OrderBy(p => p.Length).ThenBy(p => p).ToArray();
+    public static string[] AvailablePorts() =>
+        PickPorts(SerialPort.GetPortNames(), OperatingSystem.IsLinux() ? StableLinuxNames() : []).ToArray();
+
+    /// <summary>
+    /// The ports worth offering. Windows: COM ports in order. Linux: the stable /dev/serial/by-id names
+    /// first (they survive replugging), then USB adapters (ttyUSB, ttyACM), the Raspberry Pi's UART
+    /// (ttyAMA) and the first two built-in ports; the kernel lists 32 ttyS ports whether or not they exist.
+    /// macOS: the call-out devices (cu.*), since opening tty.* waits for a carrier that never comes.
+    /// </summary>
+    public static IEnumerable<string> PickPorts(IEnumerable<string> names, IEnumerable<string> stableLinuxNames)
+    {
+        var all = names.Distinct().ToList();
+        if (all.Any(n => n.StartsWith("/dev/cu.", StringComparison.Ordinal)))
+            return all.Where(n => n.StartsWith("/dev/cu.", StringComparison.Ordinal) && !n.Contains("Bluetooth", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal);
+        if (!all.Any(n => n.StartsWith("/dev/", StringComparison.Ordinal)))
+            return all.OrderBy(p => p.Length).ThenBy(p => p, StringComparer.Ordinal);
+        static int Rank(string n) =>
+            n.StartsWith("/dev/ttyUSB", StringComparison.Ordinal) ? 0 :
+            n.StartsWith("/dev/ttyACM", StringComparison.Ordinal) ? 1 :
+            n.StartsWith("/dev/ttyAMA", StringComparison.Ordinal) || n == "/dev/serial0" ? 2 :
+            n is "/dev/ttyS0" or "/dev/ttyS1" ? 3 : 9;
+        return stableLinuxNames.Order(StringComparer.Ordinal)
+            .Concat(all.Where(n => Rank(n) < 9).OrderBy(Rank).ThenBy(n => n.Length).ThenBy(n => n, StringComparer.Ordinal));
+    }
+
+    private static IEnumerable<string> StableLinuxNames()
+    {
+        try
+        {
+            return Directory.Exists("/dev/serial/by-id") ? Directory.GetFileSystemEntries("/dev/serial/by-id") : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
 
     public Task OpenAsync(CancellationToken ct)
     {
@@ -87,7 +122,20 @@ public sealed class SerialTransport(string portName, int baudRate) : ITransport
             DtrEnable = false,
             RtsEnable = false,
         };
-        _port.Open();
+        try
+        {
+            _port.Open();
+        }
+        catch (UnauthorizedAccessException) when (!OperatingSystem.IsWindows())
+        {
+            throw new UnauthorizedAccessException(
+                $"No permission to open {portName}. Add the user running Celestron Manager to the serial port's group " +
+                "(usually dialout: sudo usermod -aG dialout <user>), then log in again or restart the service.");
+        }
+        catch (UnauthorizedAccessException)
+        {
+            throw new UnauthorizedAccessException($"{portName} is in use by another program (or a hand controller app is still connected).");
+        }
         _port.DiscardInBuffer();
         return Task.CompletedTask;
     }

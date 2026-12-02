@@ -11,7 +11,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>celestron-manager-server</AssemblyName>
     <RootNamespace>CelestronManager.Server</RootNamespace>
-    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- The pages are embedded resources, not wwwroot static files. -->
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
   </PropertyGroup>
 
   <ItemGroup>

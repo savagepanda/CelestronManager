@@ -1,6 +1,11 @@
 # Celestron Manager
 
-A Windows desktop app for pointing a **Celestron Evolution** telescope (and other NexStar / AUX-bus Celestron mounts) at objects in the night sky. Other mounts (Meade, Sky-Watcher, iOptron and others) connect through **ASCOM**.
+An app for pointing a **Celestron Evolution** telescope (and other NexStar / AUX-bus Celestron mounts) at objects in the night sky. Other mounts (Meade, Sky-Watcher, iOptron and others) connect through **ASCOM**.
+
+It comes in two forms that do the same things:
+
+- **The desktop app** for Windows (below).
+- **The server** for Windows, **Linux (including a Raspberry Pi)** and **macOS**. It runs without a screen, next to the telescope, and you use it from a browser on any computer, tablet or phone on the same network. One server can drive several telescopes, each with its own page and key, for example at a star party. See [The server](#the-server-linux-raspberry-pi-macos-and-the-browser).
 
 The window is the Sky view, always visible. A header bar holds the connection (its drop-down has the telescope connection and the phone remote), search, **Tonight**, **Alignment**, a **View** menu (what the sky shows, following the telescope, reset zoom), the time slider, **Night** mode and a ☰ menu for **Weather**, **Settings** and **Log**. Those pages open in a panel on the right, beside the sky (drag its edge to resize; open the same page again or press ✕ to close). The telescope panel on the left (position, tracking, alignment, the slew pad) folds away with its chevron. Picking an object in search, Tonight or Alignment turns the sky to it, and its details, GoTo and Align appear in a card at the top right of the sky.
 
@@ -16,7 +21,7 @@ The window is the Sky view, always visible. A header bar holds the connection (i
 - **Night mode**: the whole window turns dim red to protect your dark adaptation.
 - **Simulators**: built-in simulated mounts (an Evolution, a hand controller and an ASCOM equatorial mount), so you can try everything indoors.
 
-## Running
+## Running the desktop app
 
 Requires the .NET 10 SDK on Windows.
 
@@ -33,6 +38,73 @@ dotnet test
 ```
 
 On first start, open **Settings**, enter your latitude and longitude (longitude is **east-positive**, so the Americas are negative), and press **Save**. The time comes from the PC clock and time zone.
+
+## The server: Linux, Raspberry Pi, macOS and the browser
+
+The server (`celestron-manager-server`) runs the same code as the desktop app without a window. It drives the telescope and serves:
+
+- **The browser UI** at `/r/<telescope>/`: the desktop window in a browser, with the 3D Sky view, map, telescope panel, slew pad (arrow keys and Esc too), Tonight, Alignment with fine-tuning, Weather, Settings and Log. Questions the desktop asks in a message box (GoTo to the Sun, aligning, clearing the skyline) appear as a dialog in the browser; one nobody answers within two minutes counts as *No*.
+- **The phone remote** at `/r/<telescope>/phone`, with the star chart, skyline tracing and GPS location described below. Phones that open the browser UI's address are sent there.
+- **The server page** at `/` (needs the admin key), where telescopes are added and removed and each one's link and QR code are shown.
+
+The drawing happens in the browser, so a Raspberry Pi only does the talking to the telescope; the sky is drawn by the laptop, tablet or phone looking at it.
+
+### Building it
+
+One self-contained file per platform; nothing else (no .NET) is needed where it runs:
+
+```powershell
+./tools/publish-server.ps1
+```
+
+This makes `artifacts/server/<platform>/` for `linux-arm64` (Raspberry Pi 4 or 5 with a 64-bit OS), `linux-x64`, `osx-arm64` and `win-x64`, each with the install scripts. Build one with `-Runtime linux-arm64`. To try it from the source instead:
+
+```powershell
+dotnet run --project src/CelestronManager.Server
+```
+
+### Installing on Linux or a Raspberry Pi
+
+Copy the `linux-arm64` (Pi) or `linux-x64` folder to the machine, then in that folder:
+
+```sh
+sudo ./install.sh
+```
+
+It installs a systemd service (`celestron-manager`) that starts at boot, runs as its own user (in the `dialout` group, for USB serial cables) and keeps its files in `/var/lib/celestron-manager`. At the end it prints the server page's address with the admin key. `journalctl -u celestron-manager -f` shows the log; `sudo ./uninstall.sh` removes the service but keeps the settings. Running `install.sh` from a newer build updates it.
+
+Or run it in a terminal: `./celestron-manager-server --data ~/celestron-manager`. The server prints the server page's address (with the admin key) when it starts.
+
+### Windows and macOS
+
+- **Windows service:** in an elevated PowerShell, in the `win-x64` folder, run `.\install-service.ps1`. It installs the service, keeps its files in `%ProgramData%\CelestronManager`, opens the port in Windows Firewall for private networks and prints the addresses. You can also simply run `celestron-manager-server.exe`.
+- **macOS:** run `./celestron-manager-server` in Terminal. The file is not signed, so the first time macOS may refuse it: run `xattr -d com.apple.quarantine celestron-manager-server` once.
+
+### Using it
+
+1. Open the server page from the address the server printed (it ends in `#admin=...`). The first telescope, **main**, already exists. The first time, it takes its location, connection and skyline from the desktop app's settings if this computer has them.
+2. Open the telescope's link, or scan its QR code with a phone. The page remembers the key.
+3. Set the location in Settings (or from the phone's GPS), connect and go.
+
+Notes:
+
+- Every telescope has its own key, which is in its link and QR code. Anyone with the link can move that telescope, and only that one; the admin key is needed to add or remove telescopes. Removing one moves its folder to `deleted/` in the data folder.
+- Phones and other computers use HTTPS on port 8743. The server makes its own certificate, so browsers warn about it the first time: continue to the page, or install the server's certificate from `/ca.cer`. Port 8744 serves plain HTTP to the server computer itself.
+- `server.json` in the data folder holds the ports, the admin key, and `HttpOnAllInterfaces`: set it to `true` to serve plain HTTP to other computers too. That avoids the certificate warning, but the keys then cross the network unencrypted, and phones need HTTPS for the compass, camera and GPS anyway.
+- The data folder is `--data <folder>`, or `$CELESTRON_MANAGER_DATA`, or by default `server` in the desktop app's folder (`%AppData%\CelestronManager` on Windows, `~/.config/CelestronManager` on Linux). Each telescope has its own folder under `rigs/` with its `settings.json` and `horizon.json`.
+- **Serial ports on Linux** are listed by their stable names (`/dev/serial/by-id/...`, which survive replugging) and as `/dev/ttyUSB0`, `/dev/ttyACM0` and so on. The user running the server must be in the `dialout` group (the service already is).
+- **ASCOM drivers** are Windows programs, so that connection is only offered on Windows. **ASCOM Alpaca** works everywhere.
+- Map tiles are kept by the server (in the same folder as the desktop app's), so the map works in the field once an area has been seen.
+
+### Several telescopes (a star party)
+
+One server can drive several telescopes: add one per mount on the server page and give each owner their link or QR code. Each telescope has its own settings, skyline, alignment, phone remote and key.
+
+The server must be able to reach every mount, so:
+
+- **Evolution WiFi:** in direct mode every Evolution is its own WiFi network with the same address (`1.2.3.4`), and a computer can only be on one of them. Bring a travel router, switch each mount from its own WiFi to the router's network (station mode, set up in SkyPortal), and put the server on the router too. Then enter each mount's address on the router in its Connection settings.
+- **USB / serial:** every cable goes to the server's USB ports, which only suits telescopes close together.
+- Otherwise, run one server (a Pi, say) per telescope: that always works, direct mode included.
 
 ## Connecting
 
@@ -118,28 +190,34 @@ The skyline is kept per location (within 300 m) in `%AppData%\CelestronManager\h
 - GoTo refuses targets below the **Lowest GoTo altitude** setting (default 5°) or above the **Highest GoTo altitude** setting (default 85°). The upper limit keeps a diagonal or camera from hitting the mount near overhead. It does not stop an object that is already being tracked from rising past it, and the arrow buttons are not limited.
 - GoTo to the **Sun** asks you to confirm that a full-aperture solar filter is fitted. GoTo to anything within 20° of the Sun in daytime also asks first. **Never look at the Sun without a proper solar filter.**
 - Disconnecting or closing the app stops the motors.
-- Night mode does not affect Windows' own message boxes, which still appear in normal colours.
+- Night mode does not affect Windows' own message boxes, which still appear in normal colours. (In the browser, questions use the page's own dialog, which is red at night.)
 
 ## Status: what has been verified
 
 - Astronomy code is checked against worked examples in Meeus, *Astronomical Algorithms*: sidereal time, precession, alt-az conversion, and Sun / Moon / Venus positions.
 - Both protocols are exercised end-to-end against the built-in simulators. That covers connect, sync on 3 stars with a tilted, offset mount, GoTo, tracking, manual slewing, and stop.
+- The server runs its telescopes headless (the same code as the desktop app) and is tested over its API: the event stream, the key checks, and questions answered in the browser. Its Linux x64 build has been run on Ubuntu (WSL) against the simulators, with the browser UI. The Raspberry Pi (linux-arm64) and macOS builds compile but have not been run on that hardware yet.
 - **Not yet tested on a real telescope.** The AUX command codes, the 24-bit position format, and the guide-rate units (1/1024 arcsec/s) follow the INDI `celestronaux` driver. On the first night, try a GoTo at low speed with a hand near the power switch. If the arrow buttons move the wrong way, use the *Reverse* options in Settings.
 
 ## Project layout
 
 ```
-src/CelestronManager.Core     Astronomy, catalogue, mount protocols, simulators (no UI)
+src/CelestronManager.Core     Astronomy, catalogue, mount protocols, simulators, the app's logic (no UI)
+  Session/                    TelescopeSession: everything the app does, without a UI; settings; prompts
   Astronomy/                  Time, precession, alt-az transforms, Sun/Moon/planets
   Catalog/                    Object catalogue, search, Tonight planner
   Weather/                    Open-Meteo client, hourly forecast, observing rating
   Horizon/                    Skyline (horizon profile) and where it is kept per location
-  Phone/                      Phone remote: web server, certificates, phone.html
+  Phone/                      Phone remote: its API (PhoneApi), web server, certificates, phone.html
   Mount/                      IMount, NexStarMount (hand controller), AuxMount (motors), AlignmentModel, transports
   Simulation/                 AuxSimulator, NexStarSimulator (TCP on localhost)
   Data/catalog.csv            Generated catalogue (embedded resource)
   Data/constellations.txt     Generated constellation figures and names (embedded resource)
-src/CelestronManager.App      WPF UI (MVVM, Fluent dark theme, night-vision shader)
+src/CelestronManager.App      WPF UI (MVVM, Fluent dark theme, night-vision shader) on top of TelescopeSession
+src/CelestronManager.Server   The server: telescopes (rigs), the browser UI's API (DeskApi), map tiles
+  Pages/                      server.html, desk.html/.css/.js, sky.js (sky view), map.js (embedded)
+deploy/                       systemd unit and install scripts (Linux), Windows service installer
+tools/publish-server.ps1      Builds the server for each platform into artifacts/server
 tests/CelestronManager.Tests  xUnit tests
 tools/build_catalog.py        Rebuilds Data/catalog.csv from the raw catalogues
 tools/build_constellations.py Rebuilds Data/constellations.txt from d3-celestial

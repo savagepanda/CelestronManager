@@ -5,3 +5,4 @@ obj/
 TestResults/
 # Raw catalogue downloads (regenerate with the commands in README.md); the built catalog.csv is committed.
 data/raw/
+artifacts/

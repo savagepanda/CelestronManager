@@ -59,3 +59,28 @@ public class ProtocolTests
         Assert.Equal("80000000,C0000000", NexStarMount.FormatPreciseRaDec(new EquatorialCoordinates(12, -90)));
     }
 }
+
+public class SerialPortListTests
+{
+    [Fact]
+    public void Windows_ports_are_listed_in_number_order()
+    {
+        var ports = Core.Mount.SerialTransport.PickPorts(["COM10", "COM3", "COM1"], []).ToList();
+        Assert.Equal(["COM1", "COM3", "COM10"], ports);
+    }
+
+    [Fact]
+    public void Linux_lists_stable_names_and_real_adapters_but_not_32_phantom_ttyS_ports()
+    {
+        var names = Enumerable.Range(0, 32).Select(i => $"/dev/ttyS{i}").Concat(["/dev/ttyACM0", "/dev/ttyUSB1", "/dev/ttyUSB0", "/dev/ttyAMA0"]);
+        var ports = Core.Mount.SerialTransport.PickPorts(names, ["/dev/serial/by-id/usb-Prolific_PL2303-if00-port0"]).ToList();
+        Assert.Equal(["/dev/serial/by-id/usb-Prolific_PL2303-if00-port0", "/dev/ttyUSB0", "/dev/ttyUSB1", "/dev/ttyACM0", "/dev/ttyAMA0", "/dev/ttyS0", "/dev/ttyS1"], ports);
+    }
+
+    [Fact]
+    public void Mac_lists_call_out_devices_only()
+    {
+        var ports = Core.Mount.SerialTransport.PickPorts(["/dev/tty.usbserial-1420", "/dev/cu.usbserial-1420", "/dev/cu.Bluetooth-Incoming-Port"], []).ToList();
+        Assert.Equal(["/dev/cu.usbserial-1420"], ports);
+    }
+}
