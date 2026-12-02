@@ -35,6 +35,17 @@ public partial class MainWindow : Window
 
     public void SelectTab(int index) => Tabs.SelectedIndex = index;
 
+    /// <summary>
+    /// The telescope and slew cards normally take their full height and the selected object card
+    /// gets the rest. On a very small window, keep room for the selected object card (its title and
+    /// the GoTo / Align buttons) and let the top cards scroll instead.
+    /// </summary>
+    private void LeftColumn_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        const double SelectedCardMinHeight = 170;
+        LeftTopScroll.MaxHeight = Math.Max(120, e.NewSize.Height - SelectedCardMinHeight);
+    }
+
     // --- sky view ---------------------------------------------------------------------------
 
     private void Sky_ObjectClicked(object? sender, CelestialObject obj) => ViewModel.SelectObject(obj);
