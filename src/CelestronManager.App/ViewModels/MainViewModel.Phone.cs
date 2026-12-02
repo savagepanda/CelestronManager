@@ -15,7 +15,7 @@ using QRCoder;
 
 namespace CelestronManager.App.ViewModels;
 
-/// <summary>The phone alignment assistant: its web server, and what the phone page can see and do.</summary>
+/// <summary>The phone remote: its web server, and what the phone page can see and do (see also MainViewModel.Remote).</summary>
 public partial class MainViewModel
 {
     private PhoneServer? _phoneServer;
@@ -40,8 +40,8 @@ public partial class MainViewModel
     }
 
     private const string PhoneOffText =
-        "Your phone shows which star is which as you point it at the sky, and aligns the telescope when you have a star centred. " +
-        "The phone must be on the same WiFi as this PC.";
+        "Control everything from your phone at the telescope: find objects, GoTo, move, align (the phone shows which star is which " +
+        "as you point it at the sky), Tonight, weather, settings and the log. The phone must be on the same WiFi as this PC.";
 
     partial void OnPhoneEnabledChanged(bool value)
     {
@@ -89,13 +89,13 @@ public partial class MainViewModel
                 : "Scan the code with the phone's camera. The first time, the phone warns that the connection is not private: " +
                   "tap Advanced (Show details on iPhone) and continue to the page. If the page does not open, allow Celestron Manager " +
                   "through Windows Firewall.";
-            AddLog($"Phone assistant on at {PhoneUrlWithoutKey()}.");
+            AddLog($"Phone remote on at {PhoneUrlWithoutKey()}.");
         }
         catch (Exception ex)
         {
             PhoneStatus = ex is IOException
-                ? $"Could not start the phone assistant on port {_settings.PhonePort}: {ex.Message} Is Celestron Manager already running?"
-                : $"Could not start the phone assistant: {ex.Message}";
+                ? $"Could not start the phone remote on port {_settings.PhonePort}: {ex.Message} Is Celestron Manager already running?"
+                : $"Could not start the phone remote: {ex.Message}";
             AddLog(PhoneStatus, isError: true);
         }
         finally
@@ -115,7 +115,7 @@ public partial class MainViewModel
         if (server is not null)
         {
             await server.DisposeAsync();
-            AddLog("Phone assistant off.");
+            AddLog("Phone remote off.");
         }
     }
 
@@ -186,7 +186,8 @@ public partial class MainViewModel
             SlewRate,
             LastMessage,
             SelectedObject is { } row ? PhoneSkyBuilder.Describe(row.Object, Site, DateTime.UtcNow) : null,
-            _selectionSeq);
+            _selectionSeq,
+            GetPhoneRemoteState());
     }
 
     /// <summary>The phone picked an object to align on: show it on the PC too.</summary>

@@ -490,8 +490,8 @@
                                     <Button Content="Clear" Margin="8,0,0,0" Command="{Binding ClearAlignmentCommand}" IsEnabled="{Binding IsAuxConnection}" />
                                 </StackPanel>
 
-                                <TextBlock Text="PHONE ASSISTANT" Style="{StaticResource CardTitle}" Margin="0,22,0,8" />
-                                <CheckBox Content="Let my phone help with alignment" IsChecked="{Binding PhoneEnabled}" Margin="0,0,0,6" />
+                                <TextBlock Text="PHONE REMOTE" Style="{StaticResource CardTitle}" Margin="0,22,0,8" />
+                                <CheckBox Content="Use my phone as a remote" IsChecked="{Binding PhoneEnabled}" Margin="0,0,0,6" />
                                 <StackPanel Visibility="{Binding PhoneRunning, Converter={StaticResource BoolToVis}}">
                                     <Border Background="White" Padding="6" HorizontalAlignment="Left" Margin="0,4,0,8">
                                         <Image Source="{Binding PhoneQr}" Width="176" Height="176" RenderOptions.BitmapScalingMode="NearestNeighbor" />

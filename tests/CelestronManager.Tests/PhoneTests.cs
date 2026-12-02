@@ -149,7 +149,7 @@ public sealed class PhoneServerTests : IAsyncLifetime
     {
         using var plain = new HttpClient();
         var html = await plain.GetStringAsync($"http://127.0.0.1:{_server.HttpPort}/");
-        Assert.Contains("Alignment assistant", html);
+        Assert.Contains("Celestron Manager remote", html);
     }
 
     [Fact]
@@ -244,7 +244,7 @@ public sealed class PhoneServerTests : IAsyncLifetime
         };
         using var https = new HttpClient(handler);
         var page = await https.GetStringAsync($"https://127.0.0.1:{server.HttpsPort}/");
-        Assert.Contains("Alignment assistant", page);
+        Assert.Contains("Celestron Manager remote", page);
         Assert.True(trusted);
 
         var der = await https.GetByteArrayAsync($"https://127.0.0.1:{server.HttpsPort}/ca.cer");
@@ -264,6 +264,47 @@ public sealed class PhoneServerTests : IAsyncLifetime
         altitudes[0] = 400;
         Assert.Equal(HttpStatusCode.BadRequest, (await _http.PostAsJsonAsync("api/horizon", new { altitudes })).StatusCode);
         Assert.Equal(["horizon 90"], _bridge.Calls.ToArray());
+    }
+
+    [Fact]
+    public async Task Remote_tabs_reach_the_app()
+    {
+        var found = await _http.GetFromJsonAsync<PhoneObjectRow[]>("api/search?q=%20%20andromeda%20");
+        Assert.Equal("M 31", Assert.Single(found!).Id);
+
+        var tonight = await _http.GetFromJsonAsync<PhoneTonight>("api/tonight");
+        Assert.True(tonight!.Filters.Galaxies);
+        var r = await _http.PostAsJsonAsync("api/tonight",
+            new { filters = new PhoneTonightFilters(true, false, true, false, false, true, 500, 9) });
+        Assert.Equal(89, (await r.Content.ReadFromJsonAsync<PhoneTonight>())!.Filters.MinAltitude); // clamped
+        (await _http.PostAsJsonAsync("api/tonight", new { })).EnsureSuccessStatusCode();
+
+        Assert.Single((await _http.GetFromJsonAsync<PhoneWeather>("api/weather"))!.Hours);
+        (await _http.PostAsJsonAsync("api/weather/refresh", new { })).EnsureSuccessStatusCode();
+        Assert.Equal("1-star", (await _http.GetFromJsonAsync<PhoneAlignment>("api/alignment"))!.Info);
+        (await _http.PostAsJsonAsync("api/alignment/clear", new { })).EnsureSuccessStatusCode();
+        (await _http.PostAsJsonAsync("api/horizon/clear", new { })).EnsureSuccessStatusCode();
+        Assert.Equal("WifiAux", (await _http.GetFromJsonAsync<PhoneSettings>("api/settings"))!.Connection);
+        (await _http.PostAsJsonAsync("api/tracking", new { on = true })).EnsureSuccessStatusCode();
+        (await _http.PostAsJsonAsync("api/connect", new { kind = "SimulatorAux" })).EnsureSuccessStatusCode();
+        (await _http.PostAsJsonAsync("api/disconnect", new { })).EnsureSuccessStatusCode();
+        Assert.Equal("Hello", (await _http.GetFromJsonAsync<PhoneLogEntry[]>("api/log"))![0].Message);
+
+        Assert.Equal(["search andromeda", "tonight False", "tonight True 89", "tonight True none", "weather False", "weather True",
+            "alignment", "clear alignment", "clear horizon", "settings", "tracking True", "connect SimulatorAux", "disconnect", "log"],
+            _bridge.Calls.ToArray());
+    }
+
+    [Fact]
+    public async Task Settings_from_the_phone_reach_the_app_and_bad_ones_are_refused()
+    {
+        var r = await _http.PostAsJsonAsync("api/settings", new { latitude = "51.476900", longitude = "-0.000500", elevation = "46" });
+        Assert.True((await r.Content.ReadFromJsonAsync<PhoneResult>())!.Ok);
+        r = await _http.PostAsJsonAsync("api/settings", new { weatherEnabled = false });
+        r.EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await _http.PostAsJsonAsync("api/settings", new { latitude = new string('1', 100) })).StatusCode);
+        Assert.Equal(["save 51.476900 -0.000500 46 ", "save    False"], _bridge.Calls.ToArray());
     }
 
     private static async Task WaitFor(Func<bool> condition, int ms)
@@ -294,5 +335,39 @@ public sealed class PhoneServerTests : IAsyncLifetime
             Calls.Enqueue($"horizon {altitudes.Count(a => a is not null)}");
             return Task.FromResult(new PhoneResult(true, "Saved"));
         }
+
+        private static readonly PhoneObjectRow M31 = new("M 31", "Andromeda Galaxy", "Galaxy", 3.4, "And", 50, 60, "50°", "60° NE", "Rising", "23:10", "All night");
+        private static readonly PhoneResult Done = new(true, "Done");
+
+        private T Call<T>(string call, T result) { Calls.Enqueue(call); return result; }
+
+        public Task<IReadOnlyList<PhoneObjectRow>> SearchAsync(string query) =>
+            Task.FromResult<IReadOnlyList<PhoneObjectRow>>(Call($"search {query}", new[] { M31 }));
+
+        public Task<PhoneTonight> GetTonightAsync(bool refresh, PhoneTonightFilters? filters) =>
+            Task.FromResult(Call($"tonight {refresh}{(refresh ? filters is null ? " none" : $" {filters.MinAltitude}" : "")}",
+                new PhoneTonight(filters ?? new PhoneTonightFilters(true, false, true, true, true, false, 20, 10), "1 object", [M31])));
+
+        public Task<PhoneWeather> GetWeatherAsync(bool refresh) => Task.FromResult(Call($"weather {refresh}",
+            new PhoneWeather(true, false, "Clear", "Best dark window", "Forecast", [new("Tue 22:00", true, "Clear sky", 95, "Excellent", "2%", "0 / 0 / 2", "-", "8° / 2°", "60%", "Calm")])));
+
+        public Task<PhoneAlignment> GetAlignmentAsync() =>
+            Task.FromResult(Call("alignment", new PhoneAlignment(true, true, "1-star", ["1. Alt 40"], [M31], "No skyline", false)));
+
+        public Task<PhoneResult> ClearAlignmentAsync() => Task.FromResult(Call("clear alignment", Done));
+        public Task<PhoneResult> ClearHorizonAsync() => Task.FromResult(Call("clear horizon", Done));
+
+        public Task<PhoneSettings> GetSettingsAsync() => Task.FromResult(Call("settings", new PhoneSettings("40", "-74", "10", true, 10, 85, false, false,
+            true, false, "WifiAux", [new("WifiAux", "Evolution WiFi", "", true, false)], "1.2.3.4", "2000", "COM3", ["COM3"])));
+
+        public Task<PhoneResult> SaveSettingsAsync(PhoneSettingsUpdate u) =>
+            Task.FromResult(Call($"save {u.Latitude} {u.Longitude} {u.Elevation} {u.WeatherEnabled}", Done));
+
+        public Task<PhoneResult> SetTrackingAsync(bool on) => Task.FromResult(Call($"tracking {on}", Done));
+        public Task<PhoneResult> ConnectAsync(PhoneConnectRequest request) => Task.FromResult(Call($"connect {request.Kind}", Done));
+        public Task<PhoneResult> DisconnectAsync() => Task.FromResult(Call("disconnect", Done));
+
+        public Task<IReadOnlyList<PhoneLogEntry>> GetLogAsync() =>
+            Task.FromResult<IReadOnlyList<PhoneLogEntry>>(Call("log", new[] { new PhoneLogEntry("21:00:00", "Hello", false) }));
     }
 }

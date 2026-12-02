@@ -9,7 +9,7 @@ A Windows desktop app for pointing a **Celestron Evolution** telescope (and othe
 - **GoTo / Align**: slew to the selected object, or correct the pointing on it once it is centred (asks first).
 - **Manual slew**: hold the arrow buttons or arrow keys, with speeds 1–9. **Esc stops everything.**
 - **Alignment**: a list of bright alignment stars currently well placed, and the alignment points the app is using.
-- **Phone assistant**: point your phone at the sky to see which star is which. It picks alignment stars, has a hold-to-move arrow pad, and aligns the telescope when you have a star centred, so you can do the whole alignment from the eyepiece.
+- **Phone remote**: run the telescope from your phone while you stand at the eyepiece. Its tabs mirror the laptop: **Scope** (the selected object with GoTo and Align, a hold-to-move arrow pad, tracking, where the telescope points, and connect/disconnect), **Find**, **Tonight**, **Align**, **Weather**, **Settings** and **Log**. On Align, point the phone at the sky to see which star is which; it picks alignment stars and aligns the telescope when you have one centred. Settings can set the observing location from the phone's GPS.
 - **Skyline**: sweep the phone's camera along the treetops and roofs around you to record what blocks your view. The Sky view draws them as a silhouette, Tonight and the alignment stars leave out what is behind them, and GoTo asks before slewing there. Each observing location keeps its own skyline.
 - **Night mode**: the whole window turns dim red to protect your dark adaptation.
 - **Simulators**: built-in simulated mounts, so you can try everything indoors.
@@ -53,13 +53,32 @@ Over WiFi the app talks straight to the motor controllers. They only know their 
 
 Aligning again near an existing point (within 3°) replaces that point. After a GoTo or a manual slew the app tracks the target for an alt-az mount by updating the motor rates every second.
 
+### Using your phone as a remote
+
+The phone remote lets you do everything from the telescope instead of walking back to the laptop. The laptop still talks to the telescope; the phone tells it what to do.
+
+1. On the **Alignment** tab, tick **Use my phone as a remote**. A QR code appears.
+2. Scan it with the phone (see step 2 below for the certificate warning) and tap **Start**.
+
+The tabs along the bottom of the phone:
+
+- **Scope**: the object selected on the laptop, with **GoTo**, **Align** (asks first) and **Chart** (shows it on the Align chart). Below are the arrow pad and speed, **Tracking**, where the telescope points, and **Connect** / **Disconnect** with the connection type.
+- **Find**: search the catalogue. Tap a result to select it (on the laptop too) and go to Scope to GoTo it.
+- **Tonight**: the laptop's Tonight list, with the same filters. Changing them on the phone changes them on the laptop.
+- **Align**: the star chart and step-by-step alignment (below), the alignment points, a list of alignment stars, and the skyline.
+- **Weather**: the forecast, the best dark window and the hourly ratings.
+- **Settings**: the observing location, GoTo limits and arrow directions, plus the laptop's weather download and night mode. **Use this phone's location** reads the phone's GPS for a few seconds, keeps the most accurate fix (usually a few metres outdoors) and, once you confirm, saves it on the laptop with the elevation. The Scope tab offers the same button while no location is set.
+- **Log**: the laptop's log.
+
+The phone never makes the laptop ask a question, since nobody may be at the laptop. It asks on the phone instead, or leaves things that need extra care (GoTo to the Sun, or near it in daylight) to the laptop.
+
 ### Aligning with your phone
 
-The phone assistant lets you align from the eyepiece. Your phone shows the sky where you point it, so you can tell which star is which, and the laptop does the syncing.
+The Align tab lets you align from the eyepiece. Your phone shows the sky where you point it, so you can tell which star is which, and the laptop does the syncing.
 
-1. On the **Alignment** tab, tick **Let my phone help with alignment**. A QR code appears.
+1. On the **Alignment** tab, tick **Use my phone as a remote**. A QR code appears.
 2. Scan it with the phone's camera. The phone must be on the same network as the PC. The first time, the phone warns that the connection is not private, because the app makes its own certificate: tap *Advanced* (*Show details* on iPhone) and continue to the page. If the page does not load at all, allow Celestron Manager through Windows Firewall for that network.
-3. Tap **Start** (an iPhone then asks for motion access). Hold the phone up: the chart follows it. The assistant suggests a bright star that is easy to recognise. Turn until its ring is in the middle of the screen, then look past the phone to find it.
+3. Tap **Start** (an iPhone then asks for motion access) and open the **Align** tab. Hold the phone up: the chart follows it. The assistant suggests a bright star that is easy to recognise. Turn until its ring is in the middle of the screen, then look past the phone to find it.
 4. Tap **I can see it**. Move the telescope with the phone's arrows until the star is centred in the eyepiece, then tap **It's centred: align**.
 5. Add a 2nd and 3rd star if you like. The assistant suggests stars far apart in azimuth, and once the telescope is aligned on one star it offers **GoTo** for the next.
 
@@ -107,7 +126,7 @@ src/CelestronManager.Core     Astronomy, catalogue, mount protocols, simulators 
   Catalog/                    Object catalogue, search, Tonight planner
   Weather/                    Open-Meteo client, hourly forecast, observing rating
   Horizon/                    Skyline (horizon profile) and where it is kept per location
-  Phone/                      Phone assistant: web server, certificates, phone.html
+  Phone/                      Phone remote: web server, certificates, phone.html
   Mount/                      IMount, NexStarMount (hand controller), AuxMount (motors), AlignmentModel, transports
   Simulation/                 AuxSimulator, NexStarSimulator (TCP on localhost)
   Data/catalog.csv            Generated catalogue (embedded resource)

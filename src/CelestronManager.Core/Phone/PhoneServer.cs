@@ -14,7 +14,8 @@ using Microsoft.Extensions.Logging;
 namespace CelestronManager.Core.Phone;
 
 /// <summary>
-/// A small web server for the phone alignment assistant: serves the phone page and a JSON API.
+/// A small web server for the phone remote (alignment assistant, telescope control and the laptop's tabs):
+/// serves the phone page and a JSON API.
 /// Every API call must carry the pairing key (from the QR code), so other people on the same
 /// network cannot move the telescope.
 /// <para>
@@ -140,6 +141,44 @@ public sealed class PhoneServer : IAsyncDisposable
                 return Results.BadRequest(new PhoneResult(false, "The skyline needs one altitude per degree of azimuth."));
             return Results.Ok(await _bridge.SetHorizonAsync(alts));
         });
+        api.MapPost("/horizon/clear", () => _bridge.ClearHorizonAsync());
+
+        // The phone remote: the laptop's other tabs.
+        api.MapGet("/search", (string? q) =>
+        {
+            string text = (q ?? "").Trim();
+            return _bridge.SearchAsync(text.Length > 100 ? text[..100] : text);
+        });
+        api.MapGet("/tonight", () => _bridge.GetTonightAsync(false, null));
+        api.MapPost("/tonight", async (TonightRequest req) =>
+        {
+            if (req.Filters is { } f && !(double.IsFinite(f.MinAltitude) && double.IsFinite(f.MagnitudeLimit)))
+                return Results.BadRequest(new PhoneResult(false, "Bad filter values."));
+            var filters = req.Filters is { } g
+                ? g with { MinAltitude = Math.Clamp(g.MinAltitude, -5, 89), MagnitudeLimit = Math.Clamp(g.MagnitudeLimit, -5, 25) }
+                : null;
+            return Results.Ok(await _bridge.GetTonightAsync(true, filters));
+        });
+        api.MapGet("/weather", () => _bridge.GetWeatherAsync(false));
+        api.MapPost("/weather/refresh", () => _bridge.GetWeatherAsync(true));
+        api.MapGet("/alignment", () => _bridge.GetAlignmentAsync());
+        api.MapPost("/alignment/clear", () => _bridge.ClearAlignmentAsync());
+        api.MapGet("/settings", () => _bridge.GetSettingsAsync());
+        api.MapPost("/settings", async (PhoneSettingsUpdate req) =>
+        {
+            if (req.MinGotoAltitude is { } lo && !double.IsFinite(lo) || req.MaxGotoAltitude is { } hi && !double.IsFinite(hi) ||
+                (req.Latitude?.Length ?? 0) > 40 || (req.Longitude?.Length ?? 0) > 40 || (req.Elevation?.Length ?? 0) > 20)
+                return Results.BadRequest(new PhoneResult(false, "Bad settings."));
+            return Results.Ok(await _bridge.SaveSettingsAsync(req));
+        });
+        api.MapPost("/tracking", (TrackingRequest req) => _bridge.SetTrackingAsync(req.On));
+        api.MapPost("/connect", (PhoneConnectRequest req) => _bridge.ConnectAsync(req));
+        api.MapPost("/disconnect", async () =>
+        {
+            lock (_gate) _held.Clear();
+            return await _bridge.DisconnectAsync();
+        });
+        api.MapGet("/log", () => _bridge.GetLogAsync());
     }
 
     private bool HasKey(HttpRequest request)
@@ -229,6 +268,8 @@ public sealed class PhoneServer : IAsyncDisposable
     private sealed record RateRequest(int Rate);
     private sealed record IdRequest(string? Id);
     private sealed record HorizonRequest(double?[]? Altitudes);
+    private sealed record TonightRequest(PhoneTonightFilters? Filters);
+    private sealed record TrackingRequest(bool On);
 }
 
 /// <summary>The phone page, embedded in this assembly.</summary>

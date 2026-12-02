@@ -27,4 +27,17 @@ internal sealed class PhoneBridge(MainViewModel vm, Dispatcher dispatcher) : IPh
     public Task<PhoneResult> SyncAsync(string id) => OnUi(() => vm.PhoneSyncAsync(id));
     public Task AbortAsync() => OnUi(vm.PhoneAbortAsync);
     public Task<PhoneResult> SetHorizonAsync(IReadOnlyList<double?> altitudes) => OnUi(() => vm.PhoneSetHorizon(altitudes));
+
+    public Task<IReadOnlyList<PhoneObjectRow>> SearchAsync(string query) => OnUi(() => vm.PhoneSearch(query));
+    public Task<PhoneTonight> GetTonightAsync(bool refresh, PhoneTonightFilters? filters) => OnUi(() => vm.PhoneTonight(refresh, filters));
+    public Task<PhoneWeather> GetWeatherAsync(bool refresh) => OnUi(() => vm.PhoneWeatherAsync(refresh));
+    public Task<PhoneAlignment> GetAlignmentAsync() => OnUi(vm.PhoneAlignment);
+    public Task<PhoneResult> ClearAlignmentAsync() => OnUi(vm.PhoneClearAlignment);
+    public Task<PhoneResult> ClearHorizonAsync() => OnUi(vm.PhoneClearHorizon);
+    public Task<PhoneSettings> GetSettingsAsync() => OnUi(vm.PhoneSettings);
+    public Task<PhoneResult> SaveSettingsAsync(PhoneSettingsUpdate update) => OnUi(() => vm.PhoneSaveSettings(update));
+    public Task<PhoneResult> SetTrackingAsync(bool on) => OnUi(() => vm.PhoneSetTrackingAsync(on));
+    public Task<PhoneResult> ConnectAsync(PhoneConnectRequest request) => OnUi(() => vm.PhoneConnectAsync(request));
+    public Task<PhoneResult> DisconnectAsync() => OnUi(vm.PhoneDisconnectAsync);
+    public Task<IReadOnlyList<PhoneLogEntry>> GetLogAsync() => OnUi(vm.PhoneLog);
 }

@@ -21,7 +21,9 @@ public sealed record PhoneState(
     /// The object selected on the PC, with its position now; null when nothing is selected.
     PhoneSkyObject? Selected,
     /// Goes up every time the selection on the PC changes, so the phone can follow it.
-    int SelectionSeq);
+    int SelectionSeq,
+    /// The rest of the laptop's panel, for the phone remote.
+    PhoneRemoteState? Remote = null);
 
 public sealed record PhonePoint(double Alt, double Az);
 
@@ -61,6 +63,33 @@ public interface IPhoneBridge
     Task<PhoneResult> SetHorizonAsync(IReadOnlyList<double?> altitudes);
 
     Task AbortAsync();
+
+    // --- the phone remote: the laptop's other tabs ---------------------------------------------
+
+    /// <summary>Find object: matches for <paramref name="query"/> (planets and the Messier list when empty).</summary>
+    Task<IReadOnlyList<PhoneObjectRow>> SearchAsync(string query);
+
+    /// <summary>The Tonight list; <paramref name="refresh"/> rebuilds it, with <paramref name="filters"/> when given.</summary>
+    Task<PhoneTonight> GetTonightAsync(bool refresh, PhoneTonightFilters? filters);
+
+    /// <summary>The forecast; <paramref name="refresh"/> downloads it again first.</summary>
+    Task<PhoneWeather> GetWeatherAsync(bool refresh);
+
+    Task<PhoneAlignment> GetAlignmentAsync();
+    Task<PhoneResult> ClearAlignmentAsync();
+
+    /// <summary>Forgets the skyline for the observing location (the phone has asked).</summary>
+    Task<PhoneResult> ClearHorizonAsync();
+
+    Task<PhoneSettings> GetSettingsAsync();
+    Task<PhoneResult> SaveSettingsAsync(PhoneSettingsUpdate update);
+
+    Task<PhoneResult> SetTrackingAsync(bool on);
+    Task<PhoneResult> ConnectAsync(PhoneConnectRequest request);
+    Task<PhoneResult> DisconnectAsync();
+
+    /// <summary>The newest log lines first.</summary>
+    Task<IReadOnlyList<PhoneLogEntry>> GetLogAsync();
 }
 
 /// <summary>Builds the star chart the phone draws: bright stars, the planets and the Moon, with the alignment candidates marked.</summary>

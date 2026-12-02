@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<title>Alignment assistant</title>
+<title>Celestron Manager remote</title>
 <style>
   :root {
     --bg: #000; --text: #e0473a; --dim: #8a2a22; --faint: #3a0f0c; --bright: #ff6a55; --panel: #0d0302;
@@ -33,7 +33,52 @@
   #compassbar { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
   #compassbar button { font-size: 12px; padding: 5px 9px; }
   #banner { display: none; padding: 8px 12px; background: #2a0805; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--bright); }
-  #panel { flex-shrink: 0; padding: 10px 12px calc(env(safe-area-inset-bottom) + 10px); border-top: 1px solid var(--line); background: var(--panel); max-height: 58vh; overflow-y: auto; }
+  #panel { flex-shrink: 0; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--panel); max-height: 58vh; overflow-y: auto; }
+  /* Tabs: the Align chart, and pages for the laptop's other tabs */
+  #views { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .view { display: none; }
+  #v-align.active { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .page.active { display: block; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 10px 12px 18px; }
+  #tabs { display: flex; flex-shrink: 0; border-top: 1px solid var(--line); background: var(--panel); padding-bottom: env(safe-area-inset-bottom); }
+  #tabs button { flex: 1 1 0; min-width: 0; border: none; border-radius: 0; padding: 10px 0 11px; font-size: 12px; color: var(--dim); white-space: nowrap; }
+  #tabs button.on { color: var(--bright); background: #1a0503; box-shadow: inset 0 2px 0 var(--text); font-weight: 600; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: var(--panel); }
+  .card h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .8px; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .card.warn { border-color: var(--text); }
+  .details { white-space: pre-line; font-size: 13px; margin: 4px 0 6px; }
+  .kv { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 3px 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .kv span:nth-child(odd) { color: var(--dim); }
+  .sticky { position: sticky; top: -10px; z-index: 1; background: var(--bg); margin: -10px -12px 0; padding: 10px 12px 8px; }
+  .item { display: flex; gap: 10px; align-items: center; padding: 9px 6px; border-bottom: 1px solid var(--faint); }
+  .item.sel { background: #2a0805; box-shadow: inset 3px 0 0 var(--text); }
+  .item .main { flex: 1; min-width: 0; }
+  .item .name { color: var(--bright); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .sub { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item .pos { text-align: right; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .item.low .name, .item.low .pos { color: var(--dim); font-weight: 400; }
+  input[type=text], input[type=search], input[type=number], select {
+    width: 100%; background: #000; color: var(--bright); border: 1px solid var(--dim); border-radius: 8px; padding: 9px 10px;
+    font: inherit; font-size: 16px; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; }
+  input::placeholder { color: var(--dim); }
+  input[type=checkbox] { width: 22px; height: 22px; accent-color: #c0392b; margin: 0; flex-shrink: 0; }
+  .field { display: block; margin: 8px 0; }
+  .field > span { display: block; font-size: 12px; color: var(--dim); margin-bottom: 3px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .two .field { margin: 4px 0; }
+  .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .chip { padding: 6px 11px; font-size: 13px; border-radius: 16px; }
+  .chip.on { background: #3a0b07; border-color: var(--text); color: var(--bright); }
+  .bar { height: 5px; background: var(--faint); border-radius: 3px; overflow: hidden; margin: 4px 0; }
+  .bar i { display: block; height: 100%; background: var(--text); }
+  .wx { padding: 8px 4px; border-bottom: 1px solid var(--faint); }
+  .wx .head { display: flex; justify-content: space-between; gap: 8px; }
+  .wx.light { opacity: .55; }
+  .tag { font-size: 11px; border: 1px solid var(--dim); border-radius: 4px; padding: 0 4px; margin-left: 6px; color: var(--dim); }
+  .log .e { font-size: 13px; padding: 6px 0; border-bottom: 1px solid var(--faint); }
+  .log .e.err { color: var(--bright); }
+  .log time { color: var(--dim); margin-right: 8px; font-variant-numeric: tabular-nums; }
+  .points { margin: 4px 0 8px; padding-left: 0; list-style: none; font-size: 13px; }
   h2 { margin: 0 0 4px; font-size: 17px; font-weight: 600; color: var(--bright); }
   p { margin: 4px 0 8px; color: var(--text); }
   .small { font-size: 12px; color: var(--dim); }
@@ -53,7 +98,7 @@
   #start { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; justify-content: center; padding: 28px; gap: 12px; z-index: 10; }
   #start h1 { font-size: 22px; margin: 0; color: var(--bright); font-weight: 600; }
   #modal { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; align-items: flex-end; z-index: 20; }
-  #modal .box { background: var(--panel); border-top: 1px solid var(--dim); padding: 16px 14px calc(env(safe-area-inset-bottom) + 16px); width: 100%; }
+  #modal .box { background: var(--panel); border-top: 1px solid var(--dim); padding: 16px 14px calc(env(safe-area-inset-bottom) + 16px); width: 100%; max-height: 85vh; overflow-y: auto; }
   #toast { position: fixed; left: 50%; bottom: 40%; transform: translateX(-50%); background: #2a0805; border: 1px solid var(--dim); border-radius: 8px; padding: 8px 14px; font-size: 14px; display: none; z-index: 30; max-width: 85vw; text-align: center; }
 </style>
 </head>
@@ -64,19 +109,42 @@
   <button id="stop" title="Stop all telescope motion">STOP</button>
 </div>
 <div id="banner"></div>
-<div id="skywrap">
-  <video id="cam" playsinline muted autoplay></video>
-  <canvas id="sky"></canvas>
-  <div id="hint"></div>
-  <div id="compassbar">
-    <button id="resetCompass" style="display:none">Reset compass</button>
-  </div>
+<div id="views">
+  <section id="v-scope" class="view page"></section>
+  <section id="v-find" class="view page">
+    <div class="sticky"><input type="search" id="findInput" placeholder="M 31, Vega, Ring Nebula, Saturn…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>
+    <div id="findList"></div>
+  </section>
+  <section id="v-tonight" class="view page"></section>
+  <section id="v-align" class="view">
+    <div id="skywrap">
+      <video id="cam" playsinline muted autoplay></video>
+      <canvas id="sky"></canvas>
+      <div id="hint"></div>
+      <div id="compassbar">
+        <button id="resetCompass" style="display:none">Reset compass</button>
+      </div>
+    </div>
+    <div id="panel"></div>
+  </section>
+  <section id="v-weather" class="view page"></section>
+  <section id="v-settings" class="view page"></section>
+  <section id="v-log" class="view page"><div id="logList" class="log"></div></section>
 </div>
-<div id="panel"></div>
+<nav id="tabs">
+  <button data-tab="scope">Scope</button>
+  <button data-tab="find">Find</button>
+  <button data-tab="tonight">Tonight</button>
+  <button data-tab="align">Align</button>
+  <button data-tab="weather">Weather</button>
+  <button data-tab="settings">Settings</button>
+  <button data-tab="log">Log</button>
+</nav>
 
 <div id="start">
-  <h1>Alignment assistant</h1>
-  <p>Point your phone at the sky to see which star is which. The assistant picks bright stars for you, helps you aim the telescope at one, and aligns the telescope when you have it centred in the eyepiece.</p>
+  <h1>Celestron Manager remote</h1>
+  <p>Control the telescope from the eyepiece: find objects and GoTo them, move with the arrows, and check Tonight's list, the weather, the settings and the log.</p>
+  <p>On the Align tab, point the phone at the sky to see which star is which. It picks bright stars, helps you aim the telescope, and aligns it when a star is centred in the eyepiece.</p>
   <p class="small">The phone's compass can be 10–20° off, more near the metal mount. You can drag the chart sideways to line it up with the real sky.</p>
   <button class="primary" id="startBtn">Start</button>
   <p class="small" id="startNote"></p>
@@ -122,6 +190,9 @@ const S = {
   view: { alt: 35, az: 180 },   // used when there is no compass (drag to look around)
   mode: "align",       // align | skyline
   camFov: parseFloat(localStorage.getItem("cmCamFov") || "64") || 64, // degrees across the long side of the camera picture
+  tab: localStorage.getItem("cmTab") || "scope", // scope | find | tonight | align | weather | settings | log
+  settings: null,      // PhoneSettings from the laptop (connection choices, the Settings tab)
+  logSeq: null,        // the laptop's log counter when the log was last loaded
 };
 const $ = id => document.getElementById(id);
 const deg = Math.PI / 180;
@@ -145,6 +216,10 @@ async function pollState() {
   }
   updateStatus();
   if (S.server) followLaptop(S.server);
+  Scope.update();
+  markSelected();
+  const seq = S.server?.remote?.logSeq;
+  if (S.tab === "log" && seq != null && seq !== S.logSeq) loadLog();
 }
 
 /** When an object is selected on the PC, make it the phone's target so the chart shows where it is. */
@@ -184,8 +259,8 @@ function updateStatus() {
   const st = S.server;
   let banner = "";
   if (!S.auth) banner = "This page needs the pairing key. Open it from the QR code on Celestron Manager's Alignment tab.";
-  else if (!S.online) banner = "Can't reach Celestron Manager. Is the laptop on, with the phone assistant switched on, and on the same WiFi as this phone?";
-  else if (st && !st.connected) banner = "Celestron Manager isn't connected to the telescope yet. Connect it on the laptop; you can practise finding stars meanwhile.";
+  else if (!S.online) banner = "Can't reach Celestron Manager. Is the laptop on, with the phone remote switched on, and on the same WiFi as this phone?";
+  else if (st && !st.connected && S.tab === "align") banner = "Celestron Manager isn't connected to the telescope yet. Connect on the Scope tab; you can practise finding stars meanwhile.";
   $("banner").textContent = banner;
   $("banner").style.display = banner ? "block" : "none";
   if (st) {
@@ -197,8 +272,9 @@ function updateStatus() {
   if (goto) goto.disabled = !(st && st.connected && st.aligned);
   const sync = $("syncBtn");
   if (sync) sync.disabled = !(st && st.connected);
-  const rate = $("rate");
-  if (rate && st && document.activeElement !== rate && !rate.dragging) { rate.value = st.rate; $("rateVal").textContent = st.rate; }
+  for (const rate of document.querySelectorAll("input.rate")) {
+    if (st && document.activeElement !== rate && !rate.dragging) { rate.value = st.rate; rate.closest(".speed").querySelector(".rateVal").textContent = st.rate; }
+  }
   for (const b of document.querySelectorAll(".pad button")) b.disabled = !(st && st.connected);
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -223,6 +299,7 @@ function describe(o) {
 }
 
 function renderPanel() {
+  if (S.tab !== "align") return; // also keeps a held arrow on another tab going
   stopAllHolds();
   if (S.mode === "skyline") { renderSkylinePanel(); return; }
   const p = $("panel");
@@ -276,13 +353,13 @@ function renderPanel() {
     if (canGoto) $("gotoBtn").onclick = gotoTarget;
     $("syncBtn").onclick = confirmSync;
     $("backBtn").onclick = () => { S.step = "pick"; renderPanel(); };
-    bindPad();
+    bindPad($("panel"));
   } else if (S.step === "done") {
     const c = S.server?.syncCount || S.syncedIds.length;
     const advice = c <= 1
       ? "A 2nd star far from the first (90° or more around the horizon) corrects for a tilted tripod."
       : c === 2 ? "A 3rd star checks the fit and makes GoTo more accurate."
-      : "That is plenty. You can use GoTo from Celestron Manager now.";
+      : "That is plenty. You can GoTo from the Find and Tonight tabs now.";
     p.innerHTML = `
       <h2>Aligned on ${c} star${c === 1 ? "" : "s"}</h2>
       <p>${esc(S.server?.alignmentInfo || "")}</p>
@@ -296,12 +373,16 @@ function renderPanel() {
   } else {
     p.innerHTML = `
       <h2>Aligned</h2>
-      <p>Use Celestron Manager for GoTo. These arrows still work, for centring what you find.</p>
+      <p>Pick objects on the Find and Tonight tabs to GoTo them. These arrows still work, for centring what you find.</p>
       ${t ? `<p class="small">On the chart: ${name}, ${Math.round(t.alt)}° up in the ${compass(t.az)}.</p>` : ""}
       ${padHtml()}
       <div class="row"><button id="againBtn">Align on another star</button></div>`;
     $("againBtn").onclick = () => { chooseDefaultTarget(); tellLaptop(); S.step = "pick"; renderPanel(); };
-    bindPad();
+    bindPad($("panel"));
+  }
+  if (S.step !== "point") {
+    p.insertAdjacentHTML("beforeend", `<div class="row"><button class="link" id="alignInfoBtn">Alignment points, star list and skyline</button></div>`);
+    $("alignInfoBtn").onclick = showAlignmentDetails;
   }
   updateStatus();
 }
@@ -316,16 +397,16 @@ function padHtml() {
       </div>
       <div class="speed">
         <span class="small">Speed</span>
-        <span class="val" id="rateVal">${S.server?.rate ?? 7}</span>
-        <input type="range" id="rate" min="1" max="9" step="1" value="${S.server?.rate ?? 7}">
+        <span class="val rateVal">${S.server?.rate ?? 7}</span>
+        <input type="range" class="rate" min="1" max="9" step="1" value="${S.server?.rate ?? 7}">
       </div>
     </div>`;
 }
 
 // Hold-to-move: the move is repeated while held; the laptop stops the axis if the repeats stop.
 const holds = new Set();
-function bindPad() {
-  for (const btn of document.querySelectorAll(".pad button")) {
+function bindPad(root) {
+  for (const btn of root.querySelectorAll(".pad button")) {
     const axis = btn.dataset.axis, dir = +btn.dataset.dir;
     const h = { btn, timer: null };
     const send = () => api("move", { axis, dir }).catch(() => {});
@@ -346,9 +427,9 @@ function bindPad() {
     for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) btn.addEventListener(ev, h.end);
     btn.addEventListener("contextmenu", e => e.preventDefault());
   }
-  const rate = $("rate");
-  if (rate) {
-    rate.addEventListener("input", () => { rate.dragging = true; $("rateVal").textContent = rate.value; });
+  for (const rate of root.querySelectorAll("input.rate")) {
+    const val = rate.closest(".speed").querySelector(".rateVal");
+    rate.addEventListener("input", () => { rate.dragging = true; val.textContent = rate.value; });
     rate.addEventListener("change", () => { rate.dragging = false; api("rate", { rate: +rate.value }).catch(() => {}); });
   }
 }
@@ -379,6 +460,16 @@ async function gotoTarget() {
 
 function confirmSync() {
   const t = target(); if (!t) return;
+  confirmAlign(t, async () => {
+    S.syncedIds.push(t.id);
+    await pollSky();
+    S.step = "done";
+    renderPanel();
+  });
+}
+
+/** Asks whether the object is centred in the eyepiece, then aligns on it; then() runs once aligned. */
+function confirmAlign(t, then) {
   const st = S.server || {};
   let warn = "";
   if (st.aligned && st.scope) {
@@ -395,11 +486,8 @@ function confirmSync() {
     try {
       const r = await api("sync", { id: t.id });
       if (!r.ok) { toast(r.message); return; }
-      S.syncedIds.push(t.id);
       await pollState();
-      await pollSky();
-      S.step = "done";
-      renderPanel();
+      if (then) await then(); else toast(r.message || "Aligned");
       navigator.vibrate?.([30, 60, 30]);
     } catch (_) { toast("Could not reach the laptop"); }
   };
@@ -518,7 +606,7 @@ const objVec = o => enu(o.alt, o.az - (S.sensor === "drag" ? 0 : S.offset));
 
 function draw() {
   requestAnimationFrame(draw);
-  if (!W) return;
+  if (!W || S.tab !== "align") return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const tracing = S.mode === "skyline";
   if (tracing && camStream) ctx.clearRect(0, 0, W, H);
@@ -890,6 +978,458 @@ $("skylineBtn").onclick = () => setMode(S.mode === "skyline" ? "align" : "skylin
 document.addEventListener("visibilitychange", () => { if (document.hidden) recording = false; });
 
 // ---------------------------------------------------------------------------------------------
+// The remote: tabs for the laptop's telescope panel and its other tabs.
+const TABS = ["scope", "find", "tonight", "align", "weather", "settings", "log"];
+const PAGES = {};
+
+function showTab(tab) {
+  if (!TABS.includes(tab)) tab = "scope";
+  if (S.tab === "align" && tab !== "align" && S.mode === "skyline") setMode("align");
+  stopAllHolds();
+  S.tab = tab;
+  localStorage.setItem("cmTab", tab);
+  for (const t of TABS) $("v-" + t).classList.toggle("active", t === tab);
+  for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("on", b.dataset.tab === tab);
+  $("skylineBtn").style.display = tab === "align" ? "" : "none";
+  if (tab === "align") renderPanel();
+  else PAGES[tab]?.show();
+  updateStatus();
+}
+for (const b of document.querySelectorAll("#tabs button")) b.onclick = () => showTab(b.dataset.tab);
+
+const fail = () => toast("Could not reach the laptop");
+const sel = () => S.server?.selected || null;
+
+/** Selects an object on the laptop from a list here, and makes it the Align chart's target too. */
+async function selectFromPhone(id) {
+  S.targetId = id;
+  if (S.step !== "finished") S.step = "pick";
+  try {
+    const r = await api("select", { id });
+    if (!r.ok) { toast(r.message); return false; }
+  } catch (_) { fail(); return false; }
+  await pollState();
+  return true;
+}
+
+/** One object in a list; tapping it selects it and opens the Scope tab, where GoTo is. */
+function rowHtml(o, extra) {
+  const low = o.alt <= 0 || o.trend === "Behind skyline";
+  const sub = [o.id !== o.name ? o.id : "", o.type, o.mag != null ? "mag " + o.mag.toFixed(1) : "", o.constellation].filter(Boolean).join(" · ");
+  return `<div class="item${low ? " low" : ""}" data-id="${esc(o.id)}">
+      <div class="main"><div class="name">${esc(o.name)}</div><div class="sub">${esc(sub)}${extra ? `<br>${esc(extra)}` : ""}</div></div>
+      <div class="pos">${esc(o.altText)} up<div class="sub">${esc(o.azText)} · ${esc(o.trend)}</div></div>
+    </div>`;
+}
+function bindRows(list) {
+  list.onclick = async e => {
+    const item = e.target.closest(".item"); if (!item) return;
+    navigator.vibrate?.(10);
+    if (await selectFromPhone(item.dataset.id)) showTab("scope");
+  };
+  markSelected();
+}
+function markSelected() {
+  const id = sel()?.id;
+  for (const it of document.querySelectorAll(".page .item")) it.classList.toggle("sel", it.dataset.id === id);
+}
+
+async function loadSettings() {
+  try { S.settings = await api("settings"); } catch (_) { /* shown as loading */ }
+  return S.settings;
+}
+
+// --- Scope: the selected object, the arrows, the telescope and its connection -----------------
+const Scope = {
+  built: false,
+  conn: null, // what the connection box shows: "connected", "busy" or "off"
+  show() { if (!this.built) this.build(); this.update(); if (!S.settings) loadSettings().then(() => { this.conn = null; this.update(); }); },
+  build() {
+    $("v-scope").innerHTML = `
+      <div class="card warn" id="locCard" style="display:none">
+        <h3>Location not set</h3>
+        <p>Positions depend on where you are. Set the laptop's location from this phone's GPS.</p>
+        <div class="row"><button class="primary" id="locGps">Use this phone's location</button></div>
+      </div>
+      <div class="card">
+        <h3>Selected</h3>
+        <h2 id="selTitle"></h2>
+        <div class="details" id="selDetails"></div>
+        <div class="row">
+          <button class="primary" id="scGoto">GoTo</button>
+          <button id="scAlign">Align</button>
+          <button id="scChart">Chart</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Move</h3>
+        ${padHtml()}
+        <label class="toggle"><span>Tracking</span><input type="checkbox" id="scTrack"></label>
+      </div>
+      <div class="card">
+        <h3>Telescope</h3>
+        <div class="kv"><span>RA</span><span id="scRa">-</span><span>Dec</span><span id="scDec">-</span>
+          <span>Alt</span><span id="scAlt">-</span><span>Az</span><span id="scAz">-</span></div>
+        <p class="small" id="scState"></p>
+        <div id="connBox"></div>
+      </div>
+      <p class="small" id="scClock"></p>
+      <p class="small" id="scMsg"></p>`;
+    this.built = true;
+    bindPad($("v-scope"));
+    $("locGps").onclick = useGps;
+    $("scGoto").onclick = async () => {
+      const o = sel(); if (!o) return;
+      try { toast((await api("goto", { id: o.id })).message); } catch (_) { fail(); }
+    };
+    $("scAlign").onclick = () => { const o = sel(); if (o) confirmAlign(o); };
+    $("scChart").onclick = () => {
+      const o = sel(); if (!o) return;
+      S.targetId = o.id; S.laptopObject = o;
+      if (S.step !== "finished") S.step = "pick";
+      showTab("align");
+    };
+    const track = $("scTrack");
+    track.onchange = async () => {
+      track.pending = true;
+      try { const r = await api("tracking", { on: track.checked }); toast(r.message); if (!r.ok) track.checked = !track.checked; }
+      catch (_) { fail(); track.checked = !track.checked; }
+      track.pending = false;
+    };
+  },
+  update() {
+    if (!this.built) return;
+    const st = S.server, r = st?.remote, o = sel();
+    const connected = !!st?.connected;
+    $("locCard").style.display = r?.locationNeedsSetting ? "block" : "none";
+    $("selTitle").textContent = o ? (r?.selectedTitle || o.name) : "Nothing selected";
+    $("selDetails").textContent = o ? (r?.selectedDetails || "") : "Pick an object on the Find or Tonight tab, or tap one on the Align chart.";
+    $("scGoto").textContent = o ? `GoTo ${o.name}` : "GoTo";
+    $("scGoto").disabled = !(connected && o);
+    $("scAlign").disabled = !(connected && o);
+    $("scChart").disabled = !o;
+    $("scRa").textContent = r?.ra ?? "-"; $("scDec").textContent = r?.dec ?? "-";
+    $("scAlt").textContent = r?.alt ?? "-"; $("scAz").textContent = r?.az ?? "-";
+    $("scState").textContent = !st ? "" : connected
+      ? `${r?.mountState || ""} · ${st.alignmentInfo || (st.aligned ? "Aligned" : "Not aligned")}`
+      : (r?.connectionStatus || "Not connected");
+    const track = $("scTrack");
+    track.disabled = !connected;
+    if (!track.pending && r) track.checked = r.tracking;
+    $("scClock").textContent = r ? `Local ${r.localTime} · sidereal ${r.siderealTime} · ${r.skyCondition}${r.weatherSummary ? " · " + r.weatherSummary : ""}` : "";
+    $("scMsg").textContent = st?.message ? "Laptop: " + st.message : "";
+    const conn = connected ? "connected" : r?.busy ? "busy" : "off";
+    if (conn !== this.conn) { this.conn = conn; this.renderConn(); }
+  },
+  renderConn() {
+    const box = $("connBox");
+    if (this.conn === "connected") {
+      box.innerHTML = `<div class="row"><button id="scDisc">Disconnect</button></div>`;
+      $("scDisc").onclick = () => {
+        modal(`<h2>Disconnect from the telescope?</h2><p>The motors stop where they are. You can connect again from here.</p>
+          <div class="row"><button class="primary" id="yesBtn">Disconnect</button><button id="noBtn">Cancel</button></div>`);
+        $("noBtn").onclick = closeModal;
+        $("yesBtn").onclick = async () => {
+          closeModal();
+          try { toast((await api("disconnect", {})).message); } catch (_) { fail(); }
+          pollState();
+        };
+      };
+      return;
+    }
+    if (this.conn === "busy") { box.innerHTML = `<p>Connecting…</p>`; return; }
+    const set = S.settings;
+    if (!set) { box.innerHTML = `<p class="small">Loading the connection settings…</p>`; return; }
+    box.innerHTML = `
+      <label class="field"><span>Connection</span><select id="cnKind">${set.connectionOptions.map(o =>
+        `<option value="${esc(o.kind)}"${o.kind === set.connection ? " selected" : ""}>${esc(o.label)}</option>`).join("")}</select></label>
+      <p class="small" id="cnHelp"></p>
+      <div class="two" id="cnNet">
+        <label class="field"><span>Address</span><input type="text" id="cnHost" value="${esc(set.host)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+        <label class="field"><span>Port</span><input type="number" id="cnPort" value="${esc(set.port)}" inputmode="numeric"></label>
+      </div>
+      <label class="field" id="cnSerial"><span>Serial port (on the laptop)</span><select id="cnCom">${(set.serialPorts.length ? set.serialPorts : [set.serialPort]).map(p =>
+        `<option${p === set.serialPort ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
+      <div class="row"><button class="primary" id="cnGo">Connect</button></div>`;
+    const kind = $("cnKind");
+    const sync = () => {
+      const o = set.connectionOptions.find(c => c.kind === kind.value);
+      $("cnHelp").textContent = o?.help || "";
+      $("cnNet").style.display = o?.usesNetwork ? "grid" : "none";
+      $("cnSerial").style.display = o?.usesSerial ? "block" : "none";
+    };
+    kind.onchange = () => {
+      // The usual addresses, as on the laptop.
+      if (kind.value === "WifiAux" && $("cnPort").value === "4030") { $("cnHost").value = "1.2.3.4"; $("cnPort").value = "2000"; }
+      if (kind.value === "NexStarTcp" && $("cnPort").value === "2000") { $("cnHost").value = "1.2.3.4"; $("cnPort").value = "4030"; }
+      sync();
+    };
+    sync();
+    $("cnGo").onclick = async () => {
+      const o = set.connectionOptions.find(c => c.kind === kind.value);
+      const req = { kind: kind.value };
+      if (o?.usesNetwork) { req.host = $("cnHost").value; req.port = $("cnPort").value; }
+      if (o?.usesSerial) req.serialPort = $("cnCom").value;
+      $("cnGo").disabled = true;
+      toast("Connecting…");
+      try {
+        const r = await api("connect", req);
+        toast(r.message);
+        if (r.ok) { set.connection = kind.value; if (req.host) { set.host = req.host; set.port = req.port; } }
+      } catch (_) { fail(); }
+      this.conn = null;
+      pollState();
+    };
+  },
+};
+PAGES.scope = Scope;
+
+// --- Find object --------------------------------------------------------------------------------
+let findTimer = null, findQuery = null;
+PAGES.find = {
+  show() { if (findQuery === null) this.search(); },
+  async search() {
+    const q = $("findInput").value.trim();
+    findQuery = q;
+    try {
+      const rows = await api("search?q=" + encodeURIComponent(q));
+      if (q !== findQuery) return; // a newer search is on its way
+      $("findList").innerHTML = rows.length
+        ? (q ? "" : `<p class="small">The planets and the Messier list. Type to search about 13,700 objects.</p>`) + rows.map(o => rowHtml(o)).join("")
+        : `<p>Nothing found for “${esc(q)}”.</p>`;
+      bindRows($("findList"));
+    } catch (_) { fail(); }
+  },
+};
+$("findInput").addEventListener("input", () => { clearTimeout(findTimer); findTimer = setTimeout(() => PAGES.find.search(), 300); });
+$("findInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.target.blur(); clearTimeout(findTimer); PAGES.find.search(); } });
+
+// --- Tonight ------------------------------------------------------------------------------------
+const TONIGHT_CHIPS = [["solarSystem", "Planets & Moon"], ["stars", "Stars"], ["galaxies", "Galaxies"], ["clusters", "Clusters"], ["nebulae", "Nebulae"], ["messierOnly", "Messier only"]];
+PAGES.tonight = {
+  data: null, loadedAt: 0,
+  show() { if (!this.data || Date.now() - this.loadedAt > 120000) this.load(); },
+  async load(filters) {
+    try {
+      this.data = await api("tonight", { filters: filters || null });
+      this.loadedAt = Date.now();
+      this.render();
+    } catch (_) { fail(); }
+  },
+  render() {
+    const d = this.data, f = d.filters;
+    $("v-tonight").innerHTML = `
+      <div class="chips">${TONIGHT_CHIPS.map(([k, label]) => `<button class="chip${f[k] ? " on" : ""}" data-k="${k}">${esc(label)}</button>`).join("")}</div>
+      <div class="two">
+        <label class="field"><span>Lowest altitude (°)</span><input type="number" id="tnAlt" value="${f.minAltitude}" inputmode="decimal"></label>
+        <label class="field"><span>Faintest magnitude</span><input type="number" id="tnMag" value="${f.magnitudeLimit}" inputmode="decimal" step="0.5"></label>
+      </div>
+      <p class="small">${esc(d.summary)}</p>
+      <div class="row"><button id="tnRefresh">Refresh</button></div>
+      <div id="tnList">${d.rows.map(o => rowHtml(o, `Highest ${o.highest} · ${o.timeLeft === "All night" ? "up all night" : o.timeLeft === "-" ? "too low now" : o.timeLeft + " left"}`)).join("")}</div>`;
+    const current = () => {
+      const g = { ...this.data.filters };
+      for (const c of document.querySelectorAll("#v-tonight .chip")) g[c.dataset.k] = c.classList.contains("on");
+      const alt = parseFloat($("tnAlt").value), mag = parseFloat($("tnMag").value);
+      if (Number.isFinite(alt)) g.minAltitude = alt;
+      if (Number.isFinite(mag)) g.magnitudeLimit = mag;
+      return g;
+    };
+    for (const c of document.querySelectorAll("#v-tonight .chip")) c.onclick = () => { c.classList.toggle("on"); this.load(current()); };
+    $("tnAlt").onchange = $("tnMag").onchange = () => this.load(current());
+    $("tnRefresh").onclick = () => this.load(current());
+    bindRows($("tnList"));
+  },
+};
+
+// --- Weather ------------------------------------------------------------------------------------
+PAGES.weather = {
+  show() { this.load(false); },
+  async load(refresh) {
+    if (refresh) toast("Downloading the forecast…");
+    try { this.render(refresh ? await api("weather/refresh", {}) : await api("weather")); } catch (_) { fail(); }
+  },
+  render(w) {
+    const page = $("v-weather");
+    if (!w.enabled) {
+      page.innerHTML = `<div class="card"><h3>Weather</h3><p>The forecast download is off on the laptop.</p>
+        <div class="row"><button class="primary" id="wxOn">Turn it on</button></div>
+        <p class="small">Hourly forecasts from open-meteo.com (free, no account). Your location is sent rounded to about 1 km.</p></div>`;
+      $("wxOn").onclick = async () => {
+        try { await api("settings", { weatherEnabled: true }); setTimeout(() => this.load(false), 2500); } catch (_) { fail(); }
+      };
+      return;
+    }
+    page.innerHTML = `
+      <div class="card">
+        <h3>Now</h3>
+        <h2>${esc(w.summary || (w.fetching ? "Downloading…" : "No forecast yet"))}</h2>
+        <p>${esc(w.outlook)}</p>
+        <p class="small">${esc(w.status)}</p>
+        <div class="row"><button id="wxRefresh">Refresh</button></div>
+      </div>
+      ${w.hours.map(h => `
+        <div class="wx${h.dark ? "" : " light"}">
+          <div class="head"><span><b>${esc(h.time)}</b>${h.dark ? `<span class="tag">dark</span>` : ""}</span><span>${esc(h.rating)}</span></div>
+          <div class="bar"><i style="width:${Math.max(0, Math.min(100, h.score))}%"></i></div>
+          <div>${esc(h.conditions)} · cloud ${esc(h.cloud)} <span class="small">(low/mid/high ${esc(h.layers)})</span></div>
+          <div class="small">Rain ${esc(h.precipitation)} · ${esc(h.temperatureAndDewPoint)} · humidity ${esc(h.humidity)} · ${esc(h.wind)}</div>
+        </div>`).join("")}`;
+    $("wxRefresh").onclick = () => this.load(true);
+  },
+};
+
+// --- Settings, and setting the location from the phone's GPS -----------------------------------
+PAGES.settings = {
+  async show() {
+    $("v-settings").innerHTML = `<p>Loading…</p>`;
+    if (await loadSettings()) this.render(); else $("v-settings").innerHTML = `<p>Could not reach the laptop.</p>`;
+  },
+  render() {
+    const s = S.settings;
+    $("v-settings").innerHTML = `
+      <div class="card${s.locationConfirmed ? "" : " warn"}">
+        <h3>Observing location</h3>
+        ${s.locationConfirmed ? "" : `<p>Not set yet: positions, Tonight and WiFi pointing all depend on it.</p>`}
+        <div class="row"><button class="primary" id="stGps">Use this phone's location</button></div>
+        <p class="small" id="gpsInfo">Uses the phone's GPS, which is usually accurate to a few metres outdoors.</p>
+        <div class="two">
+          <label class="field"><span>Latitude (north +)</span><input type="text" id="stLat" value="${esc(s.latitude)}" inputmode="decimal"></label>
+          <label class="field"><span>Longitude (east +)</span><input type="text" id="stLon" value="${esc(s.longitude)}" inputmode="decimal"></label>
+        </div>
+        <label class="field"><span>Elevation (metres)</span><input type="text" id="stElev" value="${esc(s.elevation)}" inputmode="decimal"></label>
+      </div>
+      <div class="card">
+        <h3>Telescope</h3>
+        <div class="two">
+          <label class="field"><span>Lowest GoTo altitude (°)</span><input type="number" id="stMin" value="${s.minGotoAltitude}" inputmode="decimal"></label>
+          <label class="field"><span>Highest GoTo altitude (°)</span><input type="number" id="stMax" value="${s.maxGotoAltitude}" inputmode="decimal"></label>
+        </div>
+        <label class="toggle"><span>Reverse left/right arrows</span><input type="checkbox" id="stRevAz"${s.reverseAzimuthButtons ? " checked" : ""}></label>
+        <label class="toggle"><span>Reverse up/down arrows</span><input type="checkbox" id="stRevAlt"${s.reverseAltitudeButtons ? " checked" : ""}></label>
+      </div>
+      <div class="row"><button class="primary" id="stSave">Save settings</button></div>
+      <div class="card" style="margin-top:12px">
+        <h3>Laptop</h3>
+        <label class="toggle"><span>Download the weather forecast</span><input type="checkbox" id="stWx"${s.weatherEnabled ? " checked" : ""}></label>
+        <label class="toggle"><span>Night mode on the laptop</span><input type="checkbox" id="stNight"${s.nightMode ? " checked" : ""}></label>
+      </div>`;
+    $("stGps").onclick = useGps;
+    $("stSave").onclick = () => this.save({
+      latitude: $("stLat").value, longitude: $("stLon").value, elevation: $("stElev").value,
+      minGotoAltitude: parseFloat($("stMin").value), maxGotoAltitude: parseFloat($("stMax").value),
+      reverseAzimuthButtons: $("stRevAz").checked, reverseAltitudeButtons: $("stRevAlt").checked,
+    });
+    $("stWx").onchange = e => this.save({ weatherEnabled: e.target.checked }, true);
+    $("stNight").onchange = e => this.save({ nightMode: e.target.checked }, true);
+  },
+  async save(update, quiet) {
+    for (const k of ["minGotoAltitude", "maxGotoAltitude"]) if (k in update && !Number.isFinite(update[k])) { toast("The GoTo altitudes must be numbers."); return false; }
+    try {
+      const r = await api("settings", update);
+      if (!quiet || !r.ok) toast(r.message);
+      if (r.ok) { await loadSettings(); if (S.tab === "settings" && !quiet) this.render(); pollState(); pollSky(); PAGES.tonight.data = null; }
+      return r.ok;
+    } catch (_) { fail(); return false; }
+  },
+};
+
+/**
+ * Sets the laptop's location from the phone's GPS. Watches for a few seconds to let the fix settle,
+ * keeps the most accurate reading, then asks before saving it.
+ */
+let gpsWatch = null;
+function useGps() {
+  const info = t => { const el = $("gpsInfo"); if (el) el.textContent = t; else toast(t); };
+  if (!navigator.geolocation) { info("This browser can't share the phone's location."); return; }
+  if (!window.isSecureContext) { info("The phone only shares its location on the secure (https) address from the QR code."); return; }
+  if (gpsWatch !== null) return;
+  let best = null;
+  const started = Date.now();
+  const finish = () => {
+    if (gpsWatch === null) return;
+    navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; clearTimeout(timer);
+    if (!best) { info("No location from the phone. Allow location for this page and try again outdoors."); return; }
+    const c = best.coords;
+    const lat = c.latitude.toFixed(6), lon = c.longitude.toFixed(6);
+    const elev = c.altitude != null ? String(Math.round(c.altitude)) : null;
+    const rough = c.accuracy > 1000;
+    info(`Found: ${lat}, ${lon}, accurate to about ${Math.round(c.accuracy)} m.`);
+    modal(`<h2>Use this location?</h2>
+      <p><b>${lat}, ${lon}</b><br>Accurate to about ${Math.round(c.accuracy)} m${elev != null ? `; elevation about ${elev} m` : ""}.</p>
+      ${rough ? `<p class="small">That is rough: the phone may not have a GPS fix yet (location services set to approximate, or indoors). It is still close enough for the sky, but you can wait outdoors and try again.</p>` : ""}
+      <p class="small">The laptop's Tonight list, alignment stars and weather move to this place${elev == null ? "; the elevation is left as it is" : ""}.</p>
+      <div class="row"><button class="primary" id="yesBtn">Save on the laptop</button><button id="noBtn">Cancel</button></div>`);
+    $("noBtn").onclick = closeModal;
+    $("yesBtn").onclick = async () => {
+      closeModal();
+      const update = { latitude: lat, longitude: lon };
+      if (elev != null) update.elevation = elev;
+      if (await PAGES.settings.save(update)) navigator.vibrate?.([30, 60, 30]);
+    };
+  };
+  info("Finding your location…");
+  gpsWatch = navigator.geolocation.watchPosition(pos => {
+    if (!best || pos.coords.accuracy <= best.coords.accuracy) best = pos;
+    info(`Finding your location… accurate to ${Math.round(best.coords.accuracy)} m so far.`);
+    // Good enough, or settled for a while.
+    if (best.coords.accuracy <= 15 || (Date.now() - started > 6000 && best.coords.accuracy <= 50)) finish();
+  }, err => {
+    if (best) { finish(); return; }
+    navigator.geolocation.clearWatch(gpsWatch); gpsWatch = null; clearTimeout(timer);
+    info(err.code === 1 ? "Location is blocked for this page. Allow it in the browser's site settings, then try again."
+      : "The phone could not find its location. Try again outdoors.");
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  const timer = setTimeout(finish, 15000);
+}
+
+// --- Log ----------------------------------------------------------------------------------------
+async function loadLog() {
+  try {
+    const entries = await api("log");
+    S.logSeq = S.server?.remote?.logSeq ?? null;
+    $("logList").innerHTML = entries.map(e => `<div class="e${e.isError ? " err" : ""}"><time>${esc(e.time)}</time>${esc(e.message)}</div>`).join("")
+      || `<p class="small">Nothing logged yet.</p>`;
+  } catch (_) { fail(); }
+}
+PAGES.log = { show: loadLog };
+
+// --- Alignment details (from the Align tab) -----------------------------------------------------
+async function showAlignmentDetails() {
+  let a;
+  try { a = await api("alignment"); } catch (_) { fail(); return; }
+  modal(`
+    <h2>Alignment</h2>
+    <p>${esc(a.info || (a.connected ? "Not aligned yet." : "Not connected to the telescope."))}</p>
+    ${a.points.length ? `<ul class="points">${a.points.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
+    ${a.connected && a.isAux ? `<div class="row"><button id="clrAlign">Clear alignment</button></div>` : ""}
+    <h3 class="small" style="margin:14px 0 4px">BRIGHT STARS AND PLANETS WELL PLACED NOW</h3>
+    <div id="alStars">${a.stars.map(o => rowHtml(o)).join("") || `<p class="small">None right now.</p>`}</div>
+    <h3 class="small" style="margin:14px 0 4px">SKYLINE</h3>
+    <p class="small">${esc(a.horizonStatus)}</p>
+    <div class="row">${a.hasHorizon ? `<button id="clrSkyline">Clear skyline</button>` : ""}<button class="primary" id="closeBtn">Close</button></div>`);
+  $("closeBtn").onclick = closeModal;
+  $("alStars").onclick = e => {
+    const item = e.target.closest(".item"); if (!item) return;
+    closeModal();
+    S.targetId = item.dataset.id; tellLaptop();
+    if (S.step !== "finished") S.step = "pick";
+    renderPanel();
+  };
+  const ask = (title, text, url, then) => {
+    modal(`<h2>${title}</h2><p>${text}</p><div class="row"><button class="primary" id="yesBtn">Clear</button><button id="noBtn">Cancel</button></div>`);
+    $("noBtn").onclick = closeModal;
+    $("yesBtn").onclick = async () => {
+      closeModal();
+      try { const r = await api(url, {}); toast(r.message); if (r.ok && then) await then(); } catch (_) { fail(); }
+    };
+  };
+  if ($("clrAlign")) $("clrAlign").onclick = () => ask("Clear the alignment?", "GoTo needs at least one star again afterwards.", "alignment/clear",
+    async () => { S.syncedIds = []; await pollState(); await pollSky(); S.step = "pick"; chooseDefaultTarget(); renderPanel(); });
+  if ($("clrSkyline")) $("clrSkyline").onclick = () => ask("Clear the skyline?", "Forget the skyline traced for this location.", "horizon/clear", pollSky);
+}
+
+// ---------------------------------------------------------------------------------------------
 // Start-up
 let wakeLock = null, startedAt = 0;
 async function requestWakeLock() {
@@ -920,7 +1460,7 @@ $("startBtn").onclick = async () => {
 if (!window.isSecureContext) $("startNote").textContent = "This page isn't on a secure (https) address, so the phone won't share its compass. Use the address from the QR code.";
 if (!KEY) $("startNote").textContent = "Open this page from the QR code on Celestron Manager's Alignment tab.";
 
-renderPanel();
+showTab(S.tab);
 pollState(); pollSky();
 setInterval(pollState, 1000);
 setInterval(pollSky, 30000);

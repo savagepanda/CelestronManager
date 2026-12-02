@@ -219,6 +219,7 @@ public partial class MainViewModel : ObservableObject
     private async Task CleanupMountAsync()
     {
         _statusTimer.Stop();
+        _movingAxes.Clear(); // or an arrow held when the connection went would never move again
         var mount = _mount;
         _mount = null;
         if (mount is not null)
@@ -584,14 +585,17 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value) => UpdateSearchResults();
 
-    private void UpdateSearchResults()
+    private void UpdateSearchResults() => ReplaceRows(SearchResults, FindObjects(SearchText));
+
+    /// <summary>Objects matching <paramref name="text"/>; the planets and the Messier list when it is empty.</summary>
+    private List<ObjectRow> FindObjects(string text)
     {
         var now = DateTime.UtcNow;
-        IEnumerable<CelestialObject> found = string.IsNullOrWhiteSpace(SearchText)
+        IEnumerable<CelestialObject> found = string.IsNullOrWhiteSpace(text)
             ? Catalog.Objects.Where(o => o is SolarSystemObject { Body: not SolarSystemBody.Sun })
                 .Concat(Catalog.Objects.Where(o => o.Id.StartsWith("M ", StringComparison.Ordinal)).OrderBy(o => int.Parse(o.Id[2..])))
-            : Catalog.Search(SearchText, 150);
-        ReplaceRows(SearchResults, found.Select(o => new ObjectRow(TonightPlanner.Evaluate(o, Site, now, MinGotoAltitude, Horizon))));
+            : Catalog.Search(text, 150);
+        return found.Select(o => new ObjectRow(TonightPlanner.Evaluate(o, Site, now, MinGotoAltitude, Horizon))).ToList();
     }
 
     /// <summary>
@@ -733,21 +737,28 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void SaveSettings()
     {
-        if (!AstroMath.TryParseSexagesimal(LatitudeText, out double lat) || Math.Abs(lat) > 90)
+        if (CheckSettings(LatitudeText, LongitudeText, MinGotoAltitude, MaxGotoAltitude, out double lat, out double lon) is { } error)
         {
-            MessageBox.Show("Latitude must be between -90 and 90 (north positive), e.g. 51.4769 or 51 28 37.", "Settings");
+            MessageBox.Show(error, "Settings");
             return;
         }
-        if (!AstroMath.TryParseSexagesimal(LongitudeText, out double lon) || Math.Abs(lon) > 180)
-        {
-            MessageBox.Show("Longitude must be between -180 and 180 (EAST positive, west negative), e.g. -0.0005 or -74 0 21.", "Settings");
-            return;
-        }
-        if (GotoAltitudeLimits.Validate(MinGotoAltitude, MaxGotoAltitude) is { } limitError)
-        {
-            MessageBox.Show(limitError, "Settings");
-            return;
-        }
+        ApplySettings(lat, lon);
+    }
+
+    /// <summary>Why these settings can't be saved, or null (with the location parsed) if they can.</summary>
+    private static string? CheckSettings(string latText, string lonText, double minGoto, double maxGoto, out double lat, out double lon)
+    {
+        lon = 0;
+        if (!AstroMath.TryParseSexagesimal(latText, out lat) || Math.Abs(lat) > 90)
+            return "Latitude must be between -90 and 90 (north positive), e.g. 51.4769 or 51 28 37.";
+        if (!AstroMath.TryParseSexagesimal(lonText, out lon) || Math.Abs(lon) > 180)
+            return "Longitude must be between -180 and 180 (EAST positive, west negative), e.g. -0.0005 or -74 0 21.";
+        return GotoAltitudeLimits.Validate(minGoto, maxGoto);
+    }
+
+    /// <summary>Saves the Settings tab (already checked) and updates everything that depends on it.</summary>
+    private void ApplySettings(double lat, double lon)
+    {
         double.TryParse(ElevationText, NumberStyles.Float, CultureInfo.InvariantCulture, out double elev);
         _settings.LatitudeDeg = lat;
         _settings.LongitudeDeg = lon;
@@ -908,11 +919,13 @@ public partial class MainViewModel : ObservableObject
     // --- log ---------------------------------------------------------------------------------
 
     public ObservableCollection<LogEntry> Log { get; } = [];
+    private int _logSeq;
     [ObservableProperty] private string _lastMessage = "";
 
     public void AddLog(string message, bool isError = false)
     {
         Log.Insert(0, new LogEntry(DateTime.Now, message, isError));
+        _logSeq++;
         while (Log.Count > 300) Log.RemoveAt(Log.Count - 1);
         LastMessage = message;
     }
