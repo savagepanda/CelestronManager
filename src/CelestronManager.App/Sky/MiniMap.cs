@@ -7,6 +7,7 @@ using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Catalog;
 using CelestronManager.Core.Map;
 using static CelestronManager.Core.Astronomy.AstroMath;
+using CelestronManager.Core.Session;
 
 namespace CelestronManager.App.Sky;
 
@@ -553,12 +554,4 @@ public sealed class MapLocationEventArgs(double latitudeDeg, double longitudeDeg
 {
     public double LatitudeDeg { get; } = latitudeDeg;
     public double LongitudeDeg { get; } = longitudeDeg;
-}
-
-/// <summary>The map's size steps, smallest first.</summary>
-public enum MiniMapSize
-{
-    VerySmall,
-    Small,
-    Large,
 }

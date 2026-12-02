@@ -1,16 +1,14 @@
-using System.Windows.Threading;
-using CelestronManager.App.ViewModels;
 using CelestronManager.Core.Mount;
 using CelestronManager.Core.Phone;
 
-namespace CelestronManager.App.Phone;
+namespace CelestronManager.Core.Session;
 
-/// <summary>Connects the phone page's web server (background threads) to the view model (UI thread).</summary>
-internal sealed class PhoneBridge(MainViewModel vm, Dispatcher dispatcher) : IPhoneBridge
+/// <summary>Connects the phone page's web server (background threads) to the session (its own thread).</summary>
+internal sealed class SessionPhoneBridge(TelescopeSession vm, SynchronizationContext context) : IPhoneBridge
 {
-    private Task<T> OnUi<T>(Func<T> f) => dispatcher.InvokeAsync(f).Task;
-    private Task<T> OnUi<T>(Func<Task<T>> f) => dispatcher.InvokeAsync(f).Task.Unwrap();
-    private Task OnUi(Func<Task> f) => dispatcher.InvokeAsync(f).Task.Unwrap();
+    private Task<T> OnUi<T>(Func<T> f) => context.InvokeAsync(f);
+    private Task<T> OnUi<T>(Func<Task<T>> f) => context.InvokeAsync(f);
+    private Task OnUi(Func<Task> f) => context.InvokeAsync(f);
 
     public Task<PhoneState> GetStateAsync() => OnUi(vm.GetPhoneState);
 

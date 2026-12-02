@@ -1,9 +1,8 @@
 using System.Globalization;
-using System.IO;
 using CelestronManager.Core.Mount;
 using CelestronManager.Core.Phone;
 
-namespace CelestronManager.App.ViewModels;
+namespace CelestronManager.Core.Session;
 
 /// <summary>
 /// The phone remote: the laptop's tabs (Find object, Tonight, Weather, Alignment, Settings, Log) and
@@ -13,7 +12,7 @@ namespace CelestronManager.App.ViewModels;
 /// or anything that would need the PC to ask is refused (see <see cref="PhoneGotoAsync"/>).
 /// </para>
 /// </summary>
-public partial class MainViewModel
+public partial class TelescopeSession
 {
     private static readonly PhoneResult NotConnected = new(false, "The laptop isn't connected to the telescope.");
 

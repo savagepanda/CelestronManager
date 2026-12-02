@@ -1,8 +1,9 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using CelestronManager.Core.Session;
 
 namespace CelestronManager.App;
 
@@ -54,7 +55,7 @@ public partial class App : Application
         if (selArg >= 0 && selArg + 1 < args.Length && window.ViewModel.Catalog.Find(args[selArg + 1]) is { } selected)
             window.SelectAndLookForDemo(selected);
         int sizeArg = Array.IndexOf(args, "--map-size");
-        if (sizeArg >= 0 && sizeArg + 1 < args.Length && Enum.TryParse<Sky.MiniMapSize>(args[sizeArg + 1], true, out var mapSize))
+        if (sizeArg >= 0 && sizeArg + 1 < args.Length && Enum.TryParse<MiniMapSize>(args[sizeArg + 1], true, out var mapSize))
             window.SetMapSizeForDemo(mapSize);
         if (args.Contains("--map-pick"))
         {

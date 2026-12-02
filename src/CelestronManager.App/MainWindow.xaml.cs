@@ -1,4 +1,4 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -10,6 +10,7 @@ using CelestronManager.App.ViewModels;
 using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Catalog;
 using CelestronManager.Core.Mount;
+using CelestronManager.Core.Session;
 
 namespace CelestronManager.App;
 

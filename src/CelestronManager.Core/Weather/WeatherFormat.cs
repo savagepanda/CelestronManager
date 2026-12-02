@@ -2,7 +2,7 @@ using System.Globalization;
 using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Weather;
 
-namespace CelestronManager.App;
+namespace CelestronManager.Core.Weather;
 
 /// <summary>Weather text in the units of the PC's region (metric, or °F / mph / miles in the US etc.).</summary>
 public static class WeatherFormat

@@ -1,17 +1,15 @@
-using System.IO;
-using System.Windows;
 using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Horizon;
 using CelestronManager.Core.Phone;
 using CommunityToolkit.Mvvm.Input;
 
-namespace CelestronManager.App.ViewModels;
+namespace CelestronManager.Core.Session;
 
 /// <summary>
 /// The local skyline (trees, roofs, hills), traced with the phone and kept per observing location.
 /// Objects behind it are left out of Tonight and the alignment stars, and GoTo asks before slewing there.
 /// </summary>
-public partial class MainViewModel
+public partial class TelescopeSession
 {
     private HorizonStore? _horizonStore;
     private HorizonProfile? _horizon;
@@ -59,12 +57,10 @@ public partial class MainViewModel
     }
 
     [RelayCommand]
-    private void ClearHorizon()
+    private async Task ClearHorizonAsync()
     {
         if (Horizon.IsEmpty) return;
-        if (MessageBox.Show("Forget the skyline traced for this location?", "Skyline", MessageBoxButton.YesNo, MessageBoxImage.Question,
-                MessageBoxResult.No) != MessageBoxResult.Yes)
-            return;
+        if (!await _prompt.ConfirmAsync("Skyline", "Forget the skyline traced for this location?", PromptStyle.Question)) return;
         HorizonStore.Remove(Site);
         AddLog("Skyline cleared for this location.");
         RefreshAfterHorizonChange();
@@ -77,16 +73,16 @@ public partial class MainViewModel
             : "";
 
     /// <summary>Asks before slewing to a point behind the trees or roofs (it may still be worth it if the object is rising).</summary>
-    private bool ConfirmClearOfSkyline(HorizontalCoordinates hz, string name)
+    private Task<bool> ConfirmClearOfSkylineAsync(HorizontalCoordinates hz, string name)
     {
         string note = SkylineNote(hz);
-        if (note.Length == 0) return true;
-        return MessageBox.Show($"{name} is {note}, so you probably can't see it from here.\n\nSlew anyway?", "Behind the skyline",
-            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+        if (note.Length == 0) return Task.FromResult(true);
+        return _prompt.ConfirmAsync("Behind the skyline", $"{name} is {note}, so you probably can't see it from here.\n\nSlew anyway?",
+            PromptStyle.Question);
     }
 
     /// <summary>A made-up skyline (a row of trees, a roof and a gap) for screenshot runs.</summary>
-    internal void LoadSkylineForDemo()
+    public void LoadSkylineForDemo()
     {
         var alt = new double?[HorizonProfile.Bins];
         for (int az = 0; az < HorizonProfile.Bins; az++)

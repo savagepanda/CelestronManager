@@ -1,22 +1,15 @@
 using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.IO;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using CelestronManager.App.Phone;
 using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Catalog;
 using CelestronManager.Core.Mount;
 using CelestronManager.Core.Phone;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using QRCoder;
 
-namespace CelestronManager.App.ViewModels;
+namespace CelestronManager.Core.Session;
 
 /// <summary>The phone remote: its web server, and what the phone page can see and do (see also MainViewModel.Remote).</summary>
-public partial class MainViewModel
+public partial class TelescopeSession
 {
     private PhoneServer? _phoneServer;
     private bool _phoneStarting;
@@ -29,7 +22,8 @@ public partial class MainViewModel
     [ObservableProperty] private bool _phoneRunning;
     [ObservableProperty] private string _phoneStatus = "";
     [ObservableProperty] private string _phoneUrl = "";
-    [ObservableProperty] private ImageSource? _phoneQr;
+    /// <summary>The phone page on this computer (plain HTTP, loopback only, with the key), or "" when it is off.</summary>
+    [ObservableProperty] private string _phoneLocalUrl = "";
     [ObservableProperty] private string? _selectedPhoneAddress;
     public ObservableCollection<string> PhoneAddresses { get; } = [];
 
@@ -70,7 +64,7 @@ public partial class MainViewModel
                 var ca = PhoneCertificates.LoadOrCreateAuthority(AppSettings.Folder);
                 return (ca, PhoneCertificates.LoadOrCreateServerCertificate(AppSettings.Folder, ca, addresses));
             });
-            var server = new PhoneServer(new PhoneBridge(this, Application.Current.Dispatcher), _settings.PhoneKey,
+            var server = new PhoneServer(new SessionPhoneBridge(this, _context), _settings.PhoneKey,
                 certificate, authority, _settings.PhonePort, _settings.PhonePort + 1);
             await server.StartAsync();
             if (!PhoneEnabled)
@@ -87,8 +81,10 @@ public partial class MainViewModel
             PhoneStatus = addresses.Count == 0
                 ? "This PC has no network connection the phone can reach. Join the WiFi the phone uses, then press Refresh."
                 : "Scan the code with the phone's camera. The first time, the phone warns that the connection is not private: " +
-                  "tap Advanced (Show details on iPhone) and continue to the page. If the page does not open, allow Celestron Manager " +
-                  "through Windows Firewall.";
+                  "tap Advanced (Show details on iPhone) and continue to the page. If the page does not open, " +
+                  (OperatingSystem.IsWindows()
+                      ? "allow Celestron Manager through Windows Firewall."
+                      : $"open TCP port {_settings.PhonePort} in this computer's firewall.");
             AddLog($"Phone remote on at {PhoneUrlWithoutKey()}.");
         }
         catch (Exception ex)
@@ -109,8 +105,8 @@ public partial class MainViewModel
         var server = _phoneServer;
         _phoneServer = null;
         PhoneRunning = false;
-        PhoneQr = null;
         PhoneUrl = "";
+        PhoneLocalUrl = "";
         PhoneStatus = PhoneOffText;
         if (server is not null)
         {
@@ -127,50 +123,16 @@ public partial class MainViewModel
         if (PhoneEnabled) await StartPhoneServerAsync();
     }
 
-    [RelayCommand]
-    private void OpenPhonePageHere()
-    {
-        if (_phoneServer is null) return;
-        try
-        {
-            Process.Start(new ProcessStartInfo($"http://localhost:{_phoneServer.HttpPort}/#k={_settings.PhoneKey}") { UseShellExecute = true });
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-        {
-            AddLog($"Could not open the browser: {ex.Message}", isError: true);
-        }
-    }
-
     private string PhoneUrlWithoutKey() => _phoneServer is null || SelectedPhoneAddress is null
         ? "" : $"https://{SelectedPhoneAddress}:{_phoneServer.HttpsPort}/";
 
     private void UpdatePhoneUrl()
     {
-        if (_phoneServer is null || SelectedPhoneAddress is null)
-        {
-            PhoneUrl = "";
-            PhoneQr = null;
-            return;
-        }
-        PhoneUrl = $"{PhoneUrlWithoutKey()}#k={_settings.PhoneKey}";
-        PhoneQr = MakeQrCode(PhoneUrl);
+        PhoneLocalUrl = _phoneServer is { HttpPort: > 0 } server ? $"http://localhost:{server.HttpPort}/#k={_settings.PhoneKey}" : "";
+        PhoneUrl = _phoneServer is null || SelectedPhoneAddress is null ? "" : $"{PhoneUrlWithoutKey()}#k={_settings.PhoneKey}";
     }
 
-    private static BitmapImage MakeQrCode(string text)
-    {
-        using var generator = new QRCodeGenerator();
-        using var data = generator.CreateQrCode(text, QRCodeGenerator.ECCLevel.M);
-        byte[] png = new PngByteQRCode(data).GetGraphic(8);
-        var image = new BitmapImage();
-        image.BeginInit();
-        image.CacheOption = BitmapCacheOption.OnLoad;
-        image.StreamSource = new MemoryStream(png);
-        image.EndInit();
-        image.Freeze();
-        return image;
-    }
-
-    // --- what the phone page uses (called on the UI thread by PhoneBridge) ---------------------
+    // --- what the phone page uses (called on the session thread by SessionPhoneBridge) ---------------------
 
     internal PhoneState GetPhoneState()
     {

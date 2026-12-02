@@ -1,7 +1,7 @@
 using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Catalog;
 
-namespace CelestronManager.App.ViewModels;
+namespace CelestronManager.Core.Session;
 
 /// <summary>One object in a list, with its position at the time the list was built.</summary>
 public sealed class ObjectRow

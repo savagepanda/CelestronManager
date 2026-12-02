@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CelestronManager.Core.Mount;
 
-namespace CelestronManager.App;
+namespace CelestronManager.Core.Session;
 
 public enum ConnectionKind
 {
@@ -64,6 +64,14 @@ public sealed record ConnectionOption(ConnectionKind Kind, string Label, string 
     ];
 }
 
+/// <summary>The size steps of the Sky view's map, smallest first.</summary>
+public enum MiniMapSize
+{
+    VerySmall,
+    Small,
+    Large,
+}
+
 public sealed class AppSettings
 {
     public double LatitudeDeg { get; set; } = 40.0;
@@ -103,7 +111,7 @@ public sealed class AppSettings
     public bool MapTilesEnabled { get; set; } = true;
 
     /// <summary>Size of the Sky view's map.</summary>
-    public Sky.MiniMapSize MapSize { get; set; } = Sky.MiniMapSize.Small;
+    public MiniMapSize MapSize { get; set; } = MiniMapSize.Small;
 
     /// <summary>Run the web server for the phone alignment assistant.</summary>
     public bool PhoneEnabled { get; set; }

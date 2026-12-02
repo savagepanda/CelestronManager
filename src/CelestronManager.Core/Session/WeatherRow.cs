@@ -1,6 +1,6 @@
 using CelestronManager.Core.Weather;
 
-namespace CelestronManager.App.ViewModels;
+namespace CelestronManager.Core.Session;
 
 /// <summary>One hour in the Weather tab.</summary>
 public sealed class WeatherRow(WeatherSample s, bool isDark)
