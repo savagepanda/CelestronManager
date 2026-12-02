@@ -35,6 +35,7 @@ public sealed class SkyView : Grid
     public static readonly DependencyProperty ShowEquatorialGridProperty = Register(nameof(ShowEquatorialGrid), false);
     public static readonly DependencyProperty ShowDeepSkyProperty = Register(nameof(ShowDeepSky), true);
     public static readonly DependencyProperty ShowLabelsProperty = Register(nameof(ShowLabels), true);
+    public static readonly DependencyProperty ShowConstellationsProperty = Register(nameof(ShowConstellations), true);
     public static readonly DependencyProperty FollowTelescopeProperty = Register(nameof(FollowTelescope), false);
     public static readonly DependencyProperty WeatherProperty = Register<WeatherForecast?>(nameof(Weather), null);
     public static readonly DependencyProperty ShowWeatherProperty = Register(nameof(ShowWeather), true);
@@ -54,6 +55,9 @@ public sealed class SkyView : Grid
     public bool ShowEquatorialGrid { get => (bool)GetValue(ShowEquatorialGridProperty); set => SetValue(ShowEquatorialGridProperty, value); }
     public bool ShowDeepSky { get => (bool)GetValue(ShowDeepSkyProperty); set => SetValue(ShowDeepSkyProperty, value); }
     public bool ShowLabels { get => (bool)GetValue(ShowLabelsProperty); set => SetValue(ShowLabelsProperty, value); }
+
+    /// <summary>Constellation stick figures, and their names when labels are on.</summary>
+    public bool ShowConstellations { get => (bool)GetValue(ShowConstellationsProperty); set => SetValue(ShowConstellationsProperty, value); }
 
     /// <summary>Look where the telescope looks. Switched off when the user drags the view.</summary>
     public bool FollowTelescope { get => (bool)GetValue(FollowTelescopeProperty); set => SetValue(FollowTelescopeProperty, value); }
@@ -109,6 +113,8 @@ public sealed class SkyView : Grid
 
     private CachedObject[] _fixed = [];
     private SolarSystemObject[] _bodies = [];
+    private Vec3[][]? _constellationLines;
+    private (string Name, Vec3 At)[] _constellationLabels = [];
     private readonly List<HitItem> _hits = [];
     private readonly List<LabelCandidate> _labels = [];
     private Point? _telescopeScreen, _selectedScreen;
@@ -117,7 +123,7 @@ public sealed class SkyView : Grid
 
     private readonly record struct CachedObject(FixedObject Object, Vec3 Equatorial, double Magnitude, bool HasMagnitude, bool IsStar, string? MessierId, string? StarName);
     private readonly record struct HitItem(double X, double Y, double Radius, CelestialObject Object, double Magnitude);
-    private readonly record struct LabelCandidate(string Text, double X, double Y, double Offset, Brush Brush, double Size, double Priority);
+    private readonly record struct LabelCandidate(string Text, double X, double Y, double Offset, Brush Brush, double Size, double Priority, bool Centred = false);
 
     public SkyView()
     {
@@ -209,6 +215,38 @@ public sealed class SkyView : Grid
         _bodies = Catalog.Objects.OfType<SolarSystemObject>().ToArray();
     }
 
+    /// <summary>
+    /// Constellation lines as unit vectors (equator of date), with points every couple of degrees so
+    /// that a line that runs behind the camera is cut where it leaves the view rather than dropped.
+    /// </summary>
+    private void BuildConstellationCache()
+    {
+        var now = DateTime.UtcNow;
+        Vec3 V(EquatorialCoordinates eq) => SkyVectors.FromEquatorial(Transforms.PrecessFromJ2000(eq, now));
+        var lines = new List<Vec3[]>();
+        foreach (var figure in Constellations.All)
+        {
+            foreach (var strip in figure.Lines)
+            {
+                var points = new List<Vec3> { V(strip[0]) };
+                for (int i = 1; i < strip.Count; i++)
+                {
+                    Vec3 a = points[^1], b = V(strip[i]);
+                    double angle = Math.Acos(Math.Clamp(a.Dot(b), -1, 1)) * RadToDeg;
+                    int steps = Math.Max(1, (int)Math.Ceiling(angle / 2));
+                    for (int k = 1; k <= steps; k++)
+                        points.Add((a * (1 - (double)k / steps) + b * ((double)k / steps)).Normalized());
+                }
+                lines.Add([.. points]);
+            }
+        }
+        _constellationLines = [.. lines];
+        _constellationLabels = Constellations.All
+            .SelectMany(f => f.Labels)
+            .Select(l => (l.Name.ToUpperInvariant(), V(l.Position)))
+            .ToArray();
+    }
+
     // --- view control -------------------------------------------------------------------------
 
     public void LookAt(HorizontalCoordinates hz, double? maxFov = null)
@@ -219,24 +257,11 @@ public sealed class SkyView : Grid
         Invalidate();
     }
 
-    public void LookAtSelected()
-    {
-        if (SelectedObject is { } o && Site is { } site) LookAt(o.GetHorizontal(ChartTime, site), 50);
-    }
-
     /// <summary>Looks at an object where it is at the time shown.</summary>
     public void LookAtObject(CelestialObject obj)
     {
         if (Site is { } site) LookAt(obj.GetHorizontal(ChartTime, site), 50);
     }
-
-    public void LookAtTelescope()
-    {
-        if (TelescopePosition is { } t) LookAt(t);
-    }
-
-    public void LookUp() => LookAt(new HorizontalCoordinates(75, _viewAz));
-    public void LookAtHorizon() => LookAt(new HorizontalCoordinates(20, _viewAz));
 
     public void ResetCamera()
     {
@@ -380,6 +405,8 @@ public sealed class SkyView : Grid
     private static readonly Pen EqPen = P(B(70, 170, 170, 60), 0.8);
     private static readonly Pen EquatorPen = P(B(70, 170, 170, 120), 1.1);
     private static readonly Pen EclipticPen = P(B(220, 180, 80, 110), 1.1, DashStyles.Dash);
+    private static readonly Pen ConstellationPen = P(B(120, 150, 215, 95), 1.0);
+    private static readonly Brush ConstellationLabelBrush = B(130, 155, 210, 165);
     private static readonly Brush CardinalBrush = B(230, 180, 90);
     private static readonly Brush StarBrush = B(235, 240, 255);
     private static readonly Brush StarLabelBrush = B(170, 185, 210);
@@ -495,6 +522,22 @@ public sealed class SkyView : Grid
                 DrawCurve(dc, AltAzPen, Enumerable.Range(0, 145).Select(i => SkyCamera.ToScene(new HorizontalCoordinates(alt, i * 2.5))));
             for (int az = 0; az < 360; az += 30)
                 DrawCurve(dc, AltAzPen, Enumerable.Range(0, 31).Select(i => SkyCamera.ToScene(new HorizontalCoordinates(i * 2.9, az))));
+        }
+        if (ShowConstellations)
+        {
+            if (_constellationLines is null) BuildConstellationCache();
+            foreach (var line in _constellationLines!)
+                DrawCurve(dc, ConstellationPen, line.Select(v => SkyCamera.ToScene(eqToHz.Transform(v))));
+            if (fov >= 12)
+            {
+                foreach (var (name, at) in _constellationLabels)
+                {
+                    var hz = eqToHz.Transform(at);
+                    if (hz.Z < 0.03 || !_cam.ProjectDirection(SkyCamera.ToScene(hz), out var p)) continue;
+                    if (p.X < 0 || p.Y < 0 || p.X > w || p.Y > h) continue;
+                    _labels.Add(new LabelCandidate(name, p.X, p.Y, 0, ConstellationLabelBrush, 10.5, 1, Centred: true));
+                }
+            }
         }
         DrawCurve(dc, HorizonPen, Enumerable.Range(0, 181).Select(i => SkyCamera.ToScene(new HorizontalCoordinates(0, i * 2))));
 
@@ -864,7 +907,7 @@ public sealed class SkyView : Grid
             foreach (var l in _labels.OrderByDescending(l => l.Priority).Take(250))
             {
                 var ft = Text(l.Text, l.Size, l.Brush);
-                var rect = new Rect(l.X + l.Offset, l.Y - ft.Height / 2 - 1, ft.Width, ft.Height);
+                var rect = new Rect(l.Centred ? l.X - ft.Width / 2 : l.X + l.Offset, l.Y - ft.Height / 2 - 1, ft.Width, ft.Height);
                 if (rect.Right > w || rect.Bottom > h || rect.Left < 0 || rect.Top < 0) continue;
                 if (placed.Any(p => p.IntersectsWith(rect))) continue;
                 placed.Add(rect);
@@ -887,7 +930,8 @@ public sealed class SkyView : Grid
         bool now = Math.Abs(TimeOffsetHours) < 1e-6;
         string when = utc.ToLocalTime().ToString("ddd d MMM  HH:mm", CultureInfo.CurrentCulture) +
                       (now ? "  (now)" : $"  ({TimeOffsetHours:+0.##;-0.##} h)");
-        string top = $"{when}     Field {_fov:0}°";
+        string sidereal = TimeSpan.FromHours(Transforms.LocalSiderealDeg(utc, site.LongitudeDeg) / 15).ToString(@"hh\:mm");
+        string top = $"{when}   Sidereal {sidereal}     Field {_fov:0}°";
         if (ShowWeather && Weather is not null)
             top += Environment.NewLine + (WeatherAt(utc) is { } wx ? WeatherFormat.SkyLine(wx) : "No weather forecast for this time");
         DrawHud(dc, top, new Point(6, 6), alignRight: false, alignBottom: false);

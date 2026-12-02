@@ -2,9 +2,11 @@
 
 A Windows desktop app for pointing a **Celestron Evolution** telescope (and other NexStar / AUX-bus Celestron mounts) at objects in the night sky.
 
-- **Find object**: search about 13,700 objects: all Messier, NGC and IC objects, about 285 bright stars, the planets and the Moon. Search by name or designation (`M 31`, `NGC 7000`, `Vega`, `Ring Nebula`, `Saturn`).
+The window is the Sky view, always visible. A header bar holds the connection (its drop-down has the connection settings), search, **Tonight**, **Alignment**, a **View** menu (what the sky shows, following the telescope, reset zoom), the time slider, **Night** mode and a ☰ menu for **Weather**, **Settings** and **Log**. Those pages open in a panel on the right, beside the sky (drag its edge to resize; open the same page again or press ✕ to close). The telescope panel on the left (position, tracking, alignment, the slew pad) folds away with its chevron. Picking an object in search, Tonight or Alignment turns the sky to it, and its details, GoTo and Align appear in a card at the top right of the sky.
+
+- **Search**: search about 13,700 objects: all Messier, NGC and IC objects, about 285 bright stars, the planets and the Moon. Search by name or designation (`M 31`, `NGC 7000`, `Vega`, `Ring Nebula`, `Saturn`).
 - **Tonight**: lists what is above your altitude limit right now, with magnitude, direction, rising or setting, when each object is highest, and how long it stays up.
-- **Sky view**: a 3D planetarium. You stand in a field behind a model of the telescope, which turns to where the mount points and shines a beam into the sky. The sky shows stars, planets, the Moon and Messier/NGC objects, and a dashed green line leads from the telescope to the selected object. Drag to look around, use the wheel to zoom, and click an object to select it. Right-click an object to slew to it, or to align (sync) on it once it is centred in the eyepiece; right-click empty sky to slew there. A time slider shows the sky up to 12 hours ahead or back. A small map in the corner shows where you are, with a cone in the direction the telescope points and a line towards the selected object (map tiles © OpenStreetMap contributors, kept on disk for use in the field; downloads can be turned off in Settings). Drag the map to move around and use the wheel to zoom; to correct your location, drag the blue dot (or double-click) to the exact spot, use the map's size button (it steps through small, large and very small, and is remembered) to make it large for precision, and press Set location.
+- **Sky view**: a 3D planetarium. You stand in a field behind a model of the telescope, which turns to where the mount points and shines a beam into the sky. The sky shows stars, planets, the Moon, Messier/NGC objects and the constellation figures with their names, and a dashed green line leads from the telescope to the selected object. Drag to look around, use the wheel to zoom, and click an object to select it. Right-click an object to slew to it, or to align (sync) on it once it is centred in the eyepiece; right-click empty sky to slew there. A time slider shows the sky up to 12 hours ahead or back. A small map in the corner shows where you are, with a cone in the direction the telescope points and a line towards the selected object (map tiles © OpenStreetMap contributors, kept on disk for use in the field; downloads can be turned off in Settings). Drag the map to move around and use the wheel to zoom; to correct your location, drag the blue dot (or double-click) to the exact spot, use the map's size button (it steps through small, large and very small, and is remembered) to make it large for precision, and press Set location.
 - **Weather**: an hourly forecast from [Open-Meteo](https://open-meteo.com) (free, no account) for your location: cloud cover by layer, precipitation, temperature and dew point, humidity, wind and visibility, with an observing rating per hour and the best dark window in the next 24 hours. The Sky view draws the forecast clouds (low, mid and high decks, drifting with the wind), rain, snow and fog for the time on its slider, and dims the stars for haze and thin cloud. The clouds show how much of the sky is covered, not where real clouds are. Turn the download off in Settings; the location is sent rounded to about 1 km.
 - **GoTo / Align**: slew to the selected object, or correct the pointing on it once it is centred (asks first).
 - **Manual slew**: hold the arrow buttons or arrow keys, with speeds 1–9. **Esc stops everything.**
@@ -130,9 +132,11 @@ src/CelestronManager.Core     Astronomy, catalogue, mount protocols, simulators 
   Mount/                      IMount, NexStarMount (hand controller), AuxMount (motors), AlignmentModel, transports
   Simulation/                 AuxSimulator, NexStarSimulator (TCP on localhost)
   Data/catalog.csv            Generated catalogue (embedded resource)
+  Data/constellations.txt     Generated constellation figures and names (embedded resource)
 src/CelestronManager.App      WPF UI (MVVM, Fluent dark theme, night-vision shader)
 tests/CelestronManager.Tests  xUnit tests
 tools/build_catalog.py        Rebuilds Data/catalog.csv from the raw catalogues
+tools/build_constellations.py Rebuilds Data/constellations.txt from d3-celestial
 ```
 
 ### Rebuilding the catalogue
@@ -157,13 +161,28 @@ curl.exe -g -L -o data/raw/bsc5.tsv "https://vizier.cfa.harvard.edu/viz-bin/asu-
 python -I tools/build_catalog.py
 ```
 
+### Rebuilding the constellation figures
+
+```powershell
+curl.exe -L -o data/raw/constellations.lines.json https://raw.githubusercontent.com/ofrohn/d3-celestial/master/data/constellations.lines.json
+```
+
+```powershell
+curl.exe -L -o data/raw/constellations.json https://raw.githubusercontent.com/ofrohn/d3-celestial/master/data/constellations.json
+```
+
+```powershell
+python -I tools/build_constellations.py
+```
+
 ### Developer aid
 
-`CelestronManager.App.exe --screenshot out.png [--tab N] [--sim] [--night]` renders the window to a PNG and exits. In this mode settings are never saved.
+`CelestronManager.App.exe --screenshot out.png [--tab N] [--select M42] [--sim] [--night]` renders the window to a PNG and exits. In this mode settings are never saved.
 
 ## Data credits
 
 - Deep-sky objects: [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga, CC-BY-SA-4.0.
 - Stars: Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991), via VizieR (V/50).
+- Constellation figures and names: [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, BSD-3-Clause (Copyright (c) 2015, Olaf Frohn).
 - Sun, Moon and planets: Paul Schlyter, *How to compute planetary positions*, accurate to about 1–2′.
 - AUX protocol details: the INDI `celestronaux` driver.

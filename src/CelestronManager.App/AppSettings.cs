@@ -62,9 +62,6 @@ public sealed class AppSettings
     /// <summary>The main window's left (telescope) panel is hidden.</summary>
     public bool LeftPanelCollapsed { get; set; }
 
-    /// <summary>The main window's connection bar is folded to one line.</summary>
-    public bool TopBarCollapsed { get; set; }
-
     public double PlannerMinAltitudeDeg { get; set; } = 20;
     public double PlannerMagnitudeLimit { get; set; } = 10;
     public bool PlannerMessierOnly { get; set; }

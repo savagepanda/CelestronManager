@@ -24,7 +24,7 @@ public partial class App : Application
         ThemeManager.Apply(settings.NightMode);
         window.Show();
 
-        // Developer aid: "--screenshot out.png [--tab N] [--sim] [--night] [--weather forecast.json] [--sky-time H] [--map-size VerySmall|Small|Large] [--map-pick] [--skyline]" renders the window to a PNG and exits.
+        // Developer aid: "--screenshot out.png [--tab N] [--select M42] [--sim] [--night] [--weather forecast.json] [--sky-time H] [--map-size VerySmall|Small|Large] [--map-pick] [--skyline]" renders the window to a PNG and exits.
         int shot = Array.IndexOf(e.Args, "--screenshot");
         if (shot >= 0 && shot + 1 < e.Args.Length)
             _ = TakeScreenshotAndExitAsync(window, e.Args[shot + 1], e.Args);
@@ -44,6 +44,10 @@ public partial class App : Application
         int timeArg = Array.IndexOf(args, "--sky-time");
         if (timeArg >= 0 && timeArg + 1 < args.Length && double.TryParse(args[timeArg + 1], System.Globalization.CultureInfo.InvariantCulture, out double hours))
             window.SetSkyTimeOffset(hours);
+        // "--select M42" selects an object and turns the Sky view to it (at the time shown).
+        int selArg = Array.IndexOf(args, "--select");
+        if (selArg >= 0 && selArg + 1 < args.Length && window.ViewModel.Catalog.Find(args[selArg + 1]) is { } selected)
+            window.SelectAndLookForDemo(selected);
         int sizeArg = Array.IndexOf(args, "--map-size");
         if (sizeArg >= 0 && sizeArg + 1 < args.Length && Enum.TryParse<Sky.MiniMapSize>(args[sizeArg + 1], true, out var mapSize))
             window.SetMapSizeForDemo(mapSize);

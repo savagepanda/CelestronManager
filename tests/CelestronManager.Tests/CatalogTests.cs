@@ -74,4 +74,25 @@ public class CatalogTests
         Assert.All(list, v => Assert.True(v.Object.IsMessier));
         Assert.InRange(list.Count, 20, 110);
     }
+
+    [Fact]
+    public void Constellations_AllEightyEightWithFigures()
+    {
+        var all = Constellations.All;
+        // 88 constellations; Serpens is one constellation with two labels (Caput and Cauda).
+        Assert.Equal(88, all.Count);
+        Assert.Equal(2, all.Single(c => c.Abbreviation == "Ser").Labels.Count);
+        Assert.All(all, c => Assert.NotEmpty(c.Lines));
+
+        // Orion's figure runs through Betelgeuse (RA 5h55m, Dec +7.4).
+        var orion = all.Single(c => c.Abbreviation == "Ori");
+        Assert.Equal("Orion", orion.Name);
+        Assert.Contains(orion.Lines.SelectMany(l => l),
+            p => Math.Abs(p.RaHours - 5.919) < 0.01 && Math.Abs(p.DecDeg - 7.407) < 0.05);
+        Assert.All(all.SelectMany(c => c.Lines).SelectMany(l => l), p =>
+        {
+            Assert.InRange(p.RaHours, 0, 24);
+            Assert.InRange(p.DecDeg, -90, 90);
+        });
+    }
 }

@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Data\catalog.csv" />
+    <EmbeddedResource Include="Data\constellations.txt" />
     <EmbeddedResource Include="Phone\phone.html" />
   </ItemGroup>
 

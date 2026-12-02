@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using CelestronManager.App.Sky;
 using CelestronManager.App.ViewModels;
@@ -23,7 +24,6 @@ public partial class MainWindow : Window
         InitializeComponent();
         _settings = settings;
         SetLeftPanelCollapsed(settings.LeftPanelCollapsed);
-        SetTopBarCollapsed(settings.TopBarCollapsed);
         // Fit smaller (laptop) screens.
         Width = Math.Min(Width, SystemParameters.WorkArea.Width - 20);
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 20);
@@ -33,21 +33,32 @@ public partial class MainWindow : Window
         _minuteTimer.Start();
         PreviewKeyDown += OnPreviewKeyDown;
         PreviewKeyUp += OnPreviewKeyUp;
+        PreviewMouseDown += OnPreviewMouseDownForFlyouts;
+        Deactivated += (_, _) => CloseFlyouts();
     }
 
     public MainViewModel ViewModel { get; }
 
-    public void SelectTab(int index) => Tabs.SelectedIndex = index;
-
     /// <summary>
-    /// The telescope and slew cards normally take their full height and the selected object card
-    /// gets the rest. On a very small window, keep room for the selected object card (its title and
-    /// the GoTo / Align buttons) and let the top cards scroll instead.
+    /// Developer aid (--tab N), numbered as the tabs used to be: 0 search, 1 Tonight, 2 Sky view (no
+    /// panel), 3 Weather, 4 Alignment, 5 Settings, 6 Log.
     /// </summary>
-    private void LeftColumn_SizeChanged(object sender, SizeChangedEventArgs e)
+    public void SelectTab(int index)
     {
-        const double SelectedCardMinHeight = 170;
-        LeftTopScroll.MaxHeight = Math.Max(120, e.NewSize.Height - SelectedCardMinHeight);
+        if (!IsLoaded)
+        {
+            Loaded += (_, _) => SelectTab(index); // flyouts are placed under their buttons, so wait for layout
+            return;
+        }
+        switch (index)
+        {
+            case 0: ShowFlyout(SearchFlyout); break;
+            case 1: OpenPage(TonightPage); break;
+            case 3: OpenPage(WeatherTab); break;
+            case 4: OpenPage(AlignmentPage); break;
+            case 5: OpenPage(SettingsPage); break;
+            case 6: OpenPage(LogPage); break;
+        }
     }
 
     // --- collapsible panels -------------------------------------------------------------------
@@ -58,33 +69,200 @@ public partial class MainWindow : Window
         _settings.Save();
     }
 
-    private void TopBarToggle_Click(object sender, RoutedEventArgs e)
-    {
-        SetTopBarCollapsed(!_settings.TopBarCollapsed);
-        _settings.Save();
-    }
-
-    /// <summary>Hide the left panel so the tabs (the Sky view) get the whole width, or show it again.</summary>
+    /// <summary>Hide the telescope panel so the Sky view gets the whole width, or show it again.</summary>
     private void SetLeftPanelCollapsed(bool collapsed)
     {
         _settings.LeftPanelCollapsed = collapsed;
         LeftPanel.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
-        LeftPanelColumn.Width = collapsed ? new GridLength(0) : new GridLength(340);
+        LeftPanelColumn.Width = collapsed ? new GridLength(0) : new GridLength(300);
         LeftPanelToggle.Content = collapsed ? "" : ""; // chevron right / left
         LeftPanelToggle.ToolTip = collapsed ? "Show the telescope panel" : "Hide the telescope panel";
     }
 
-    /// <summary>Fold the connection bar to one line (connection, clocks, night mode), or open it again.</summary>
-    private void SetTopBarCollapsed(bool collapsed)
+    // --- right-hand panel (Tonight, Alignment, Weather, Settings, Log) -----------------------
+
+    private double _drawerWidth = 640;
+
+    private bool DrawerOpen => Drawer.Visibility == Visibility.Visible;
+
+    /// <summary>Shows a page in the right-hand panel; showing the page that is already open closes the panel.</summary>
+    private void OpenPage(TabItem page)
     {
-        _settings.TopBarCollapsed = collapsed;
-        TopBarFull.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
-        TopBarCompact.Visibility = collapsed ? Visibility.Visible : Visibility.Collapsed;
-        TopBar.Padding = collapsed ? new Thickness(14, 6, 14, 6) : new Thickness(14, 12, 14, 12);
-        TopBarToggle.VerticalAlignment = collapsed ? VerticalAlignment.Center : VerticalAlignment.Top;
-        TopBarToggle.Content = collapsed ? "" : ""; // chevron down / up
-        TopBarToggle.ToolTip = collapsed ? "Show the connection settings" : "Fold the connection bar";
+        CloseFlyouts();
+        if (DrawerOpen && Tabs.SelectedItem == page)
+        {
+            CloseDrawer();
+            return;
+        }
+        Tabs.SelectedItem = page;
+        if (!DrawerOpen)
+        {
+            Drawer.Visibility = Visibility.Visible;
+            DrawerSplitter.Visibility = Visibility.Visible;
+            DrawerColumn.MinWidth = 360;
+            DrawerColumn.Width = new GridLength(_drawerWidth);
+        }
+        SyncPageToggles();
     }
+
+    private void CloseDrawer()
+    {
+        if (!DrawerOpen) return;
+        _drawerWidth = DrawerColumn.ActualWidth;
+        Drawer.Visibility = Visibility.Collapsed;
+        DrawerSplitter.Visibility = Visibility.Collapsed;
+        DrawerColumn.MinWidth = 0;
+        DrawerColumn.Width = new GridLength(0);
+        SyncPageToggles();
+    }
+
+    private void SyncPageToggles()
+    {
+        TonightToggle.IsChecked = DrawerOpen && Tabs.SelectedItem == TonightPage;
+        AlignmentToggle.IsChecked = DrawerOpen && Tabs.SelectedItem == AlignmentPage;
+    }
+
+    private void PageToggle_Click(object sender, RoutedEventArgs e) => OpenPage((TabItem)((FrameworkElement)sender).Tag);
+    private void MenuPage_Click(object sender, RoutedEventArgs e) => OpenPage((TabItem)((FrameworkElement)sender).Tag);
+    private void CloseDrawer_Click(object sender, RoutedEventArgs e) => CloseDrawer();
+
+    // --- flyouts: drop-downs under the header buttons, drawn inside the window --------------------
+
+    private Border? _openFlyout;
+
+    private Border[] Flyouts => [ConnectionFlyout, SearchFlyout, ViewFlyout, MenuFlyout];
+
+    private void FlyoutToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var flyout = Flyouts.Single(f => f.Tag == sender);
+        if (_openFlyout == flyout) CloseFlyouts();
+        else ShowFlyout(flyout);
+    }
+
+    /// <summary>
+    /// Opens a flyout under its header button (its Tag): lined up with the button's left edge, or with
+    /// its right edge for buttons on the right half of the window.
+    /// </summary>
+    private void ShowFlyout(Border flyout)
+    {
+        if (_openFlyout == flyout) return;
+        CloseFlyouts();
+        var anchor = (FrameworkElement)flyout.Tag;
+        var at = anchor.TranslatePoint(new Point(0, 0), Root);
+        double top = Math.Max(0, at.Y + anchor.ActualHeight + 4 - Root.RowDefinitions[0].ActualHeight);
+        if (at.X + anchor.ActualWidth / 2 < Root.ActualWidth / 2)
+        {
+            flyout.HorizontalAlignment = HorizontalAlignment.Left;
+            flyout.Margin = new Thickness(at.X, top, 0, 0);
+        }
+        else
+        {
+            flyout.HorizontalAlignment = HorizontalAlignment.Right;
+            flyout.Margin = new Thickness(0, top, Math.Max(0, Root.ActualWidth - at.X - anchor.ActualWidth), 0);
+        }
+        flyout.Visibility = Visibility.Visible;
+        _openFlyout = flyout;
+        if (anchor is ToggleButton t) t.IsChecked = true;
+    }
+
+    private void CloseFlyouts()
+    {
+        foreach (var f in Flyouts)
+        {
+            f.Visibility = Visibility.Collapsed;
+            if (f.Tag is ToggleButton t) t.IsChecked = false;
+        }
+        _openFlyout = null;
+    }
+
+    /// <summary>A click anywhere outside the open flyout (and its button) closes it.</summary>
+    private void OnPreviewMouseDownForFlyouts(object sender, MouseButtonEventArgs e)
+    {
+        if (_openFlyout is not { } flyout || e.OriginalSource is not DependencyObject source) return;
+        // A click in a drop-down list (a ComboBox in the flyout) comes from another window: keep it open.
+        if (source is Visual v && PresentationSource.FromVisual(v)?.RootVisual != this) return;
+        if (IsInside(source, flyout) || IsInside(source, (DependencyObject)flyout.Tag)) return;
+        CloseFlyouts();
+    }
+
+    private static bool IsInside(DependencyObject? element, DependencyObject container)
+    {
+        while (element is not null)
+        {
+            if (element == container) return true;
+            element = element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element);
+        }
+        return false;
+    }
+
+    // --- search and picking objects ---------------------------------------------------------------
+
+    private void SearchBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => ShowFlyout(SearchFlyout);
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (SearchBox.IsKeyboardFocusWithin) ShowFlyout(SearchFlyout);
+    }
+
+    /// <summary>Enter picks the first result; Down moves into the results.</summary>
+    private void SearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && ViewModel.SearchResults.FirstOrDefault() is { } first)
+        {
+            e.Handled = true;
+            PickObject(first);
+        }
+        else if (e.Key == Key.Down && SearchGrid.Items.Count > 0)
+        {
+            e.Handled = true;
+            if (SearchGrid.SelectedIndex < 0) SearchGrid.SelectedIndex = 0;
+            SearchGrid.UpdateLayout();
+            (SearchGrid.ItemContainerGenerator.ContainerFromIndex(SearchGrid.SelectedIndex) as DataGridRow)?
+                .MoveFocus(new TraversalRequest(FocusNavigationDirection.Next));
+        }
+    }
+
+    private void SearchGrid_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(SearchGrid, d) is DataGridRow { Item: ObjectRow row })
+            PickObject(row);
+    }
+
+    private void SearchGrid_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && SearchGrid.SelectedItem is ObjectRow row)
+        {
+            e.Handled = true;
+            PickObject(row);
+        }
+    }
+
+    /// <summary>Selects a search result, turns the Sky view to it and closes the results.</summary>
+    private void PickObject(ObjectRow row)
+    {
+        ViewModel.SelectedObject = row;
+        LookAt(row.Object);
+        CloseFlyouts();
+        Keyboard.ClearFocus();
+    }
+
+    /// <summary>
+    /// Picking an object in a list (search, Tonight, Alignment) turns the Sky view to it. Selections
+    /// made elsewhere (a click in the sky, the phone) leave the view alone.
+    /// </summary>
+    private void ObjectGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is DataGrid { SelectedItem: ObjectRow row } grid && (grid.IsKeyboardFocusWithin || grid.IsMouseOver))
+            LookAt(row.Object);
+    }
+
+    private void LookAt(CelestialObject obj)
+    {
+        SkyFollow.IsChecked = false;
+        Sky.LookAtObject(obj);
+    }
+
+    private void ClearSelection_Click(object sender, RoutedEventArgs e) => ViewModel.SelectedObject = null;
 
     // --- sky view ---------------------------------------------------------------------------
 
@@ -138,7 +316,7 @@ public partial class MainWindow : Window
                 async () => await ViewModel.AlignOnAsync(obj)));
             menu.Items.Add(new Separator());
             menu.Items.Add(Item("Select", true, null, () => ViewModel.SelectObject(obj)));
-            menu.Items.Add(Item("Look at it", true, null, () => { SkyFollow.IsChecked = false; Sky.LookAtObject(obj); }));
+            menu.Items.Add(Item("Look at it", true, null, () => LookAt(obj)));
         }
         else
         {
@@ -174,13 +352,9 @@ public partial class MainWindow : Window
             return item;
         }
     }
-    private void SkyLookSelected_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.LookAtSelected(); }
-    private void SkyLookTelescope_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.LookAtTelescope(); }
-    private void SkyLookUp_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.LookUp(); }
-    private void SkyHorizon_Click(object sender, RoutedEventArgs e) { SkyFollow.IsChecked = false; Sky.LookAtHorizon(); }
+
     private void SkyReset_Click(object sender, RoutedEventArgs e) => Sky.ResetCamera();
     private void SkyNow_Click(object sender, RoutedEventArgs e) => SkyTime.Value = 0;
-    private void WeatherSummary_Click(object sender, MouseButtonEventArgs e) => Tabs.SelectedItem = WeatherTab;
 
     /// <summary>Developer aid for screenshots: the location marker moved about 100 m (use --map-size to pick the map size).</summary>
     public void ShowMapPickForDemo()
@@ -190,6 +364,13 @@ public partial class MainWindow : Window
 
     /// <summary>Developer aid for screenshots: show the map at a size.</summary>
     public void SetMapSizeForDemo(MiniMapSize size) => Map.MapSize = size;
+
+    /// <summary>Developer aid for screenshots: select an object and look at it.</summary>
+    public void SelectAndLookForDemo(CelestialObject obj)
+    {
+        ViewModel.SelectObject(obj);
+        LookAt(obj);
+    }
 
     /// <summary>Developer aid for screenshots: show the sky this many hours from now.</summary>
     public void SetSkyTimeOffset(double hours) => SkyTime.Value = hours;
@@ -224,7 +405,9 @@ public partial class MainWindow : Window
     {
         if (e.Key == Key.Escape)
         {
+            // Esc always stops the telescope; it also closes an open drop-down.
             e.Handled = true;
+            CloseFlyouts();
             await ViewModel.AbortCommand.ExecuteAsync(null);
             return;
         }
