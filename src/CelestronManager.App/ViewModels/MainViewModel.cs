@@ -399,7 +399,11 @@ public partial class MainViewModel : ObservableObject
         SelectedObject = new ObjectRow(TonightPlanner.Evaluate(obj, Site, DateTime.UtcNow, MinGotoAltitude));
     }
 
-    partial void OnSelectedObjectChanged(ObjectRow? value) => UpdateSelectedDetails();
+    partial void OnSelectedObjectChanged(ObjectRow? value)
+    {
+        UpdateSelectedDetails();
+        _selectionSeq++; // the phone assistant follows the selection
+    }
 
     private void UpdateSelectedDetails()
     {

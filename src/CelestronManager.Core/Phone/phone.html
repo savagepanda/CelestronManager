@@ -106,6 +106,8 @@ const S = {
   step: "pick",        // pick | point | done | finished
   targetId: null,
   syncedIds: [],
+  laptopObject: null,  // the object selected on the PC, if the phone is following it (it may not be on the chart)
+  selectionSeq: null,  // the PC's selection counter last seen
   offset: parseFloat(localStorage.getItem("cmCompassOffset") || "0") || 0, // degrees added to the phone's heading
   sensor: "none",      // none | absolute | ios | relative | drag
   view: { alt: 35, az: 180 },   // used when there is no compass (drag to look around)
@@ -115,7 +117,10 @@ const deg = Math.PI / 180;
 const norm360 = a => ((a % 360) + 360) % 360;
 const compass = az => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(norm360(az) / 45) % 8];
 
-function target() { return S.sky?.objects.find(o => o.id === S.targetId) || null; }
+function target() {
+  return S.sky?.objects.find(o => o.id === S.targetId)
+    || (S.laptopObject?.id === S.targetId ? S.laptopObject : null);
+}
 function candidates() { return (S.sky?.objects || []).filter(o => o.candidate); }
 
 // ---------------------------------------------------------------------------------------------
@@ -128,11 +133,33 @@ async function pollState() {
     if (e instanceof AuthError) S.auth = false; else S.online = false;
   }
   updateStatus();
+  if (S.server) followLaptop(S.server);
+}
+
+/** When an object is selected on the PC, make it the phone's target so the chart shows where it is. */
+function followLaptop(st) {
+  const sel = st.selected;
+  if (sel && sel.id === S.targetId) S.laptopObject = sel; // keep its position fresh
+  if (S.selectionSeq === null) { S.selectionSeq = st.selectionSeq; return; } // ignore what was selected before this page opened
+  if (st.selectionSeq === S.selectionSeq) return;
+  S.selectionSeq = st.selectionSeq;
+  if (!sel || sel.id === S.targetId) return; // nothing selected, or the phone picked it itself
+  S.laptopObject = sel;
+  S.targetId = sel.id;
+  if (S.step !== "finished") S.step = "pick";
+  renderPanel();
+  toast(`Selected on the laptop: ${sel.name}`);
+  navigator.vibrate?.(15);
+}
+
+/** The phone picked a new target: select it on the PC too. */
+function tellLaptop() {
+  if (S.targetId) api("select", { id: S.targetId }).catch(() => {});
 }
 async function pollSky() {
   try {
     S.sky = await api("sky");
-    if (!S.targetId || !target() || (!target().candidate && S.step === "pick")) chooseDefaultTarget();
+    if (!S.targetId || !target()) chooseDefaultTarget();
     if (S.step === "pick") renderPanel();
   } catch (e) { if (e instanceof AuthError) S.auth = false; }
 }
@@ -199,11 +226,19 @@ function renderPanel() {
       p.innerHTML = `<h2>No alignment star available</h2><p>No bright star is between 20° and 75° up right now. Check the time and location on the laptop.</p>`;
       return;
     }
+    const starLike = t.kind === "star" || t.kind === "planet";
+    const look = t.alt <= 0
+      ? "It is below the horizon right now, so pick another."
+      : t.kind === "sun"
+      ? "Never look at the Sun, or point the telescope at it, without a proper solar filter."
+      : t.kind === "deepsky" || (t.mag ?? 0) > 3.5
+      ? "Turn until the ring is in the middle of the screen. It may be too faint to see without the telescope: use the stars around it to aim. A bright star aligns more accurately."
+      : `Turn until the ring is in the middle of the screen, then look past the phone: it is the bright ${t.kind === "planet" ? "planet" : t.kind === "moon" ? "Moon" : "star"} there.`;
     p.innerHTML = `
-      <h2>Star ${n}: find ${name}</h2>
-      <p>${esc(describe(t))} Turn until the ring is in the middle of the screen, then look past the phone: it is the bright ${t.kind === "planet" ? "planet" : "star"} there.</p>
+      <h2>${starLike ? `Star ${n}: find` : "Find"} ${name}</h2>
+      <p>${esc(describe(t))} ${esc(look)}</p>
       <div class="row">
-        <button class="primary" id="nextBtn">I can see it</button>
+        <button class="primary" id="nextBtn" ${t.alt <= 0 ? "disabled" : ""}>I can see it</button>
         <button id="otherBtn">Another star</button>
       </div>
       <div class="row" id="fixRow"><button class="link" id="fixBtn">Chart off? Aim the middle of the screen at ${name} and tap here</button></div>
@@ -244,15 +279,16 @@ function renderPanel() {
         <button class="${c < 3 ? "primary" : ""}" id="moreBtn">Add another star</button>
         <button class="${c >= 3 ? "primary" : ""}" id="finishBtn">Finished</button>
       </div>`;
-    $("moreBtn").onclick = () => { chooseDefaultTarget(); S.step = "pick"; renderPanel(); };
+    $("moreBtn").onclick = () => { chooseDefaultTarget(); tellLaptop(); S.step = "pick"; renderPanel(); };
     $("finishBtn").onclick = () => { S.step = "finished"; renderPanel(); };
   } else {
     p.innerHTML = `
       <h2>Aligned</h2>
       <p>Use Celestron Manager for GoTo. These arrows still work, for centring what you find.</p>
+      ${t ? `<p class="small">On the chart: ${name}, ${Math.round(t.alt)}° up in the ${compass(t.az)}.</p>` : ""}
       ${padHtml()}
       <div class="row"><button id="againBtn">Align on another star</button></div>`;
-    $("againBtn").onclick = () => { chooseDefaultTarget(); S.step = "pick"; renderPanel(); };
+    $("againBtn").onclick = () => { chooseDefaultTarget(); tellLaptop(); S.step = "pick"; renderPanel(); };
     bindPad();
   }
   updateStatus();
@@ -317,6 +353,7 @@ function otherStar() {
   if (list.length === 0) return;
   const i = list.findIndex(c => c.id === S.targetId);
   S.targetId = list[(i + 1) % list.length].id;
+  tellLaptop();
   renderPanel();
 }
 
@@ -603,14 +640,16 @@ function tapAt(e) {
   const x = e.clientX - r.left, y = e.clientY - r.top;
   const view = currentView();
   let best = null, bestD = 34;
-  for (const o of candidates()) {
+  for (const o of (S.sky?.objects || []).filter(o => o.candidate || o.kind !== "star")) {
     const p = project(objVec(o), view);
     if (!p.on) continue;
     const d = Math.hypot(p.x - x, p.y - y);
     if (d < bestD) { bestD = d; best = o; }
   }
-  if (best && best.id !== S.targetId && (S.step === "pick" || S.step === "finished" || S.step === "done")) {
-    S.targetId = best.id; S.step = "pick"; renderPanel();
+  if (best && best.id !== S.targetId && S.step !== "point") {
+    S.targetId = best.id; tellLaptop();
+    if (S.step !== "finished") S.step = "pick";
+    renderPanel();
   }
 }
 

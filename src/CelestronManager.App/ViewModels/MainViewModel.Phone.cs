@@ -21,6 +21,7 @@ public partial class MainViewModel
     private PhoneServer? _phoneServer;
     private bool _phoneStarting;
     private MountStatus? _lastStatus;
+    private int _selectionSeq;
     /// <summary>Where the phone synced, for hand-controller connections (AUX keeps its own list of sync points).</summary>
     private readonly List<HorizontalCoordinates> _phoneSyncs = [];
 
@@ -183,7 +184,17 @@ public partial class MainViewModel
             aligned && TelescopePosition is { } p ? new PhonePoint(Math.Round(p.AltDeg, 3), Math.Round(p.AzDeg, 3)) : null,
             IsSlewing,
             SlewRate,
-            LastMessage);
+            LastMessage,
+            SelectedObject is { } row ? PhoneSkyBuilder.Describe(row.Object, Site, DateTime.UtcNow) : null,
+            _selectionSeq);
+    }
+
+    /// <summary>The phone picked an object to align on: show it on the PC too.</summary>
+    internal PhoneResult PhoneSelect(string id)
+    {
+        if (Catalog.Find(id) is not { } obj) return new(false, "Unknown object.");
+        SelectObject(obj);
+        return new(true, "");
     }
 
     /// <summary>Where the telescope has been synced, so the phone can suggest a star far from them.</summary>

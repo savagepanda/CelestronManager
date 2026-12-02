@@ -23,6 +23,7 @@ internal sealed class PhoneBridge(MainViewModel vm, Dispatcher dispatcher) : IPh
     public Task MoveAsync(MountAxis axis, int direction) => OnUi(() => vm.PhoneMoveAsync(axis, direction));
     public Task SetRateAsync(int rate) => OnUi(() => { vm.PhoneSetRate(rate); return Task.CompletedTask; });
     public Task<PhoneResult> GotoAsync(string id) => OnUi(() => vm.PhoneGotoAsync(id));
+    public Task<PhoneResult> SelectAsync(string id) => OnUi(() => vm.PhoneSelect(id));
     public Task<PhoneResult> SyncAsync(string id) => OnUi(() => vm.PhoneSyncAsync(id));
     public Task AbortAsync() => OnUi(vm.PhoneAbortAsync);
 }

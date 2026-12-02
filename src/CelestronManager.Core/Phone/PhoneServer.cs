@@ -131,6 +131,7 @@ public sealed class PhoneServer : IAsyncDisposable
             return new PhoneResult(true, "");
         });
         api.MapPost("/goto", (IdRequest req) => _bridge.GotoAsync(req.Id ?? ""));
+        api.MapPost("/select", (IdRequest req) => _bridge.SelectAsync(req.Id ?? ""));
         api.MapPost("/sync", (IdRequest req) => _bridge.SyncAsync(req.Id ?? ""));
     }
 

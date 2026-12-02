@@ -16,11 +16,15 @@ public sealed record PhoneState(
     PhonePoint? Scope,
     bool Slewing,
     int Rate,
-    string Message);
+    string Message,
+    /// The object selected on the PC, with its position now; null when nothing is selected.
+    PhoneSkyObject? Selected,
+    /// Goes up every time the selection on the PC changes, so the phone can follow it.
+    int SelectionSeq);
 
 public sealed record PhonePoint(double Alt, double Az);
 
-/// <param name="Kind">"star", "planet" or "moon".</param>
+/// <param name="Kind">"star", "planet", "moon", "sun" or "deepsky".</param>
 /// <param name="Candidate">True for the stars and planets offered for alignment.</param>
 public sealed record PhoneSkyObject(string Id, string Name, string Kind, double? Mag, double Alt, double Az, string Constellation, bool Candidate);
 
@@ -39,6 +43,9 @@ public interface IPhoneBridge
 
     Task SetRateAsync(int rate);
     Task<PhoneResult> GotoAsync(string id);
+
+    /// <summary>The phone picked this object: select it on the PC too.</summary>
+    Task<PhoneResult> SelectAsync(string id);
 
     /// <summary>The object is centred in the eyepiece: sync the telescope on it.</summary>
     Task<PhoneResult> SyncAsync(string id);
@@ -74,6 +81,22 @@ public static class PhoneSkyBuilder
         }
         var suggested = AlignmentStars.Suggest(candidates, synced);
         return new PhoneSky(utc, objects, suggested?.Object.Id);
+    }
+
+    /// <summary>One object as the phone sees it, e.g. the one selected on the PC (which may not be on the chart).</summary>
+    public static PhoneSkyObject Describe(CelestialObject obj, ObserverLocation site, DateTime utc, bool candidate = false)
+    {
+        var hz = obj.GetHorizontal(utc, site);
+        string kind = obj.Kind switch
+        {
+            ObjectKind.Star or ObjectKind.DoubleStar => "star",
+            ObjectKind.Planet => "planet",
+            ObjectKind.Moon => "moon",
+            ObjectKind.Sun => "sun",
+            _ => "deepsky",
+        };
+        return new PhoneSkyObject(obj.Id, ShortName(obj), kind, obj.GetMagnitude(utc), Math.Round(hz.AltDeg, 2), Math.Round(hz.AzDeg, 2),
+            obj.Constellation, candidate);
     }
 
     /// <summary>"Vega" rather than "Vega (HR 7001)"; unnamed stars keep their designation.</summary>

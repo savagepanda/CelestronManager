@@ -62,6 +62,18 @@ public class AlignmentStarTests
         Assert.All(sky.Objects, o => Assert.True(o.Alt >= -5));
         Assert.DoesNotContain(sky.Objects, o => o.Name == "Sun");
     }
+
+    [Fact]
+    public void Describe_gives_kind_and_position_of_any_object()
+    {
+        var m31 = PhoneSkyBuilder.Describe(Catalog.Find("M 31")!, Site, When);
+        Assert.Equal("deepsky", m31.Kind);
+        Assert.Equal("And", m31.Constellation);
+        Assert.Equal("star", PhoneSkyBuilder.Describe(Catalog.Find("Vega")!, Site, When).Kind);
+        Assert.Equal("planet", PhoneSkyBuilder.Describe(Catalog.Find("Saturn")!, Site, When).Kind);
+        var hz = Catalog.Find("M 31")!.GetHorizontal(When, Site);
+        Assert.Equal(hz.AltDeg, m31.Alt, 1);
+    }
 }
 
 public class PhoneCertificateTests
@@ -155,6 +167,8 @@ public sealed class PhoneServerTests : IAsyncLifetime
         var state = await _http.GetFromJsonAsync<PhoneState>("api/state");
         Assert.True(state!.Connected);
         Assert.Equal(5, state.Rate);
+        Assert.Equal("M 31", state.Selected!.Id);
+        Assert.Equal(3, state.SelectionSeq);
     }
 
     [Fact]
@@ -198,13 +212,14 @@ public sealed class PhoneServerTests : IAsyncLifetime
         var g = await (await _http.PostAsJsonAsync("api/goto", new { id = "HR 7001" })).Content.ReadFromJsonAsync<PhoneResult>();
         var s = await (await _http.PostAsJsonAsync("api/sync", new { id = "HR 7001" })).Content.ReadFromJsonAsync<PhoneResult>();
         await _http.PostAsJsonAsync("api/rate", new { rate = 42 });
+        await _http.PostAsJsonAsync("api/select", new { id = "HR 1708" });
         Assert.True(g!.Ok);
         Assert.True(s!.Ok);
-        Assert.Equal(["move Azimuth 1", "abort", "goto HR 7001", "sync HR 7001", "rate 9"], _bridge.Calls.ToArray());
+        Assert.Equal(["move Azimuth 1", "abort", "goto HR 7001", "sync HR 7001", "rate 9", "select HR 1708"], _bridge.Calls.ToArray());
 
         // Stop also cleared the held move, so the watchdog has nothing left to stop.
         await Task.Delay(600);
-        Assert.Equal(5, _bridge.Calls.Count);
+        Assert.Equal(6, _bridge.Calls.Count);
     }
 
     [Fact]
@@ -247,13 +262,15 @@ public sealed class PhoneServerTests : IAsyncLifetime
         public ConcurrentQueue<string> Calls { get; } = new();
 
         public Task<PhoneState> GetStateAsync() =>
-            Task.FromResult(new PhoneState(true, "aux", true, "1-star sync", 1, new PhonePoint(40, 120), false, 5, ""));
+            Task.FromResult(new PhoneState(true, "aux", true, "1-star sync", 1, new PhonePoint(40, 120), false, 5, "",
+                new PhoneSkyObject("M 31", "Andromeda Galaxy", "deepsky", 3.4, 50, 60, "And", false), 3));
 
         public Task<PhoneSky> GetSkyAsync() => Task.FromResult(new PhoneSky(DateTime.UtcNow, [], null));
 
         public Task MoveAsync(MountAxis axis, int direction) { Calls.Enqueue($"move {axis} {direction}"); return Task.CompletedTask; }
         public Task SetRateAsync(int rate) { Calls.Enqueue($"rate {rate}"); return Task.CompletedTask; }
         public Task<PhoneResult> GotoAsync(string id) { Calls.Enqueue($"goto {id}"); return Task.FromResult(new PhoneResult(true, "Slewing")); }
+        public Task<PhoneResult> SelectAsync(string id) { Calls.Enqueue($"select {id}"); return Task.FromResult(new PhoneResult(true, "")); }
         public Task<PhoneResult> SyncAsync(string id) { Calls.Enqueue($"sync {id}"); return Task.FromResult(new PhoneResult(true, "Synced")); }
         public Task AbortAsync() { Calls.Enqueue("abort"); return Task.CompletedTask; }
     }
