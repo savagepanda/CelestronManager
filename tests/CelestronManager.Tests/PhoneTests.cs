@@ -64,6 +64,20 @@ public class AlignmentStarTests
     }
 
     [Fact]
+    public void Phone_sky_has_the_well_known_deep_sky_objects_for_pointing_to_find()
+    {
+        var sky = PhoneSkyBuilder.Build(Catalog, Site, When, []);
+        var deepSky = sky.Objects.Where(o => o.Kind == "deepsky").ToList();
+        // Every Messier object above the horizon is there; faint unnamed galaxies are not.
+        foreach (var m in Catalog.Objects.Where(o => o.IsMessier && o.GetHorizontal(When, Site).AltDeg >= -5))
+            Assert.Contains(deepSky, o => o.Id == m.Id);
+        Assert.InRange(deepSky.Count, 50, 400);
+        Assert.All(deepSky, o => Assert.False(o.Candidate));
+        Assert.All(sky.Objects, o => Assert.False(string.IsNullOrEmpty(o.Type)));
+        Assert.DoesNotContain(sky.Objects, o => o.Kind == "star" && o.Mag > PhoneSkyBuilder.StarMagnitudeLimit);
+    }
+
+    [Fact]
     public void Describe_gives_kind_and_position_of_any_object()
     {
         var m31 = PhoneSkyBuilder.Describe(Catalog.Find("M 31")!, Site, When);

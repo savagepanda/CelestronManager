@@ -34,6 +34,20 @@
   #compassbar button { font-size: 12px; padding: 5px 9px; }
   #banner { display: none; padding: 8px 12px; background: #2a0805; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--bright); }
   #panel { flex-shrink: 0; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--panel); max-height: 58vh; overflow-y: auto; }
+  /* Find by pointing: the sky chart moves into the Find tab, over the camera picture if it is on */
+  .findbar { display: flex; gap: 8px; align-items: center; }
+  .findbar input { flex: 1; min-width: 0; }
+  #pointBtn { flex-shrink: 0; padding: 9px 12px; }
+  #pointBtn.on, #arCam.on { background: #3a0b07; border-color: var(--text); color: var(--bright); }
+  #arTitle { display: none; flex: 1; }
+  #arPanel { display: none; flex-shrink: 0; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--panel); max-height: 45vh; overflow-y: auto; }
+  #v-find.ar.active { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+  #v-find.ar .sticky { position: static; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  #v-find.ar #findInput, #v-find.ar #findList { display: none; }
+  #v-find.ar #arTitle, #v-find.ar #arPanel { display: block; }
+  #arPanel h2 .small { font-weight: 400; margin-left: 6px; }
+  /* The camera in red and dimmed, to keep night vision */
+  body.ar #cam { filter: grayscale(1) brightness(.55) sepia(1) hue-rotate(-50deg) saturate(5); }
   /* Tabs: the Align chart, and pages for the laptop's other tabs */
   #views { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .view { display: none; }
@@ -112,8 +126,13 @@
 <div id="views">
   <section id="v-scope" class="view page"></section>
   <section id="v-find" class="view page">
-    <div class="sticky"><input type="search" id="findInput" placeholder="M 31, Vega, Ring Nebula, Saturn…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></div>
+    <div class="sticky findbar">
+      <input type="search" id="findInput" placeholder="M 31, Vega, Ring Nebula, Saturn…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+      <span id="arTitle" class="small">Hold the phone up to the sky</span>
+      <button id="pointBtn" title="Find an object by pointing the phone at the sky">Point</button>
+    </div>
     <div id="findList"></div>
+    <div id="arPanel"></div>
   </section>
   <section id="v-tonight" class="view page"></section>
   <section id="v-align" class="view">
@@ -145,6 +164,7 @@
   <h1>Celestron Manager remote</h1>
   <p>Control the telescope from the eyepiece: find objects and GoTo them, move with the arrows, and check Tonight's list, the weather, the settings and the log.</p>
   <p>On the Align tab, point the phone at the sky to see which star is which. It picks bright stars, helps you aim the telescope, and aligns it when a star is centred in the eyepiece.</p>
+  <p>On the Find tab, tap Point and hold the phone up: the stars, planets and deep-sky objects are labelled where they are in the sky, even in the dark. Aim at one and tap GoTo.</p>
   <p class="small">The phone's compass can be 10–20° off, more near the metal mount. You can drag the chart sideways to line it up with the real sky.</p>
   <button class="primary" id="startBtn">Start</button>
   <p class="small" id="startNote"></p>
@@ -193,6 +213,10 @@ const S = {
   mode: "align",       // align | skyline
   camFov: parseFloat(localStorage.getItem("cmCamFov") || "64") || 64, // degrees across the long side of the camera picture
   tab: localStorage.getItem("cmTab") || "scope", // scope | find | tonight | align | weather | settings | log
+  findAr: localStorage.getItem("cmFindAr") === "1", // the Find tab shows the sky to point at, rather than the list
+  arCam: localStorage.getItem("cmArCam") === "1",   // ...with the camera picture behind it
+  arAim: null,         // the object nearest the middle of the screen while pointing
+  arLock: null,        // the object held (tapped, or held to GoTo it), whatever the phone points at
   settings: null,      // PhoneSettings from the laptop (connection choices, the Settings tab)
   logSeq: null,        // the laptop's log counter when the log was last loaded
 };
@@ -275,7 +299,7 @@ function updateStatus() {
   let banner = "";
   if (!S.auth) banner = "This page needs the pairing key. Open it from the QR code in Celestron Manager's connection drop-down.";
   else if (!S.online) banner = "Can't reach Celestron Manager. Is the laptop on, with the phone remote switched on, and on the same WiFi as this phone?";
-  else if (st && !st.connected && S.tab === "align") banner = "Celestron Manager isn't connected to the telescope yet. Connect on the Scope tab; you can practise finding stars meanwhile.";
+  else if (st && !st.connected && (S.tab === "align" || arOn())) banner = "Celestron Manager isn't connected to the telescope yet. Connect on the Scope tab; you can practise finding stars meanwhile.";
   $("banner").textContent = banner;
   $("banner").style.display = banner ? "block" : "none";
   if (st) {
@@ -608,8 +632,11 @@ function resize() {
   canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
   updateScale();
 }
-/** About 64° across the long side, like a phone camera; adjustable while tracing so the picture and the chart match. */
-function updateScale() { F = 0.5 * Math.max(W, H) / Math.tan((S.mode === "skyline" ? S.camFov : 64) / 2 * deg); }
+/** About 64° across the long side, like a phone camera; adjustable over the camera picture so the picture and the chart match. */
+function updateScale() {
+  const overPicture = (S.tab === "align" && S.mode === "skyline") || (arOn() && camStream);
+  F = 0.5 * Math.max(W, H) / Math.tan((overPicture ? S.camFov : 64) / 2 * deg);
+}
 new ResizeObserver(resize).observe(canvas);
 
 function project(v, view) {
@@ -619,12 +646,16 @@ function project(v, view) {
 }
 const objVec = o => enu(o.alt, o.az - (S.sensor === "drag" ? 0 : S.offset));
 
+/** What the chart shows: the deep-sky objects only when finding by pointing (the Align tab is about bright stars). */
+const chartObjects = ar => (S.sky?.objects || []).filter(o => ar || o.kind !== "deepsky");
+
 function draw() {
   requestAnimationFrame(draw);
-  if (!W || S.tab !== "align") return;
+  const ar = arOn();
+  if (!W || !(S.tab === "align" || ar)) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const tracing = S.mode === "skyline";
-  if (tracing && camStream) ctx.clearRect(0, 0, W, H);
+  const tracing = !ar && S.mode === "skyline";
+  if (camStream) ctx.clearRect(0, 0, W, H);
   else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
   const view = currentView();
   const off = S.sensor === "drag" ? 0 : S.offset;
@@ -646,7 +677,7 @@ function draw() {
     if (p.on && inView(p, 20)) ctx.fillText(label, p.x, p.y);
   });
 
-  const sky = S.sky?.objects || [];
+  const sky = chartObjects(ar);
   const t = target();
   // Stars, then labels on top
   for (const o of sky) {
@@ -655,7 +686,9 @@ function draw() {
     const m = o.mag ?? 3;
     const sl = S.sky?.horizon ? valueAt(S.sky.horizon, o.az) : null;
     ctx.globalAlpha = sl != null && o.alt < sl ? 0.3 : 1; // behind the trees or roofs
-    if (o.kind === "moon") {
+    if (o.kind === "deepsky") {
+      drawDeepSky(o, p);
+    } else if (o.kind === "moon") {
       ctx.fillStyle = "#b0392c"; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, 7); ctx.fill();
     } else {
       const r = Math.max(0.7, Math.min(5, 3.4 - 0.62 * m));
@@ -666,7 +699,9 @@ function draw() {
   }
   ctx.globalAlpha = 1;
   ctx.textAlign = "left"; ctx.font = "12px sans-serif";
-  for (const o of sky) {
+  const aimed = ar ? aimAt(view, sky) : null;
+  if (ar) drawArLabels(sky, view, aimed);
+  else for (const o of sky) {
     if (!(o.candidate || o.kind !== "star") || o === t) continue;
     const p = project(objVec(o), view);
     if (!p.on || !inView(p, 10)) continue;
@@ -691,37 +726,87 @@ function draw() {
   if (tracing) { drawTracing(view, off); updateHint(); return; }
 
   // The middle of the screen
-  ctx.strokeStyle = "#6a2018"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(W / 2, H / 2, 26, 0, 7); ctx.stroke();
+  ctx.strokeStyle = ar ? "#8a2a22" : "#6a2018"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(W / 2, H / 2, 26, 0, 7);
+  if (ar) { ctx.moveTo(W / 2 - 36, H / 2); ctx.lineTo(W / 2 - 30, H / 2); ctx.moveTo(W / 2 + 30, H / 2); ctx.lineTo(W / 2 + 36, H / 2);
+    ctx.moveTo(W / 2, H / 2 - 36); ctx.lineTo(W / 2, H / 2 - 30); ctx.moveTo(W / 2, H / 2 + 30); ctx.lineTo(W / 2, H / 2 + 36); }
+  ctx.stroke();
 
-  // The target: a ring, or an arrow at the edge pointing the way to turn
-  if (t) {
-    const v = objVec(t);
-    const p = project(v, view);
-    const pulse = 18 + 3 * Math.sin(performance.now() / 250);
-    if (p.on && inView(p, 0)) {
-      ctx.strokeStyle = "#ff6a55"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, pulse, 0, 7); ctx.stroke();
-      ctx.fillStyle = "#ff6a55"; ctx.font = "600 15px sans-serif"; ctx.fillText(t.name, p.x + pulse + 4, p.y + 5);
-    } else {
-      let dx = p.dx, dy = p.dy;
-      if (Math.hypot(dx, dy) < 1e-3) { dx = 1; dy = 0; }
-      const len = Math.hypot(dx, dy); dx /= len; dy /= len;
-      const m = 34, hw = W / 2 - m, hh = H / 2 - m;
-      const k = Math.min(hw / Math.abs(dx || 1e-9), hh / Math.abs(dy || 1e-9));
-      const ax = W / 2 + dx * k, ay = H / 2 - dy * k;
-      const ang = Math.atan2(-dy, dx);
-      ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
-      ctx.fillStyle = "#ff6a55"; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-8, -12); ctx.lineTo(-3, 0); ctx.lineTo(-8, 12); ctx.closePath(); ctx.fill();
-      ctx.restore();
-      const away = Math.acos(Math.max(-1, Math.min(1, dot(v, view.look)))) / deg;
-      ctx.font = "600 13px sans-serif"; ctx.fillStyle = "#ff6a55";
-      ctx.textAlign = ax > W / 2 ? "right" : "left";
-      ctx.fillText(`${t.name} · ${Math.round(away)}°`, ax + (ax > W / 2 ? -24 : 24), ay + (ay > H / 2 ? -14 : 22));
-      ctx.textAlign = "left";
-    }
-  }
+  if (ar) {
+    if (aimed) drawPointer(aimed, view, S.arLock === aimed.id);
+    renderArPanel(aimed);
+  } else if (t) drawPointer(t, view, true);
   updateHint();
 }
 const inView = (p, m) => p.x > -m && p.x < W + m && p.y > -m && p.y < H + m;
+
+/** An object to turn to: a ring on it (pulsing when chosen), or an arrow at the edge pointing the way to turn. */
+function drawPointer(t, view, pulsing) {
+  const v = objVec(t);
+  const p = project(v, view);
+  const ring = pulsing ? 18 + 3 * Math.sin(performance.now() / 250) : 16;
+  if (p.on && inView(p, 0)) {
+    ctx.strokeStyle = "#ff6a55"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, ring, 0, 7); ctx.stroke();
+    ctx.fillStyle = "#ff6a55"; ctx.font = "600 15px sans-serif"; ctx.textAlign = "left"; ctx.fillText(t.name, p.x + ring + 4, p.y + 5);
+    return;
+  }
+  let dx = p.dx, dy = p.dy;
+  if (Math.hypot(dx, dy) < 1e-3) { dx = 1; dy = 0; }
+  const len = Math.hypot(dx, dy); dx /= len; dy /= len;
+  const m = 34, hw = W / 2 - m, hh = H / 2 - m;
+  const k = Math.min(hw / Math.abs(dx || 1e-9), hh / Math.abs(dy || 1e-9));
+  const ax = W / 2 + dx * k, ay = H / 2 - dy * k;
+  const ang = Math.atan2(-dy, dx);
+  ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+  ctx.fillStyle = "#ff6a55"; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-8, -12); ctx.lineTo(-3, 0); ctx.lineTo(-8, 12); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  const away = Math.acos(Math.max(-1, Math.min(1, dot(v, view.look)))) / deg;
+  ctx.font = "600 13px sans-serif"; ctx.fillStyle = "#ff6a55";
+  ctx.textAlign = ax > W / 2 ? "right" : "left";
+  ctx.fillText(`${t.name} · ${Math.round(away)}°`, ax + (ax > W / 2 ? -24 : 24), ay + (ay > H / 2 ? -14 : 22));
+  ctx.textAlign = "left";
+}
+
+/** A deep-sky object's mark, as on printed charts: an ellipse for a galaxy, a dotted circle for a cluster, a square for the rest. */
+function drawDeepSky(o, p) {
+  const type = o.type || "";
+  ctx.strokeStyle = (o.mag ?? 9) < 7 ? "#d4473a" : "#9c3328"; ctx.lineWidth = 1.3; ctx.beginPath();
+  if (type === "Galaxy") ctx.ellipse(p.x, p.y, 7, 3.5, -0.5, 0, 7);
+  else if (/cluster/i.test(type) && !/nebula/i.test(type)) { ctx.setLineDash([2, 2]); ctx.arc(p.x, p.y, 5.5, 0, 7); }
+  else ctx.rect(p.x - 4.5, p.y - 4.5, 9, 9);
+  ctx.stroke(); ctx.setLineDash([]);
+}
+
+/**
+ * Labels while finding by pointing: the planets, the bright stars, the bright deep-sky objects, and
+ * everything near the middle; the most important first, skipping any that would overlap one already drawn.
+ */
+function drawArLabels(list, view, aimed) {
+  const near = Math.cos(18 * deg);
+  const items = [];
+  for (const o of list) {
+    if (o === aimed) continue; // drawPointer labels it
+    const v = objVec(o), p = project(v, view);
+    if (!p.on || !inView(p, 10)) continue;
+    const close = dot(v, view.look) > near, mag = o.mag ?? 9;
+    let rank;
+    if (o.kind === "moon" || o.kind === "planet") rank = 0;
+    else if (o.kind === "star") { if (!(o.candidate || mag < 2.5 || close && mag < 3.5 && o.name !== o.id)) continue; rank = 1 + mag / 10; }
+    else { if (!(close || mag <= 6)) continue; rank = 2 + mag / 10; }
+    items.push({ o, p, rank });
+  }
+  items.sort((a, b) => a.rank - b.rank);
+  const placed = [];
+  ctx.font = "12px sans-serif"; ctx.textAlign = "left";
+  if (camStream) { ctx.shadowColor = "#000"; ctx.shadowBlur = 3; }
+  for (const { o, p } of items) {
+    const box = { x: p.x + 7, y: p.y - 17, w: ctx.measureText(o.name).width, h: 14 };
+    if (placed.some(q => box.x < q.x + q.w && q.x < box.x + box.w && box.y < q.y + q.h && q.y < box.y + box.h)) continue;
+    placed.push(box);
+    ctx.fillStyle = o.kind === "deepsky" ? "#a8463a" : "#b23b2f";
+    ctx.fillText(o.name, p.x + 7, p.y - 6);
+  }
+  ctx.shadowBlur = 0;
+}
 
 function updateHint() {
   let h = "";
@@ -771,16 +856,23 @@ wrap.addEventListener("pointerup", e => {
 wrap.addEventListener("pointercancel", () => drag = null);
 
 function tapAt(e) {
-  if (S.mode === "skyline") return;
+  const ar = arOn();
+  if (!ar && S.mode === "skyline") return;
   const r = canvas.getBoundingClientRect();
   const x = e.clientX - r.left, y = e.clientY - r.top;
   const view = currentView();
   let best = null, bestD = 34;
-  for (const o of (S.sky?.objects || []).filter(o => o.candidate || o.kind !== "star")) {
+  for (const o of chartObjects(ar).filter(o => ar || o.candidate || o.kind !== "star")) {
     const p = project(objVec(o), view);
     if (!p.on) continue;
     const d = Math.hypot(p.x - x, p.y - y);
     if (d < bestD) { bestD = d; best = o; }
+  }
+  if (ar) {
+    // Tapping an object holds it, whatever the phone then points at; tapping it again, or empty sky, lets go.
+    S.arLock = best && best.id !== S.arLock ? best.id : null;
+    if (best) navigator.vibrate?.(10);
+    return;
   }
   if (best && best.id !== S.targetId && S.step !== "point") {
     S.targetId = best.id; tellLaptop();
@@ -951,22 +1043,42 @@ async function saveTrace() {
   } catch (_) { toast("Could not reach the laptop"); }
 }
 
+/** The camera picture is wanted while tracing the skyline, and while finding by pointing if it is switched on. */
+const wantCamera = () => (S.tab === "align" && S.mode === "skyline") || (arOn() && S.arCam);
+let camStarting = false;
+/** Starts or stops the camera to match what is on screen. */
+function syncCamera() {
+  if (wantCamera() && !camStream) startCamera();
+  else if (!wantCamera() && camStream) stopCamera();
+  updateScale();
+}
 async function startCamera() {
-  if (!navigator.mediaDevices?.getUserMedia) { toast("This browser can't share the camera; trace by looking past the phone."); return; }
+  const without = arOn() ? "the chart works without it." : "trace by looking past the phone.";
+  if (!navigator.mediaDevices?.getUserMedia) { toast("This browser can't share the camera; " + without); S.arCam = false; return; }
+  if (camStarting) return;
+  camStarting = true;
   try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } }, audio: false });
+    if (!wantCamera()) { stream.getTracks().forEach(t => t.stop()); return; } // turned off meanwhile
+    camStream = stream;
     const v = $("cam");
     v.srcObject = camStream; v.style.display = "block";
     await v.play().catch(() => {});
   } catch (_) {
     camStream = null;
-    toast("No camera access: allow the camera for this page, or trace by looking past the phone.");
+    if (arOn()) S.arCam = false;
+    toast("No camera access: allow the camera for this page, or " + without);
+  } finally {
+    camStarting = false;
+    updateScale();
+    arKey = null;
   }
 }
 function stopCamera() {
   camStream?.getTracks().forEach(t => t.stop());
   camStream = null;
   const v = $("cam"); v.srcObject = null; v.style.display = "none";
+  arKey = null;
 }
 
 function setMode(mode) {
@@ -982,11 +1094,8 @@ function setMode(mode) {
       const off = S.sensor === "drag" ? 0 : S.offset;
       trace = Array.from({ length: 360 }, (_, az) => valueAt(S.sky.horizon, az + off));
     }
-    startCamera();
-  } else {
-    stopCamera();
   }
-  updateScale();
+  syncCamera();
   renderPanel();
 }
 $("skylineBtn").onclick = () => setMode(S.mode === "skyline" ? "align" : "skyline");
@@ -1006,6 +1115,8 @@ function showTab(tab) {
   for (const t of TABS) $("v-" + t).classList.toggle("active", t === tab);
   for (const b of document.querySelectorAll("#tabs button")) b.classList.toggle("on", b.dataset.tab === tab);
   $("skylineBtn").style.display = tab === "align" ? "" : "none";
+  placeSky();
+  syncCamera();
   if (tab === "align") renderPanel();
   else PAGES[tab]?.show();
   updateStatus();
@@ -1221,6 +1332,130 @@ PAGES.find = {
 };
 $("findInput").addEventListener("input", () => { clearTimeout(findTimer); findTimer = setTimeout(() => PAGES.find.search(), 300); });
 $("findInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.target.blur(); clearTimeout(findTimer); PAGES.find.search(); } });
+
+// --- Find by pointing: hold the phone up, aim at an object on the chart and GoTo it ---------------
+// The Align tab's chart moves into the Find tab, with the deep-sky objects added and labelled.
+// The object nearest the middle is shown below the chart, with a GoTo button for it.
+function arOn() { return S.tab === "find" && S.findAr; }
+
+function setFindAr(on) {
+  S.findAr = on;
+  localStorage.setItem("cmFindAr", on ? "1" : "0");
+  S.arLock = null; S.arAim = null; arKey = null;
+  $("v-find").classList.toggle("ar", on);
+  $("pointBtn").classList.toggle("on", on);
+  $("pointBtn").textContent = on ? "List" : "Point";
+  placeSky();
+  syncCamera();
+  updateStatus();
+  if (on && S.sensor === "drag") toast("No motion sensors here: drag the chart to look around.");
+}
+$("pointBtn").onclick = () => setFindAr(!S.findAr);
+
+/** Puts the sky chart in the tab that shows it: Find when pointing to find, else Align. */
+function placeSky() {
+  const ar = arOn();
+  const home = ar ? $("v-find") : $("v-align"), before = ar ? $("arPanel") : $("panel");
+  if ($("skywrap").parentNode !== home || $("skywrap").nextElementSibling !== before) home.insertBefore($("skywrap"), before);
+  document.body.classList.toggle("ar", ar);
+  updateScale();
+}
+
+const AIM_DEG = 6; // how far from the middle of the screen an object can be and still be the one aimed at
+/** The held object, or the one nearest the middle of the screen (stars count as a little further, so a galaxy beside one wins). */
+function aimAt(view, list) {
+  if (S.arLock) { const held = list.find(o => o.id === S.arLock); if (held) return held; }
+  let best = null, bestScore = AIM_DEG, current = null, currentScore = Infinity;
+  for (const o of list) {
+    const sep = Math.acos(Math.max(-1, Math.min(1, dot(objVec(o), view.look)))) / deg;
+    if (sep > AIM_DEG + 2) continue;
+    const score = sep + (o.kind === "star" ? 1 : 0);
+    if (o.id === S.arAim) { current = o; currentScore = score; }
+    if (score < bestScore) { bestScore = score; best = o; }
+  }
+  // Stay on the current object unless another is clearly nearer, so the card below doesn't flicker.
+  if (current && currentScore < AIM_DEG + 1 && (!best || currentScore < bestScore + 1)) best = current;
+  S.arAim = best?.id || null;
+  return best;
+}
+
+/** The card under the chart: what is aimed at, and GoTo. Rebuilt only when what it shows changes. */
+let arKey = null;
+function renderArPanel(o) {
+  const st = S.server || {};
+  const canGoto = !!(st.connected && st.aligned);
+  const canLineUp = !!st.scope && !!raw && S.sensor !== "drag";
+  const key = [o?.id, Math.round(o?.alt ?? 0), canGoto, st.connected, canLineUp, !!camStream, S.arCam].join("|");
+  if (key !== arKey) {
+    arKey = key;
+    const p = $("arPanel");
+    p.innerHTML = (o ? `
+      <h2>${esc(o.name)}${o.id !== o.name ? `<span class="small">${esc(o.id)}</span>` : ""}</h2>
+      <p class="small">${esc([o.type, describe(o)].filter(Boolean).join(". "))}</p>
+      <div class="row">
+        <button class="primary" id="arGoto"${canGoto ? "" : " disabled"}>GoTo ${esc(o.name)}</button>
+        <button id="arLock">Hold</button>
+      </div>
+      ${canGoto ? "" : `<p class="small">${st.connected ? "Align the telescope on a star first (Align tab), then GoTo from here." : "Connect the telescope on the Scope tab to GoTo."}</p>`}
+      <div class="row" id="arFixRow"><button class="link" id="arFix">Chart off? Aim the middle at the real ${esc(o.name)} and tap here</button></div>`
+      : `<h2>Point at the sky</h2>
+      <p class="small">Put the ring in the middle on a star, planet, cluster, nebula or galaxy, or tap one on the chart.</p>`) + `
+      <div class="row">
+        <button id="arCam" class="${S.arCam ? "on" : ""}">Camera ${S.arCam ? "on" : "off"}</button>
+        <button id="arLineUp"${canLineUp ? "" : " disabled"}>Line up on the telescope</button>
+      </div>
+      ${camStream ? `<div class="control"><span class="small">Picture width</span><input type="range" id="arFov" min="40" max="90" step="1" value="${S.camFov}"></div>` : ""}
+      ${canLineUp ? "" : `<p class="small">${st.scope ? "" : "Once the telescope is aligned, Line up makes the chart match where it points: more accurate than the phone's compass."}</p>`}`;
+    if (o) {
+      $("arGoto").onclick = () => arGoto(o.id);
+      $("arLock").onclick = () => { S.arLock = panelDownHeld ? null : S.arAim; };
+      $("arFix").onclick = () => fixCompassOn(o);
+    }
+    $("arCam").onclick = () => { S.arCam = !S.arCam; localStorage.setItem("cmArCam", S.arCam ? "1" : "0"); arKey = null; syncCamera(); };
+    $("arLineUp").onclick = lineUpOnTelescope;
+    $("arFov")?.addEventListener("input", e => { S.camFov = +e.target.value; localStorage.setItem("cmCamFov", String(S.camFov)); updateScale(); });
+  }
+  // Held or not changes without rebuilding the card, so a tap on its buttons is never lost to a rebuild.
+  const held = !!o && S.arLock === o.id;
+  const lock = $("arLock");
+  if (lock && lock.textContent !== (held ? "Let go" : "Hold")) lock.textContent = held ? "Let go" : "Hold";
+  const fix = $("arFixRow");
+  if (fix) fix.style.display = held && raw && S.sensor !== "drag" ? "flex" : "none";
+}
+
+// Touching GoTo or Hold holds the object shown, so moving the phone to tap doesn't change it.
+let panelDownHeld = false;
+$("arPanel").addEventListener("pointerdown", e => {
+  if (!e.target.closest("#arGoto, #arLock")) return;
+  panelDownHeld = !!S.arLock;
+  if (!S.arLock && S.arAim) S.arLock = S.arAim;
+}, true);
+
+async function arGoto(id) {
+  S.arLock = id;
+  try {
+    const r = await api("goto", { id });
+    toast(r.message);
+    if (r.ok) navigator.vibrate?.(20);
+  } catch (_) { fail(); }
+  pollState();
+}
+
+/** The phone is held along the telescope's tube: turn the chart so it matches where the (aligned) telescope points. */
+function lineUpOnTelescope() {
+  modal(`
+    <h2>Line up on the telescope</h2>
+    <p>Stand behind the telescope and hold the phone up so its camera looks the same way as the tube, then tap Done.</p>
+    <p class="small">The chart is turned to match where the telescope points, which is more accurate than the phone's compass. Do it again if the labels drift off the real stars.</p>
+    <div class="row"><button class="primary" id="yesBtn">Done</button><button id="noBtn">Cancel</button></div>`);
+  $("noBtn").onclick = closeModal;
+  $("yesBtn").onclick = () => {
+    closeModal();
+    const sc = S.server?.scope;
+    if (!sc) { toast("The telescope's position isn't known: connect and align it first."); return; }
+    fixCompassOn(sc);
+  };
+}
 
 // --- Tonight ------------------------------------------------------------------------------------
 const TONIGHT_CHIPS = [["solarSystem", "Planets & Moon"], ["stars", "Stars"], ["galaxies", "Galaxies"], ["clusters", "Clusters"], ["nebulae", "Nebulae"], ["messierOnly", "Messier only"]];
@@ -1478,6 +1713,9 @@ $("startBtn").onclick = async () => {
 if (!window.isSecureContext) $("startNote").textContent = "This page isn't on a secure (https) address, so the phone won't share its compass. Use the address from the QR code.";
 if (!KEY) $("startNote").textContent = "Open this page from the QR code in Celestron Manager's connection drop-down.";
 
+$("v-find").classList.toggle("ar", S.findAr);
+$("pointBtn").classList.toggle("on", S.findAr);
+$("pointBtn").textContent = S.findAr ? "List" : "Point";
 showTab(S.tab);
 pollState(); pollSky();
 setInterval(pollState, 1000);

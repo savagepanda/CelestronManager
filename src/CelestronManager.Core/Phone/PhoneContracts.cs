@@ -36,7 +36,9 @@ public sealed record PhonePoint(double Alt, double Az);
 
 /// <param name="Kind">"star", "planet", "moon", "sun" or "deepsky".</param>
 /// <param name="Candidate">True for the stars and planets offered for alignment.</param>
-public sealed record PhoneSkyObject(string Id, string Name, string Kind, double? Mag, double Alt, double Az, string Constellation, bool Candidate);
+/// <param name="Type">What it is, in words: "Galaxy", "Open cluster", "Planet"...</param>
+public sealed record PhoneSkyObject(string Id, string Name, string Kind, double? Mag, double Alt, double Az, string Constellation, bool Candidate,
+    string? Type = null);
 
 /// <param name="Horizon">The saved skyline, one altitude per degree of azimuth from north (null where not traced).</param>
 /// <param name="Sun">Where the Sun is (to line the compass up on it when tracing the skyline); null when it is down.</param>
@@ -102,11 +104,20 @@ public interface IPhoneBridge
     Task<PhoneResult> AnswerPromptAsync(int id, bool yes) => Task.FromResult(new PhoneResult(false, "There is no question to answer."));
 }
 
-/// <summary>Builds the star chart the phone draws: bright stars, the planets and the Moon, with the alignment candidates marked.</summary>
+/// <summary>
+/// Builds the star chart the phone draws: bright stars, the planets and the Moon, with the alignment
+/// candidates marked, and the well-known deep-sky objects for finding them by pointing the phone.
+/// </summary>
 public static class PhoneSkyBuilder
 {
     /// <summary>Stars down to this magnitude are drawn so the user can match the pattern to the real sky.</summary>
     public const double StarMagnitudeLimit = 4.5;
+
+    /// <summary>Deep-sky objects down to this magnitude are on the chart, as well as every Messier object.</summary>
+    public const double DeepSkyMagnitudeLimit = 9;
+
+    /// <summary>Named deep-sky objects (the Horsehead, the Veil...) are on the chart down to this magnitude, or with none known.</summary>
+    public const double NamedDeepSkyMagnitudeLimit = 11;
 
     public static PhoneSky Build(ObjectCatalog catalog, ObserverLocation site, DateTime utc, IReadOnlyList<HorizontalCoordinates> synced,
         HorizonProfile? horizon = null)
@@ -119,6 +130,7 @@ public static class PhoneSkyBuilder
             string? kind = obj switch
             {
                 FixedObject { Kind: ObjectKind.Star or ObjectKind.DoubleStar, Magnitude: <= StarMagnitudeLimit } => "star",
+                FixedObject f when IsWellKnownDeepSky(f) => "deepsky",
                 SolarSystemObject { Body: SolarSystemBody.Moon } => "moon",
                 SolarSystemObject { Body: not SolarSystemBody.Sun } => "planet",
                 _ => null,
@@ -127,7 +139,7 @@ public static class PhoneSkyBuilder
             var hz = obj.GetHorizontal(utc, site);
             if (hz.AltDeg < -5) continue;
             objects.Add(new PhoneSkyObject(obj.Id, ShortName(obj), kind, obj.GetMagnitude(utc), Math.Round(hz.AltDeg, 2), Math.Round(hz.AzDeg, 2),
-                obj.Constellation, candidateSet.Contains(obj)));
+                obj.Constellation, candidateSet.Contains(obj), CelestialObject.KindLabel(obj.Kind)));
         }
         var suggested = AlignmentStars.Suggest(candidates, synced);
         var sun = new SolarSystemObject(SolarSystemBody.Sun).GetHorizontal(utc, site);
@@ -149,8 +161,17 @@ public static class PhoneSkyBuilder
             _ => "deepsky",
         };
         return new PhoneSkyObject(obj.Id, ShortName(obj), kind, obj.GetMagnitude(utc), Math.Round(hz.AltDeg, 2), Math.Round(hz.AzDeg, 2),
-            obj.Constellation, candidate);
+            obj.Constellation, candidate, CelestialObject.KindLabel(obj.Kind));
     }
+
+    /// <summary>
+    /// The deep-sky objects worth finding by pointing the phone: Messier, bright, or well-known by name.
+    /// Fainter stars are left out, except for the odd one on the Messier list (M 40).
+    /// </summary>
+    private static bool IsWellKnownDeepSky(FixedObject obj) =>
+        obj.IsMessier || obj.Kind is not (ObjectKind.Star or ObjectKind.DoubleStar or ObjectKind.Other)
+            && (obj.Magnitude <= DeepSkyMagnitudeLimit
+                || obj.Name != obj.Id && obj.Name.Length > 0 && (obj.Magnitude is null || obj.Magnitude <= NamedDeepSkyMagnitudeLimit));
 
     /// <summary>"Vega" rather than "Vega (HR 7001)"; unnamed stars keep their designation.</summary>
     private static string ShortName(CelestialObject obj) => obj.Name.Length > 0 ? obj.Name : obj.Id;
