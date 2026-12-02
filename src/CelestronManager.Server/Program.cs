@@ -34,10 +34,17 @@ builder.WebHost.ConfigureKestrel(k =>
     else k.Listen(IPAddress.Loopback, config.HttpPort);
 });
 builder.Services.AddSingleton(server);
+builder.Services.AddSingleton<TileStore>();
+builder.Services.AddResponseCompression(o =>
+{
+    o.EnableForHttps = true; // nothing secret is compressed alongside attacker-controlled text here
+    o.MimeTypes = ["application/json", "text/html", "application/javascript", "text/css", "image/svg+xml"];
+});
 builder.Services.AddSingleton<RigRegistry>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<RigRegistry>());
 
 var app = builder.Build();
+app.UseResponseCompression();
 var rigs = app.Services.GetRequiredService<RigRegistry>();
 
 app.Use(async (ctx, next) =>
@@ -86,16 +93,30 @@ admin.MapPost("/qr", (TextRequest req) => Results.Ok(new { svg = QrSvg(req.Text 
 
 // --- one telescope: its pages and API (the telescope's key) -------------------------------------
 
-// Routing treats "/r/x" and "/r/x/" alike; the pages use relative paths, so send the first to the second.
+// The browser UI (desk.html sends phones on to the phone page). Routing treats "/r/x" and "/r/x/"
+// alike; the pages use relative paths, so send the first to the second.
 app.MapGet("/r/{rig}", (string rig, HttpRequest request) =>
     !request.Path.Value!.EndsWith('/') ? Results.Redirect($"/r/{Uri.EscapeDataString(rig)}/")
     : rigs.Find(rig) is null ? Results.NotFound("There is no such telescope here.")
-    : Results.Content(PhonePage.Html, "text/html; charset=utf-8"));
+    : Results.Content(EmbeddedPage.Get("desk.html"), "text/html; charset=utf-8"));
+app.MapGet("/r/{rig}/assets/{file}", (string rig, string file, HttpResponse response) =>
+{
+    if (rigs.Find(rig) is null || !EmbeddedPage.Exists(file)) return Results.NotFound();
+    response.Headers.CacheControl = "no-cache"; // check with the server each time, so an update shows at once
+    string type = Path.GetExtension(file) switch
+    {
+        ".js" => "text/javascript; charset=utf-8",
+        ".css" => "text/css; charset=utf-8",
+        _ => "text/plain; charset=utf-8",
+    };
+    return Results.Content(EmbeddedPage.Get(file), type);
+});
 app.MapGet("/r/{rig}/phone", (string rig) => rigs.Find(rig) is null
     ? Results.NotFound("There is no such telescope here.")
     : Results.Content(PhonePage.Html, "text/html; charset=utf-8"));
 
 var rigGroup = app.MapGroup("/r/{rig}");
+DeskApi.Map(rigGroup, rigs, app.Services.GetRequiredService<TileStore>());
 PhoneApi.Map(rigGroup, c => c.GetRouteValue("rig") is string id ? rigs.Find(id)?.Api : null);
 rigGroup.MapGet("/api/links", (string rig, HttpContext c) =>
 {

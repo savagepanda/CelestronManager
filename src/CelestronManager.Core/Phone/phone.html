@@ -158,8 +158,10 @@
 // ---------------------------------------------------------------------------------------------
 // Pairing key: from the QR code's #k=..., remembered for next time.
 const hashKey = new URLSearchParams(location.hash.slice(1)).get("k");
-if (hashKey) localStorage.setItem("cmKey", hashKey);
-const KEY = hashKey || localStorage.getItem("cmKey") || "";
+// Kept per page address: one server can run several telescopes, each with its own key.
+const keyName = location.pathname === "/" ? "cmKey" : "cmKey:" + location.pathname;
+if (hashKey) localStorage.setItem(keyName, hashKey);
+const KEY = hashKey || localStorage.getItem(keyName) || "";
 
 class AuthError extends Error {}
 async function api(path, body) {
@@ -220,6 +222,23 @@ async function pollState() {
   markSelected();
   const seq = S.server?.remote?.logSeq;
   if (S.tab === "log" && seq != null && seq !== S.logSeq) loadLog();
+  askPrompts(S.server?.prompts);
+}
+
+/** A question from the server (e.g. a GoTo started in the browser on another screen): answer it here. */
+let askingPrompt = null;
+function askPrompts(prompts) {
+  const p = prompts && prompts[0];
+  if (!p || askingPrompt === p.id) return;
+  askingPrompt = p.id;
+  setTimeout(() => {
+    const yes = p.question ? confirm(p.title + "
+
+" + p.message) : (alert(p.title + "
+
+" + p.message), true);
+    api("prompt", { id: p.id, yes }).catch(() => {});
+  }, 0);
 }
 
 /** When an object is selected on the PC, make it the phone's target so the chart shows where it is. */

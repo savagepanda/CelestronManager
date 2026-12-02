@@ -23,6 +23,9 @@ public partial class TelescopeSession
 
     public bool HasHorizon => !Horizon.IsEmpty;
 
+    /// <summary>Goes up every time the skyline (or the location, and with it the skyline) changes.</summary>
+    public int HorizonSeq { get; private set; }
+
     public string HorizonStatus
     {
         get
@@ -42,6 +45,7 @@ public partial class TelescopeSession
     private void OnHorizonChanged()
     {
         _horizon = null;
+        HorizonSeq++;
         OnPropertyChanged(nameof(Horizon));
         OnPropertyChanged(nameof(HasHorizon));
         OnPropertyChanged(nameof(HorizonStatus));

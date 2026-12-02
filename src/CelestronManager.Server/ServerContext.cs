@@ -11,13 +11,15 @@ public sealed record ServerContext(string DataFolder, ServerConfig Config, X509C
     public static string HostText(IPAddress a) => a.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{a}]" : a.ToString();
 
     /// <summary>
-    /// The telescope's page, with its key: on this computer (plain HTTP) and for phones on the network
-    /// (HTTPS, one per address this computer has). The browser's own address comes first when it is one of them.
+    /// The telescope's pages, with its key: the browser UI on this computer (plain HTTP), and the phone
+    /// page on the network (HTTPS, one per address this computer has; the browser UI also works there).
+    /// The browser's own address comes first when it is one of them.
     /// </summary>
     public RigLinks LinksFor(Rig rig, HttpRequest request)
     {
-        string path = $"/r/{Uri.EscapeDataString(rig.Id)}/#k={rig.Key}";
-        var phone = Addresses.Select(a => $"https://{HostText(a)}:{Config.HttpsPort}{path}").ToList();
+        string page = $"/r/{Uri.EscapeDataString(rig.Id)}/";
+        string path = $"{page}#k={rig.Key}";
+        var phone = Addresses.Select(a => $"https://{HostText(a)}:{Config.HttpsPort}{page}phone#k={rig.Key}").ToList();
         string host = request.Host.Host;
         int first = phone.FindIndex(u => new Uri(u).Host.Trim('[', ']') == host.Trim('[', ']'));
         if (first > 0) (phone[0], phone[first]) = (phone[first], phone[0]);

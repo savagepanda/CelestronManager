@@ -7,6 +7,11 @@ public static class EmbeddedPage
 {
     private static readonly ConcurrentDictionary<string, string> Cache = new();
 
+    private static readonly HashSet<string> Names = typeof(EmbeddedPage).Assembly.GetManifestResourceNames()
+        .Select(n => n[(n.IndexOf(".Pages.", StringComparison.Ordinal) + ".Pages.".Length)..]).ToHashSet(StringComparer.Ordinal);
+
+    public static bool Exists(string fileName) => Names.Contains(fileName);
+
     public static string Get(string fileName) => Cache.GetOrAdd(fileName, name =>
     {
         var asm = typeof(EmbeddedPage).Assembly;

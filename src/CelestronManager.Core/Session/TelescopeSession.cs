@@ -131,6 +131,9 @@ public partial class TelescopeSession : ObservableObject
 
     // The arrow pad turns RA/Dec on an equatorial mount.
     private bool IsEquatorialMount => _mount?.IsEquatorial == true;
+
+    /// <summary>The connected mount is equatorial (the arrow pad turns RA and Dec).</summary>
+    public bool IsEquatorial => IsEquatorialMount;
     public string PadUpHint => IsEquatorialMount ? "Up (declination axis +)" : "Up (altitude +)";
     public string PadDownHint => IsEquatorialMount ? "Down (declination axis -)" : "Down (altitude -)";
     public string PadLeftHint => IsEquatorialMount ? "Left (RA axis -)" : "Left (azimuth -)";
@@ -1161,6 +1164,12 @@ public partial class TelescopeSession : ObservableObject
 
     public ObservableCollection<LogEntry> Log { get; } = [];
     private int _logSeq;
+
+    /// <summary>Goes up with every log line (so a browser knows when to reload the log).</summary>
+    public int LogSeq => _logSeq;
+
+    /// <summary>Goes up every time the selection changes (so a browser can follow it).</summary>
+    public int SelectionSeq => _selectionSeq;
     [ObservableProperty] private string _lastMessage = "";
 
     public void AddLog(string message, bool isError = false)

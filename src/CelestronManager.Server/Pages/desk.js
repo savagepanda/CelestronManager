@@ -1,0 +1,640 @@
+"use strict";
+// Celestron Manager in the browser: the desktop window's header, telescope panel, pages and sky,
+// driving one telescope on the server through its API (api/...) with the telescope's key.
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// --- key and API ---------------------------------------------------------------------------------
+
+const KEY_NAME = "cmKey:" + location.pathname;
+const hashKey = new URLSearchParams(location.hash.slice(1)).get("k");
+if (hashKey) localStorage.setItem(KEY_NAME, hashKey);
+const KEY = hashKey || localStorage.getItem(KEY_NAME) || "";
+
+class AuthError extends Error {}
+
+async function api(path, body, method) {
+  const r = await fetch("api/" + path, {
+    method: method || (body === undefined ? "GET" : "POST"),
+    headers: { "X-Key": KEY, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+  });
+  if (r.status === 401) { $("auth").hidden = false; throw new AuthError(); }
+  if (!r.ok) throw new Error("The server answered " + r.status + ".");
+  return (r.headers.get("content-type") || "").includes("json") ? r.json() : null;
+}
+
+function report(result) {
+  if (result && result.ok === false && result.message) toast(result.message, true);
+  return result;
+}
+const command = (name, arg) => api("desk/command", { name, arg }).then(report).catch(fail);
+const setValues = values => api("desk/set", values).then(report).catch(fail);
+function fail(e) { if (!(e instanceof AuthError)) toast(e.message || String(e), true); }
+
+let toastTimer = 0;
+function toast(text, error) {
+  if (!text) return;
+  const t = $("toast");
+  t.textContent = text;
+  t.className = error ? "err" : "";
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, error ? 6000 : 3500);
+}
+
+// --- state from the server ---------------------------------------------------------------------
+
+let S = null;            // DeskState
+let lastMessage = null;  // to toast new log messages
+let lastLogSeq = -1, lastSelectionSeq = -1, lastHorizonSeq = -1, lastWeatherStatus = null;
+
+function connectEvents() {
+  const es = new EventSource("api/desk/events?k=" + encodeURIComponent(KEY));
+  es.addEventListener("state", e => {
+    S = JSON.parse(e.data);
+    render();
+  });
+  es.onerror = () => {
+    if (es.readyState === EventSource.CLOSED) {
+      // Refused (wrong key) or the server went away: find out which, then try again.
+      api("desk/state").then(() => setTimeout(connectEvents, 1000), err => { if (!(err instanceof AuthError)) setTimeout(connectEvents, 3000); });
+    }
+    $("connDot").className = "dot lost";
+    $("connText").textContent = "Server not reachable…";
+  };
+}
+
+const setText = (id, v) => { const el = $(id); const s = String(v ?? ""); if (el.textContent !== s) el.textContent = s; };
+const setVal = (el, v) => { if (document.activeElement !== el && el.value !== String(v ?? "")) el.value = v ?? ""; };
+const setCheck = (el, v) => { if (el.checked !== !!v) el.checked = !!v; };
+
+function render() {
+  if (!S) return;
+  const t = S.telescope;
+  document.title = S.name + " - Celestron Manager";
+  document.documentElement.classList.toggle("night", S.settings.nightMode);
+  $("nightBtn").classList.toggle("on", S.settings.nightMode);
+
+  // Header
+  $("connDot").className = "dot " + (t.connected ? (t.connectionStatus === "Connected" ? "on" : "lost") : t.busy ? "busy" : "");
+  setText("connText", t.connected ? `${S.name}: ${t.state}` : `${S.name}: ${t.connectionStatus}`);
+  const quick = $("connectQuick");
+  quick.textContent = t.connected ? "Disconnect" : t.busy ? "Connecting…" : "Connect";
+  quick.className = t.connected ? "" : "primary";
+  quick.disabled = t.busy;
+
+  // Telescope panel
+  setText("tRa", t.ra); setText("tDec", t.dec); setText("tAlt", t.alt); setText("tAz", t.az);
+  setText("tState", t.state);
+  setText("tAlign", t.connected ? t.alignmentInfo : "");
+  setCheck($("tracking"), t.tracking);
+  $("tracking").disabled = !t.connected;
+  setVal($("rate"), t.rate); setText("rateText", t.rate);
+  document.querySelectorAll("#pad .pad").forEach(b => {
+    b.disabled = !t.connected;
+    b.title = { "alt1": t.padUp, "alt-1": t.padDown, "az-1": t.padLeft, "az1": t.padRight }[b.dataset.axis + b.dataset.dir];
+  });
+
+  // Selected object
+  const sel = S.selected;
+  $("selCard").hidden = !sel;
+  if (sel) {
+    setText("selTitle", sel.title);
+    setText("selDetails", sel.details);
+    $("selGoto").disabled = !t.connected || !!sel.gotoProblem;
+    $("selGoto").title = !t.connected ? "Connect to the telescope first" : sel.gotoProblem ? cap(sel.gotoProblem) : "Slew the telescope to it";
+    $("selAlign").disabled = !t.connected;
+  }
+  if (S.selectionSeq !== lastSelectionSeq) {
+    if (lastSelectionSeq >= 0 && sel) sky.lookAtObject(sel.id, sel.raHours, sel.decDeg);
+    lastSelectionSeq = S.selectionSeq;
+    markSelected();
+  }
+
+  // Message line
+  if (S.lastMessage !== lastMessage) {
+    if (lastMessage !== null && S.lastMessage) toast(S.lastMessage);
+    lastMessage = S.lastMessage;
+  }
+  if (S.logSeq !== lastLogSeq) {
+    lastLogSeq = S.logSeq;
+    if (openPage === "log") loadLog();
+  }
+  if (S.horizonSeq !== lastHorizonSeq) {
+    lastHorizonSeq = S.horizonSeq;
+    api("desk/horizon").then(h => sky.setHorizon(h.altitudes)).catch(() => {});
+    if (openPage === "tonight") loadTonight(false);
+  }
+  if (S.weather.status !== lastWeatherStatus) {
+    lastWeatherStatus = S.weather.status;
+    loadSkyWeather();
+    if (openPage === "weather") loadWeather(false);
+  }
+
+  renderAlignment();
+  renderConnection();
+  if (openPage === "settings") renderSettings(false);
+  setText("horizonStatus", S.horizonStatus);
+  $("clearHorizon").disabled = !S.hasHorizon;
+  renderPrompt();
+
+  sky.setState({
+    site: S.site,
+    telescope: t.connected && t.altDeg != null ? { alt: t.altDeg, az: t.azDeg, slewing: t.slewing } : null,
+    selected: sel ? { id: sel.id, ra: sel.raHours, dec: sel.decDeg, title: sel.title } : null,
+  });
+  map.setState({
+    lat: S.site.latitudeDeg, lon: S.site.longitudeDeg, elevation: S.site.elevationM,
+    scope: t.connected && t.altDeg != null ? { alt: t.altDeg, az: t.azDeg, slewing: t.slewing } : null,
+    selected: sel ? { alt: sel.altDeg, az: sel.azDeg } : null,
+    size: S.settings.mapSize,
+    connected: t.connected,
+  });
+}
+
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+
+// --- prompts (questions from the server) ---------------------------------------------------------
+
+let shownPrompt = null;
+function renderPrompt() {
+  const p = S.prompts && S.prompts[0];
+  if (!p) { $("modal").hidden = true; shownPrompt = null; return; }
+  if (shownPrompt === p.id) return;
+  shownPrompt = p.id;
+  $("modal").querySelector(".dialog").className = "dialog " + p.style;
+  setText("mTitle", p.title);
+  setText("mText", p.message);
+  const buttons = $("mButtons");
+  buttons.innerHTML = "";
+  const answer = yes => api("prompt", { id: p.id, yes }).then(report).catch(fail);
+  if (p.question) {
+    const yes = Object.assign(document.createElement("button"), { textContent: "Yes", className: "primary" });
+    const no = Object.assign(document.createElement("button"), { textContent: "No" });
+    yes.onclick = () => { $("modal").hidden = true; answer(true); };
+    no.onclick = () => { $("modal").hidden = true; answer(false); };
+    buttons.append(yes, no);
+    $("modal").hidden = false;
+    no.focus(); // the safe answer
+  } else {
+    const ok = Object.assign(document.createElement("button"), { textContent: "OK", className: "primary" });
+    ok.onclick = () => { $("modal").hidden = true; answer(true); };
+    buttons.append(ok);
+    $("modal").hidden = false;
+    ok.focus();
+  }
+}
+
+// --- header: connection, search, pages, view, time, night ---------------------------------------
+
+$("connectQuick").onclick = () => S && command(S.telescope.connected ? "disconnect" : "connect");
+$("nightBtn").onclick = () => S && setValues({ nightMode: !S.settings.nightMode });
+
+let flyoutOpen = null;
+function toggleFlyout(id, anchor, right) {
+  const fly = $(id);
+  if (flyoutOpen && flyoutOpen !== fly) flyoutOpen.hidden = true;
+  if (!fly.hidden) { fly.hidden = true; flyoutOpen = null; return false; }
+  const r = anchor.getBoundingClientRect();
+  fly.hidden = false;
+  fly.style.top = (r.bottom + 6) + "px";
+  if (right) { fly.style.right = (innerWidth - r.right) + "px"; fly.style.left = "auto"; }
+  else { fly.style.left = Math.min(r.left, innerWidth - fly.offsetWidth - 8) + "px"; fly.style.right = "auto"; }
+  flyoutOpen = fly;
+  return true;
+}
+function closeFlyouts() { if (flyoutOpen) flyoutOpen.hidden = true; flyoutOpen = null; }
+document.addEventListener("pointerdown", e => {
+  if (flyoutOpen && !flyoutOpen.contains(e.target) && !e.target.closest("#bar button, #search")) closeFlyouts();
+  if (!$("ctx").hidden && !$("ctx").contains(e.target)) $("ctx").hidden = true;
+});
+
+$("connBtn").onclick = () => { if (toggleFlyout("connFly", $("connBtn"))) { renderConnection(true); loadLinks(); } };
+$("viewBtn").onclick = () => toggleFlyout("viewFly", $("viewBtn"));
+$("menuBtn").onclick = () => toggleFlyout("menuFly", $("menuBtn"), true);
+
+// Connection flyout
+function renderConnection(force) {
+  if (!S || ($("connFly").hidden && !force)) return;
+  const c = S.connection;
+  const kind = $("cKind");
+  if (kind.options.length !== c.options.length) {
+    kind.innerHTML = c.options.map(o => `<option value="${esc(o.kind)}" ${o.available ? "" : "disabled"}>${esc(o.label)}</option>`).join("");
+  }
+  setVal(kind, c.kind);
+  const opt = c.options.find(o => o.kind === c.kind) || c.options[0];
+  setText("cHelp", opt.help);
+  $("cNet").hidden = !opt.usesNetwork;
+  $("cAlpaca").hidden = !opt.usesAlpaca;
+  $("cAscom").hidden = !opt.usesAscomDriver;
+  $("cSerial").hidden = !opt.usesSerial;
+  setVal($("cHost"), c.host); setVal($("cPort"), c.port); setVal($("cDevice"), c.alpacaDevice);
+  const drivers = $("cDriver");
+  const driverHtml = c.ascomDrivers.map(d => `<option value="${esc(d.progId)}">${esc(d.name)}</option>`).join("");
+  if (drivers.dataset.html !== driverHtml) { drivers.innerHTML = driverHtml; drivers.dataset.html = driverHtml; }
+  setVal(drivers, c.ascomDriver || "");
+  setText("cAscomNote", c.ascomNote);
+  const found = $("cFound");
+  const foundHtml = c.alpacaFound.map((f, i) => `<option value="${i}">${esc(f)}</option>`).join("");
+  if (found.dataset.html !== foundHtml) { found.innerHTML = foundHtml; found.dataset.html = foundHtml; }
+  found.hidden = c.alpacaFound.length === 0;
+  setVal(found, c.alpacaFoundIndex);
+  setText("cAlpacaNote", c.alpacaNote);
+  $("cFind").disabled = c.findingAlpaca;
+  const ports = $("cSerialPort");
+  const portList = c.serialPorts.includes(c.serialPort) || !c.serialPort ? c.serialPorts : [c.serialPort, ...c.serialPorts];
+  const portHtml = portList.map(p => `<option>${esc(p)}</option>`).join("") || "<option value=''>(no serial ports)</option>";
+  if (ports.dataset.html !== portHtml) { ports.innerHTML = portHtml; ports.dataset.html = portHtml; }
+  setVal(ports, c.serialPort);
+  $("cConnect").disabled = !S.telescope.canConnect;
+  $("cDisconnect").disabled = !S.telescope.connected;
+  [kind, $("cHost"), $("cPort"), $("cDevice"), drivers, ports].forEach(el => el.disabled = S.telescope.connected || S.telescope.busy);
+}
+$("cKind").onchange = e => setValues({ connection: e.target.value });
+$("cHost").onchange = e => setValues({ host: e.target.value });
+$("cPort").onchange = e => setValues({ port: e.target.value });
+$("cDevice").onchange = e => setValues({ alpacaDevice: e.target.value });
+$("cDriver").onchange = e => setValues({ ascomDriver: e.target.value });
+$("cFound").onchange = e => setValues({ alpacaFound: +e.target.value });
+$("cSerialPort").onchange = e => setValues({ serialPort: e.target.value });
+$("cFind").onclick = () => command("findAlpaca");
+$("cDriverRefresh").onclick = () => command("refreshAscomDrivers");
+$("cSerialRefresh").onclick = () => command("refreshSerialPorts");
+$("cConnect").onclick = async () => {
+  await setValues({ host: $("cHost").value, port: $("cPort").value, alpacaDevice: $("cDevice").value });
+  command("connect");
+};
+$("cDisconnect").onclick = () => command("disconnect");
+
+let links = null;
+async function loadLinks() {
+  try {
+    links = await api("links");
+    const sel = $("qrAddr");
+    sel.innerHTML = links.links.phone.map((u, i) => `<option value="${i}">${esc(new URL(u).host)}</option>`).join("");
+    sel.hidden = links.links.phone.length < 2;
+    showQr(0);
+  } catch (e) { setText("qrLink", "The phone remote needs the server (this page is not being served by it)."); }
+}
+function showQr(i) {
+  if (!links || !links.links.phone.length) { $("qr").innerHTML = ""; setText("qrLink", "This server has no network address a phone can reach."); return; }
+  $("qr").innerHTML = links.qr[i];
+  const link = $("qrLink");
+  link.href = links.links.phone[i];
+  link.textContent = links.links.phone[i].replace(/#k=.*/, "");
+}
+$("qrAddr").onchange = e => showQr(+e.target.value);
+
+// Search
+let searchTimer = 0, searchRows = [];
+$("search").addEventListener("focus", () => { if ($("searchFly").hidden) toggleFlyout("searchFly", $("search")); runSearch(); });
+$("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(runSearch, 150); });
+$("search").addEventListener("keydown", e => {
+  if (e.key === "Enter" && searchRows.length) { pickObject(searchRows[0].id); closeFlyouts(); $("search").blur(); }
+  if (e.key === "Escape") { closeFlyouts(); $("search").blur(); }
+});
+async function runSearch() {
+  try {
+    searchRows = await api("search?q=" + encodeURIComponent($("search").value));
+    fillObjects($("searchTable"), searchRows, r => [r.name, r.id, r.type, mag(r.mag), r.constellation, r.altText, r.azText, r.trend]);
+  } catch (e) { fail(e); }
+}
+const mag = m => m == null ? "" : m.toFixed(1);
+
+function fillObjects(table, rows, cells) {
+  const body = table.tBodies[0];
+  body.innerHTML = rows.map(r => `<tr data-id="${esc(r.id)}" class="${r.alt < 0 || r.trend === "Behind skyline" ? "low" : ""}">${cells(r).map((c, i) =>
+    `<td class="${i === 3 ? "num" : ""}">${esc(c)}</td>`).join("")}</tr>`).join("");
+  markSelected();
+}
+function markSelected() {
+  const id = S && S.selected ? S.selected.id : null;
+  document.querySelectorAll("table.objects tbody tr").forEach(tr => tr.classList.toggle("sel", tr.dataset.id === id));
+}
+document.addEventListener("click", e => {
+  const tr = e.target.closest("table.objects tbody tr");
+  if (!tr) return;
+  pickObject(tr.dataset.id);
+  if (tr.closest("#searchFly")) closeFlyouts();
+});
+
+async function pickObject(id) {
+  sky.lookAtObject(id);
+  try { report(await api("select", { id })); } catch (e) { fail(e); }
+}
+
+// View options
+const defaults = { constellations: true, labels: true, deepSky: true, altAzGrid: true, eqGrid: false, weather: true, map: true, follow: false };
+const opts = Object.assign({}, defaults, JSON.parse(localStorage.getItem("cmSkyOptions") || "{}"));
+function applyOptions() {
+  localStorage.setItem("cmSkyOptions", JSON.stringify(opts));
+  document.querySelectorAll("#viewFly [data-opt]").forEach(cb => cb.checked = !!opts[cb.dataset.opt]);
+  $("map").hidden = !opts.map;
+  sky.setOptions(opts);
+}
+document.querySelectorAll("#viewFly [data-opt]").forEach(cb => cb.onchange = () => { opts[cb.dataset.opt] = cb.checked; applyOptions(); });
+$("resetZoom").onclick = () => sky.resetCamera();
+
+// Time
+function updateTime() {
+  const h = +$("timeSlider").value;
+  setText("timeLabel", h === 0 ? "now" : (h > 0 ? "+" : "") + h + " h");
+  sky.setTimeOffset(h);
+}
+$("timeSlider").oninput = updateTime;
+$("timeNow").onclick = () => { $("timeSlider").value = 0; updateTime(); };
+
+// --- telescope panel ------------------------------------------------------------------------------
+
+$("tracking").onchange = e => setValues({ tracking: e.target.checked });
+$("rate").oninput = e => setText("rateText", e.target.value);
+$("rate").onchange = e => setValues({ slewRate: +e.target.value });
+$("stopBtn").onclick = () => api("stop", {}).then(report).catch(fail);
+
+// Hold-to-move: the server stops the axis if the repeats stop (page closed, network gone).
+const held = {};
+function startMove(axis, dir, button) {
+  if (held[axis]) return;
+  const send = d => api("move", { axis, dir: d }).catch(fail);
+  send(dir);
+  held[axis] = { dir, button, timer: setInterval(() => send(dir), 250) };
+  button && button.classList.add("held");
+}
+function stopMove(axis) {
+  const h = held[axis];
+  if (!h) return;
+  clearInterval(h.timer);
+  delete held[axis];
+  h.button && h.button.classList.remove("held");
+  api("move", { axis, dir: 0 }).catch(fail);
+}
+document.querySelectorAll("#pad .pad").forEach(b => {
+  b.addEventListener("pointerdown", e => { b.setPointerCapture(e.pointerId); startMove(b.dataset.axis, +b.dataset.dir, b); });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, () => stopMove(b.dataset.axis)));
+});
+const keyMoves = { ArrowUp: ["alt", 1], ArrowDown: ["alt", -1], ArrowLeft: ["az", -1], ArrowRight: ["az", 1] };
+const typing = () => /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName) && document.activeElement.type !== "range" && document.activeElement.type !== "checkbox";
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") {
+    if (!$("ctx").hidden) { $("ctx").hidden = true; return; }
+    if (flyoutOpen) { closeFlyouts(); return; }
+    api("stop", {}).catch(fail);
+    return;
+  }
+  if (typing() || !S || !S.telescope.connected) return;
+  const m = keyMoves[e.key];
+  if (!m) return;
+  e.preventDefault();
+  if (!e.repeat) startMove(m[0], m[1], document.querySelector(`#pad .pad[data-axis="${m[0]}"][data-dir="${m[1]}"]`));
+});
+document.addEventListener("keyup", e => { const m = keyMoves[e.key]; if (m) stopMove(m[0]); });
+window.addEventListener("blur", () => Object.keys(held).forEach(stopMove));
+
+function setLeftCollapsed(c) {
+  $("left").classList.toggle("collapsed", c);
+  $("leftShow").hidden = !c;
+  localStorage.setItem("cmLeftCollapsed", c ? "1" : "");
+  sky.resize();
+}
+$("leftToggle").onclick = () => setLeftCollapsed(true);
+$("leftShow").onclick = () => setLeftCollapsed(false);
+
+// Selected card
+$("selClose").onclick = () => command("clearSelection");
+$("selGoto").onclick = () => command("goto");
+$("selAlign").onclick = () => command("sync");
+
+// --- pages (drawer) ------------------------------------------------------------------------------
+
+let openPage = null;
+const pageTitles = { tonight: "Tonight", alignment: "Alignment", weather: "Weather", settings: "Settings", log: "Log" };
+function showPage(name) {
+  closeFlyouts();
+  if (openPage === name || !name) { $("drawer").hidden = true; openPage = null; }
+  else {
+    openPage = name;
+    $("drawer").hidden = false;
+    setText("drawerTitle", pageTitles[name]);
+    document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.dataset.page === name));
+    ({ tonight: () => loadTonight(false), alignment: loadAlignment, weather: () => loadWeather(false), settings: () => renderSettings(true), log: loadLog })[name]();
+  }
+  document.querySelectorAll("#bar .page-btn").forEach(b => b.classList.toggle("on", b.dataset.page === openPage));
+  sky.resize();
+}
+document.querySelectorAll(".page-btn").forEach(b => b.onclick = () => showPage(b.dataset.page));
+$("drawerClose").onclick = () => showPage(null);
+
+// Drag the drawer's edge to resize it.
+(() => {
+  const saved = +localStorage.getItem("cmDrawerWidth");
+  if (saved) $("drawer").style.width = saved + "px";
+  $("drawerGrip").addEventListener("pointerdown", e => {
+    const grip = e.target, startX = e.clientX, startW = $("drawer").offsetWidth;
+    grip.setPointerCapture(e.pointerId);
+    const move = ev => { $("drawer").style.width = Math.max(320, startW + startX - ev.clientX) + "px"; sky.resize(); };
+    const up = () => {
+      grip.removeEventListener("pointermove", move);
+      localStorage.setItem("cmDrawerWidth", $("drawer").offsetWidth);
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", up, { once: true });
+  });
+})();
+
+// Tonight
+let tonightLoaded = false;
+async function loadTonight(refresh) {
+  try {
+    const filters = {
+      solarSystem: $("fSolar").checked, stars: $("fStars").checked, galaxies: $("fGalaxies").checked, clusters: $("fClusters").checked,
+      nebulae: $("fNebulae").checked, messierOnly: $("fMessier").checked, minAltitude: +$("fMinAlt").value, magnitudeLimit: +$("fMag").value,
+    };
+    // Refresh rebuilds the list (with the filters shown, once they have been loaded from the server).
+    const t = refresh ? await api("tonight", { filters: tonightLoaded ? filters : null }) : await api("tonight");
+    const f = t.filters;
+    setCheck($("fSolar"), f.solarSystem); setCheck($("fStars"), f.stars); setCheck($("fGalaxies"), f.galaxies);
+    setCheck($("fClusters"), f.clusters); setCheck($("fNebulae"), f.nebulae); setCheck($("fMessier"), f.messierOnly);
+    setVal($("fMinAlt"), f.minAltitude); setVal($("fMag"), f.magnitudeLimit);
+    tonightLoaded = true;
+    setText("tonightSummary", t.summary);
+    fillObjects($("tonightTable"), t.rows, r => [r.name, r.id, r.type, mag(r.mag), r.altText, r.azText, r.trend, r.highest, r.timeLeft]);
+  } catch (e) { fail(e); }
+}
+$("tonightRefresh").onclick = () => loadTonight(true);
+document.querySelectorAll("#fSolar, #fStars, #fGalaxies, #fClusters, #fNebulae, #fMessier, #fMinAlt, #fMag").forEach(el => el.onchange = () => loadTonight(true));
+
+// Alignment
+async function loadAlignment() {
+  try {
+    const a = await api("alignment");
+    fillObjects($("starsTable"), a.stars, r => [r.name, r.type, mag(r.mag), r.altText, r.azText, r.trend]);
+  } catch (e) { fail(e); }
+}
+function renderAlignment() {
+  const a = S.alignment;
+  setText("alignInfo", S.telescope.connected ? a.info : "Not connected.");
+  $("alignPoints").innerHTML = a.points.length ? a.points.map(p => `<li>${esc(p)}</li>`).join("") : '<li class="muted">None yet.</li>';
+  $("alignModel").innerHTML = a.values.map(v => `<dt>${esc(v.name)}</dt><dd>${esc(v.value)}</dd>`).join("");
+  $("alignModelEmpty").hidden = a.values.length > 0;
+  $("fineTune").hidden = !a.canFineTune;
+  $("fineTuneOff").hidden = a.canFineTune;
+  setText("altCorr", a.altCorrection); setText("azCorr", a.azCorrection);
+  const step = $("corrStep");
+  if (step.options.length !== a.stepLabels.length) step.innerHTML = a.stepLabels.map((l, i) => `<option value="${i}">${esc(l)}</option>`).join("");
+  setVal(step, a.stepIndex);
+  $("corrReset").disabled = a.altCorrection === "0′" && a.azCorrection === "0′";
+  $("alignSelected").disabled = !S.telescope.connected || !S.selected;
+  $("alignClear").disabled = !S.telescope.connected;
+}
+$("alignSelected").onclick = () => command("sync");
+$("alignClear").onclick = () => command("clearAlignment");
+$("corrStep").onchange = e => setValues({ correctionStepIndex: +e.target.value });
+$("corrReset").onclick = () => command("resetCorrection");
+document.querySelectorAll(".nudge").forEach(b => {
+  let timer = 0;
+  b.addEventListener("pointerdown", e => {
+    b.setPointerCapture(e.pointerId);
+    command("nudge", b.dataset.dir);
+    timer = setInterval(() => command("nudge", b.dataset.dir), 350);
+  });
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, () => clearInterval(timer)));
+});
+setInterval(() => { if (openPage === "alignment") loadAlignment(); }, 60000);
+
+// Weather
+async function loadWeather(refresh) {
+  try {
+    const w = await api(refresh ? "weather/refresh" : "weather", refresh ? {} : undefined);
+    setText("wxOutlook", w.enabled ? w.outlook : "");
+    setText("wxStatus", w.status);
+    $("wxRefresh").disabled = !w.enabled || w.fetching;
+    $("wxTable").tBodies[0].innerHTML = w.hours.map(h => `<tr class="${h.dark ? "dark" : ""}">
+      <td>${esc(h.time)}</td><td class="muted">${h.dark ? "dark" : ""}</td><td>${esc(h.conditions)}</td>
+      <td class="rating-${esc(h.rating)}">${esc(h.rating)} (${h.score})</td><td class="num">${esc(h.cloud)}</td><td>${esc(h.layers)}</td>
+      <td>${esc(h.precipitation)}</td><td>${esc(h.temperatureAndDewPoint)}</td><td class="num">${esc(h.humidity)}</td><td>${esc(h.wind)}</td></tr>`).join("");
+  } catch (e) { fail(e); }
+}
+$("wxRefresh").onclick = () => loadWeather(true);
+async function loadSkyWeather() {
+  try { sky.setWeather(await api("desk/sky/weather")); } catch (e) { /* the sky simply shows no weather */ }
+}
+
+// Settings
+function renderSettings(fill) {
+  const s = S.settings;
+  if (fill) {
+    $("sName").value = S.name;
+    $("sLat").value = s.latitude; $("sLon").value = s.longitude; $("sElev").value = s.elevation;
+    $("sMinGoto").value = s.minGotoAltitude; $("sMaxGoto").value = s.maxGotoAltitude;
+    $("sRevAz").checked = s.reverseAzimuthButtons; $("sRevAlt").checked = s.reverseAltitudeButtons;
+  }
+  setCheck($("sWeather"), s.weatherEnabled);
+  setCheck($("sTiles"), s.mapTilesEnabled);
+}
+$("saveSettings").onclick = async () => {
+  const min = +$("sMinGoto").value, max = +$("sMaxGoto").value;
+  const r = await setValues({
+    latitude: $("sLat").value.trim(), longitude: $("sLon").value.trim(), elevation: $("sElev").value.trim(),
+    minGotoAltitude: isFinite(min) ? min : 0, maxGotoAltitude: isFinite(max) ? max : 90,
+    reverseAzimuthButtons: $("sRevAz").checked, reverseAltitudeButtons: $("sRevAlt").checked,
+  });
+  if (r && r.ok) {
+    if ($("sName").value.trim() !== S.name) await setValues({ name: $("sName").value });
+    command("saveSettings");
+  }
+};
+$("sWeather").onchange = e => setValues({ weatherEnabled: e.target.checked });
+$("sTiles").onchange = e => { setValues({ mapTilesEnabled: e.target.checked }); map.refresh(); };
+$("clearHorizon").onclick = () => command("clearHorizon");
+
+// Log
+async function loadLog() {
+  try {
+    const log = await api("log");
+    $("logList").innerHTML = log.map(l => `<li class="${l.isError ? "err" : ""}"><span class="t mono">${esc(l.time)}</span><span>${esc(l.message)}</span></li>`).join("");
+  } catch (e) { fail(e); }
+}
+
+// --- sky and map -------------------------------------------------------------------------------
+
+const sky = new SkyView({
+  back: $("skyBack"), gl: $("skyGl"), front: $("skyFront"), area: $("skyArea"), api,
+  onLoaded: () => { $("skyLoading").hidden = true; },
+  onSelect: id => pickObject(id),
+  onContext: showSkyMenu,
+  onFollowChanged: follow => { opts.follow = follow; applyOptions(); },
+});
+
+const map = new MiniMap($("map"), $("mapCanvas"), {
+  tileUrl: (z, x, y) => `api/desk/tiles/${z}/${x}/${y}?k=${encodeURIComponent(KEY)}`,
+  onSize: size => setValues({ mapSize: size }),
+  onPick: (lat, lon) => {
+    const moved = MiniMap.distanceM(S.site.latitudeDeg, S.site.longitudeDeg, lat, lon);
+    let message = `Set your observing location to ${lat.toFixed(6)}, ${lon.toFixed(6)}?\n\nThat is ${MiniMap.formatDistance(moved)} from the saved location. ` +
+      `Elevation stays at ${Math.round(S.site.elevationM)} m (change it in Settings).`;
+    if (S.telescope.connected && moved > 1000) message += "\n\nThe telescope is connected: after moving the location this far, align on a star again so GoTo stays accurate.";
+    if (confirm(message)) api("desk/location", { latitude: lat, longitude: lon }).then(report).then(() => map.clearPending()).catch(fail);
+  },
+});
+
+// Right-click on the sky: slew to / align on the object under the cursor, or look there.
+function showSkyMenu(e) {
+  if (!S) return;
+  const menu = $("ctx");
+  const connected = S.telescope.connected;
+  const problem = alt => alt < S.settings.minGotoAltitude ? `below the lowest GoTo altitude (${S.settings.minGotoAltitude}°)`
+    : alt > S.settings.maxGotoAltitude ? `above the highest GoTo altitude (${S.settings.maxGotoAltitude}°)` : null;
+  const items = [];
+  const item = (label, enabled, tip, action) => items.push({ label, enabled, tip, action });
+  let head, info;
+  if (e.object) {
+    const o = e.object, limit = problem(e.altNow);
+    head = o.name; info = `${o.type}   Alt ${e.altNow.toFixed(1)}°  Az ${e.azNow.toFixed(1)}° ${compassPoint(e.azNow)}`;
+    item(`Slew to ${o.shortName}`, connected && !limit, !connected ? "Connect to the telescope first" : limit ? cap(limit) : "Select this object and GoTo it",
+      () => api("desk/goto-object", { id: o.id }).then(report).catch(fail));
+    item(`Align on ${o.shortName} (centred in the eyepiece)`, connected && e.altNow > 0,
+      !connected ? "Connect to the telescope first" : e.altNow <= 0 ? "Below the horizon" : "It is centred in the eyepiece now: sync the telescope's pointing on it",
+      () => api("desk/align-on", { id: o.id }).then(report).catch(fail));
+    items.push(null);
+    item("Select", true, null, () => pickObject(o.id));
+    item("Look at it", true, null, () => sky.lookAtObject(o.id));
+  } else {
+    const limit = problem(e.altNow);
+    head = `RA ${formatHours(e.ra)}  Dec ${formatDegrees(e.dec)}`;
+    info = `Alt ${e.altNow.toFixed(1)}°  Az ${e.azNow.toFixed(1)}° ${compassPoint(e.azNow)}`;
+    item("Slew here", connected && !limit, !connected ? "Connect to the telescope first" : limit ? cap(limit) : "Point the telescope at this spot",
+      () => api("desk/slew-to", { raHours: e.ra, decDeg: e.dec }).then(report).catch(fail));
+    item("Look here", true, null, () => { opts.follow = false; applyOptions(); sky.lookAt(e.alt, e.az); });
+  }
+  menu.innerHTML = `<div class="head">${esc(head)}</div><div class="info">${esc(info)}</div><hr>` + items.map((it, i) => it === null ? "<hr>"
+    : `<button data-i="${i}" ${it.enabled ? "" : "disabled"} title="${esc(it.tip || "")}">${esc(it.label)}</button>`).join("");
+  menu.querySelectorAll("button").forEach(b => b.onclick = () => { menu.hidden = true; items[+b.dataset.i].action(); });
+  menu.hidden = false;
+  menu.style.left = Math.min(e.clientX, innerWidth - menu.offsetWidth - 6) + "px";
+  menu.style.top = Math.min(e.clientY, innerHeight - menu.offsetHeight - 6) + "px";
+}
+
+function compassPoint(az) {
+  return ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Math.round(((az % 360) + 360) % 360 / 22.5) % 16];
+}
+function formatHours(h) {
+  h = ((h % 24) + 24) % 24;
+  const s = Math.round(h * 36000) / 10, hh = Math.floor(s / 3600), mm = Math.floor((s - hh * 3600) / 60), ss = s - hh * 3600 - mm * 60;
+  return `${String(hh).padStart(2, "0")}h ${String(mm).padStart(2, "0")}m ${ss.toFixed(1).padStart(4, "0")}s`;
+}
+function formatDegrees(d) {
+  const sign = d < 0 ? "-" : "+", a = Math.abs(d), s = Math.round(a * 3600), dd = Math.floor(s / 3600), mm = Math.floor((s - dd * 3600) / 60), ss = s - dd * 3600 - mm * 60;
+  return `${sign}${String(dd).padStart(2, "0")}° ${String(mm).padStart(2, "0")}′ ${String(ss).padStart(2, "0")}″`;
+}
+
+// --- start -----------------------------------------------------------------------------------------
+
+if (!KEY) $("auth").hidden = false;
+applyOptions();
+setLeftCollapsed(localStorage.getItem("cmLeftCollapsed") === "1");
+addEventListener("resize", () => sky.resize());
+sky.load().catch(fail);
+connectEvents();

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1017">
+<title>Celestron Manager</title>
+<script>
+  // Phones get the phone page, which is made for a small touch screen.
+  if (matchMedia("(max-width: 700px)").matches && !location.search.includes("desk")) location.replace("phone" + location.hash);
+</script>
+<link rel="stylesheet" href="assets/desk.css">
+</head>
+<body>
+<header id="bar">
+  <div class="group">
+    <button id="connBtn" class="chip" title="Telescope connection and phone remote"><span id="connDot" class="dot"></span><span id="connText">Not connected</span> <span class="caret">▾</span></button>
+    <button id="connectQuick" class="primary">Connect</button>
+  </div>
+  <div class="group search">
+    <input id="search" type="search" placeholder="Search: M 42, Vega, Saturn…" autocomplete="off" spellcheck="false"
+           title="Messier (M 31), NGC/IC (NGC 7000), star (Vega), planet (Saturn) or a name (Orion)">
+  </div>
+  <div class="group">
+    <button class="page-btn" data-page="tonight" title="What is well placed tonight">Tonight</button>
+    <button class="page-btn" data-page="alignment" title="Align the telescope on stars and fine-tune the pointing">Alignment</button>
+    <button id="viewBtn" title="What the Sky view shows">View <span class="caret">▾</span></button>
+  </div>
+  <div class="spacer"></div>
+  <div class="group time" title="Show the sky up to 12 hours before or after now">
+    <span class="muted">Time</span>
+    <input id="timeSlider" type="range" min="-12" max="12" step="0.25" value="0">
+    <span id="timeLabel" class="mono">now</span>
+    <button id="timeNow">Now</button>
+  </div>
+  <div class="group">
+    <button id="nightBtn" title="Night mode: red, dim display that preserves night vision">Night</button>
+    <button id="menuBtn" title="Weather, Settings and Log">☰</button>
+  </div>
+</header>
+
+<div id="main">
+  <aside id="left">
+    <section class="card">
+      <h3>Telescope</h3>
+      <div class="kv mono">
+        <span>RA</span><b id="tRa">-</b><span>Dec</span><b id="tDec">-</b>
+        <span>Alt</span><b id="tAlt">-</b><span>Az</span><b id="tAz">-</b>
+      </div>
+      <div class="row between">
+        <span><span class="muted">State</span> <b id="tState" class="mono state">-</b></span>
+        <label class="check"><input id="tracking" type="checkbox"> Tracking</label>
+      </div>
+      <p id="tAlign" class="muted small"></p>
+    </section>
+    <section class="card">
+      <h3>Manual slew</h3>
+      <div id="pad">
+        <button class="pad" data-axis="alt" data-dir="1" style="grid-area: up">▲</button>
+        <button class="pad" data-axis="az" data-dir="-1" style="grid-area: left">◀</button>
+        <button id="stopBtn" class="stop" style="grid-area: stop" title="Stop all motion (Esc)">STOP</button>
+        <button class="pad" data-axis="az" data-dir="1" style="grid-area: right">▶</button>
+        <button class="pad" data-axis="alt" data-dir="-1" style="grid-area: down">▼</button>
+      </div>
+      <div class="row speed"><span class="muted">Speed</span><input id="rate" type="range" min="1" max="9" step="1"><b id="rateText" class="mono">7</b></div>
+      <p class="muted small">Hold to move. Arrow keys work too; Esc stops.</p>
+    </section>
+    <button id="leftToggle" class="edge" title="Hide the telescope panel">‹</button>
+  </aside>
+
+  <section id="skyArea">
+    <canvas id="skyBack"></canvas>
+    <canvas id="skyGl"></canvas>
+    <canvas id="skyFront"></canvas>
+    <div id="skyLoading" class="muted">Loading the sky…</div>
+    <div id="selCard" class="card float" hidden>
+      <button id="selClose" class="x" title="Clear the selection">✕</button>
+      <h2 id="selTitle"></h2>
+      <pre id="selDetails"></pre>
+      <div class="row">
+        <button id="selGoto" class="primary wide">GoTo</button>
+        <button id="selAlign" class="wide" title="The selected object is centred in the eyepiece: correct the pointing to match">Align</button>
+      </div>
+    </div>
+    <div id="map" class="map" title="Drag to move the map, wheel to zoom. Drag the blue dot, or double-click, to correct your location.">
+      <canvas id="mapCanvas"></canvas>
+    </div>
+    <button id="leftShow" class="edge show" title="Show the telescope panel" hidden>›</button>
+  </section>
+
+  <section id="drawer" hidden>
+    <div id="drawerGrip" title="Drag to resize"></div>
+    <header><h2 id="drawerTitle"></h2><button id="drawerClose" class="x" title="Close">✕</button></header>
+    <div class="pages">
+      <div class="page" data-page="tonight">
+        <div class="filters">
+          <label>Min altitude <input id="fMinAlt" type="number" min="-5" max="89" step="1">°</label>
+          <label>Magnitude limit <input id="fMag" type="number" min="-5" max="25" step="0.5"></label>
+          <label class="check"><input id="fSolar" type="checkbox"> Planets &amp; Moon</label>
+          <label class="check"><input id="fStars" type="checkbox"> Stars</label>
+          <label class="check"><input id="fGalaxies" type="checkbox"> Galaxies</label>
+          <label class="check"><input id="fClusters" type="checkbox"> Clusters</label>
+          <label class="check"><input id="fNebulae" type="checkbox"> Nebulae</label>
+          <label class="check"><input id="fMessier" type="checkbox"> Messier only</label>
+          <button id="tonightRefresh">Refresh</button>
+        </div>
+        <p id="tonightSummary" class="muted small"></p>
+        <table class="grid objects" id="tonightTable"><thead><tr><th>Name</th><th>ID</th><th>Type</th><th>Mag</th><th>Alt</th><th>Az</th><th></th><th>Highest</th><th>Time left</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div class="page" data-page="alignment">
+        <p class="muted small">Pick a bright star, centre it in the eyepiece with the slew pad, then press Align on selected. One star is enough to start; 2-3 stars far apart (ideally 90°+ in azimuth) measure the tripod's tilt. With a hand controller or ASCOM connection, align the mount as usual; Align here refines it.</p>
+        <p id="alignInfo"></p>
+        <h3>Stars and planets well placed now</h3>
+        <table class="grid objects" id="starsTable"><thead><tr><th>Name</th><th>Type</th><th>Mag</th><th>Alt</th><th>Az</th><th></th></tr></thead><tbody></tbody></table>
+        <h3>Aligned on</h3>
+        <ul id="alignPoints" class="plain"></ul>
+        <div class="row"><button id="alignSelected" class="primary">Align on selected</button><button id="alignClear">Clear</button></div>
+        <h3>Alignment model</h3>
+        <dl id="alignModel" class="model"></dl>
+        <p id="alignModelEmpty" class="muted small">Connect to the telescope and align on a star to see the model.</p>
+        <h3>Fine-tune pointing</h3>
+        <div id="fineTune">
+          <p class="muted small">Still off on a star (say after aligning on the Moon)? Nudge the alignment until the star is centred: the telescope moves with each step, and later GoTos use the correction. Hold a button to repeat. Aligning on another star resets it.</p>
+          <div class="tune">
+            <div><span class="muted">Altitude</span> <b id="altCorr" class="mono">0′</b></div>
+            <button class="nudge" data-dir="Down" title="Move the telescope down by one step">▼</button>
+            <button class="nudge" data-dir="Up" title="Move the telescope up by one step">▲</button>
+            <div><span class="muted">Azimuth</span> <b id="azCorr" class="mono">0′</b></div>
+            <button class="nudge" data-dir="Left" title="Move the telescope left by one step">◀</button>
+            <button class="nudge" data-dir="Right" title="Move the telescope right by one step">▶</button>
+          </div>
+          <div class="row"><span class="muted">Step</span><select id="corrStep"></select><button id="corrReset" title="Remove the fine-tuning">Reset</button></div>
+        </div>
+        <p id="fineTuneOff" class="muted small">Fine-tuning needs a WiFi / AUX connection and at least one alignment star.</p>
+      </div>
+
+      <div class="page" data-page="weather">
+        <p id="wxOutlook"></p>
+        <p id="wxStatus" class="muted small"></p>
+        <div class="row"><button id="wxRefresh">Refresh</button></div>
+        <p class="muted small">Cloud layers are low / mid / high in percent; poor visibility is noted under Conditions. Observing rates clouds (high cloud counts less), rain, wind, haze and dew risk. Dark = astronomical darkness. The Sky view draws these clouds for the time on its slider.</p>
+        <table class="grid" id="wxTable"><thead><tr><th>Time</th><th></th><th>Conditions</th><th>Observing</th><th>Cloud</th><th>Low/mid/high</th><th>Precip.</th><th>Temp / dew</th><th>Humidity</th><th>Wind</th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div class="page" data-page="settings">
+        <p class="muted small">Enter your observing location and press Save. Positions, the Tonight list and WiFi pointing all depend on it.</p>
+        <h3>Telescope name</h3>
+        <div class="form"><label>Name</label><input id="sName" type="text" maxlength="60"><span class="muted small">shown when one server runs several telescopes</span></div>
+        <h3>Observing location</h3>
+        <div class="form">
+          <label for="sLat">Latitude</label><input id="sLat" type="text"><span class="muted small">degrees, north positive</span>
+          <label for="sLon">Longitude</label><input id="sLon" type="text"><span class="muted small">degrees, EAST positive (Americas are negative)</span>
+          <label for="sElev">Elevation</label><input id="sElev" type="text"><span class="muted small">metres</span>
+        </div>
+        <p class="muted small">Decimal degrees (40.7128) or degrees minutes seconds (40 42 46). The time comes from the server computer's clock, so make sure it is correct.</p>
+        <h3>Skyline</h3>
+        <p id="horizonStatus" class="small"></p>
+        <div class="row"><button id="clearHorizon">Clear skyline</button></div>
+        <h3>GoTo limits and buttons</h3>
+        <div class="form">
+          <label for="sMinGoto">Lowest GoTo altitude</label><input id="sMinGoto" type="number" step="1"><span class="muted small">degrees</span>
+          <label for="sMaxGoto">Highest GoTo altitude</label><input id="sMaxGoto" type="number" step="1"><span class="muted small">degrees; keeps a diagonal or camera from hitting the mount near overhead</span>
+        </div>
+        <label class="check"><input id="sRevAz" type="checkbox"> Reverse left/right buttons</label>
+        <label class="check"><input id="sRevAlt" type="checkbox"> Reverse up/down buttons</label>
+        <div class="row"><button id="saveSettings" class="primary">Save settings</button></div>
+        <h3>Weather</h3>
+        <label class="check"><input id="sWeather" type="checkbox"> Download the weather forecast</label>
+        <p class="muted small">Hourly forecasts from open-meteo.com (free, no account). Your location is sent rounded to about 1 km. Updated every 30 minutes and when you save a new location.</p>
+        <h3>Map</h3>
+        <label class="check"><input id="sTiles" type="checkbox"> Download map tiles for the Sky view map</label>
+        <p class="muted small">Map tiles come from openstreetmap.org, which can tell the area you are viewing from the tiles requested. Tiles are kept on the server for 30 days, so the map also works in the field without internet once you have seen the area. With downloads off, only tiles already kept are shown.</p>
+        <h3>About the data</h3>
+        <p class="muted small">Deep-sky objects: OpenNGC by Mattia Verga (CC-BY-SA-4.0). Stars: Yale Bright Star Catalogue, 5th ed. Planet and Moon positions: Paul Schlyter's method (about 1-2' accuracy). Constellation figures: d3-celestial by Olaf Frohn (BSD). Weather data by Open-Meteo.com (CC BY 4.0). Map data © OpenStreetMap contributors (ODbL).</p>
+      </div>
+
+      <div class="page" data-page="log">
+        <ul id="logList" class="log"></ul>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Flyouts -->
+<div id="connFly" class="flyout" hidden>
+  <h3>Connect via</h3>
+  <select id="cKind"></select>
+  <p id="cHelp" class="muted small"></p>
+  <div id="cNet" class="form">
+    <label for="cHost">Host</label><input id="cHost" type="text"><span></span>
+    <label for="cPort">Port</label><input id="cPort" type="text"><span></span>
+  </div>
+  <div id="cAlpaca">
+    <div class="form"><label for="cDevice">Device</label><input id="cDevice" type="text" title="Alpaca device number; 0 unless the server has several telescopes"><button id="cFind" title="Look for Alpaca telescopes on this network">Find</button></div>
+    <select id="cFound" hidden></select>
+    <p id="cAlpacaNote" class="muted small"></p>
+  </div>
+  <div id="cAscom">
+    <div class="form"><label for="cDriver">Driver</label><select id="cDriver"></select><button id="cDriverRefresh" title="Refresh the driver list">↻</button></div>
+    <p id="cAscomNote" class="muted small"></p>
+  </div>
+  <div id="cSerial" class="form">
+    <label for="cSerialPort">Port</label><select id="cSerialPort"></select><button id="cSerialRefresh" title="Refresh port list">↻</button>
+  </div>
+  <div class="row"><button id="cConnect" class="primary">Connect</button><button id="cDisconnect">Disconnect</button></div>
+  <h3>Phone remote</h3>
+  <p class="muted small">Scan with your phone (on the same WiFi as the server) to control this telescope from the eyepiece. The first time, the phone warns that the connection is not private: continue to the page, or install <a href="/ca.cer">the server's certificate</a>.</p>
+  <div class="row top"><div id="qr" class="qr"></div><div class="grow"><select id="qrAddr"></select><p class="small"><a id="qrLink" target="_blank" rel="noreferrer"></a></p></div></div>
+</div>
+
+<div id="viewFly" class="flyout" hidden>
+  <h3>Sky view shows</h3>
+  <label class="check"><input type="checkbox" data-opt="constellations"> Constellations</label>
+  <label class="check"><input type="checkbox" data-opt="labels"> Labels</label>
+  <label class="check"><input type="checkbox" data-opt="deepSky"> Deep sky objects</label>
+  <label class="check"><input type="checkbox" data-opt="altAzGrid"> Alt/Az grid</label>
+  <label class="check"><input type="checkbox" data-opt="eqGrid"> RA/Dec grid and ecliptic</label>
+  <label class="check"><input type="checkbox" data-opt="weather" title="Show the forecast clouds, rain, snow and fog for the time shown"> Weather</label>
+  <label class="check"><input type="checkbox" data-opt="map"> Map</label>
+  <hr>
+  <label class="check"><input type="checkbox" data-opt="follow"> Follow the telescope</label>
+  <div class="row"><button id="resetZoom">Reset zoom</button></div>
+</div>
+
+<div id="menuFly" class="flyout right" hidden>
+  <button class="menu-item page-btn" data-page="weather">Weather</button>
+  <button class="menu-item page-btn" data-page="settings">Settings</button>
+  <button class="menu-item page-btn" data-page="log">Log</button>
+</div>
+
+<div id="searchFly" class="flyout" hidden>
+  <p class="muted small">Type a name or catalogue number: M 42, NGC 869, Vega, Jupiter, Ring Nebula… With an empty box the planets and all Messier objects are listed. Pick one to select it and look at it.</p>
+  <table class="grid objects" id="searchTable"><thead><tr><th>Name</th><th>ID</th><th>Type</th><th>Mag</th><th>Const</th><th>Alt</th><th>Az</th><th></th></tr></thead><tbody></tbody></table>
+</div>
+
+<div id="ctx" class="menu" hidden></div>
+<div id="modal" hidden><div class="dialog"><h2 id="mTitle"></h2><p id="mText"></p><div class="row end" id="mButtons"></div></div></div>
+<div id="toast" hidden></div>
+<div id="auth" hidden><div class="dialog"><h2>Open this page from its link</h2><p>This page needs the telescope's key. Open it from the link or QR code on the server page, or from the link the server printed when it started.</p></div></div>
+
+<script src="assets/map.js"></script>
+<script src="assets/sky.js"></script>
+<script src="assets/desk.js"></script>
+</body>
+</html>

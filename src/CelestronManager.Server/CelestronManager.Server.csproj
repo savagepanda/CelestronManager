@@ -16,7 +16,7 @@
 
   <ItemGroup>
     <!-- The pages are embedded, so the server is one folder (or one file) with nothing to lose. -->
-    <EmbeddedResource Include="Pages\*.html" />
+    <EmbeddedResource Include="Pages\*.html;Pages\*.js;Pages\*.css" />
   </ItemGroup>
 
   <ItemGroup>
