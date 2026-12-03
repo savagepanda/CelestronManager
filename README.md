@@ -105,15 +105,21 @@ One server can drive several telescopes: add one per mount on the server page an
 
 The server must be able to reach every mount, so:
 
-- **Evolution WiFi:** in direct mode every Evolution is its own WiFi network with the same address (`1.2.3.4`), and a computer can only be on one of them. Bring a travel router, switch each mount from its own WiFi to the router's network (station mode, set up in SkyPortal), and put the server on the router too. Then enter each mount's address on the router in its Connection settings.
+- **Evolution WiFi:** out of the box (Celestron's **Direct Connect**) every Evolution makes its own `CELESTRON-xx` WiFi network at the same address (`1.2.3.4`), and a computer can only join one of them. Bring a travel router, put the server on it, and switch each mount onto it. Celestron calls this **Access Point mode**: the mount joins your access point.
+  1. With the mount's recessed WiFi switch **up**, join the phone to `CELESTRON-xx`. Open SkyPortal and connect.
+  2. In SkyPortal, go to **⚙ Settings → Communication → Configure Access Point**. Enter the router's network name and password and tap **Send Configuration**. Then tap **Use Access Point** if your version shows it.
+  3. Push the WiFi switch **down** and restart the mount. It now joins the router, and remembers it. Push the switch up again to get `CELESTRON-xx` back.
+  4. Find the mount's address in the router's client list, reserve it, and enter it (port `2000`) in that telescope's Connection settings.
+
+  The server has a step-by-step guide with diagrams at `/help/wifi`, also linked from the server page and the connection panel.
 - **USB / serial:** every cable goes to the server's USB ports, which only suits telescopes close together.
-- Otherwise, run one server (a Pi, say) per telescope: that always works, direct mode included.
+- Otherwise, run one server (a Pi, say) per telescope: that always works, Direct Connect included.
 
 ## Connecting
 
 | Option | When to use it | Pointing model |
 |---|---|---|
-| **Evolution WiFi (built-in)** | Join the mount's `CELESTRON-xx` WiFi network (direct mode, host `1.2.3.4`, port `2000`), or use the mount's address on your home network. Close SkyPortal first: the mount accepts only one app. | This app (see below) |
+| **Evolution WiFi (built-in)** | Join the mount's `CELESTRON-xx` WiFi network (Direct Connect, host `1.2.3.4`, port `2000`), or, with the mount on your router (Access Point mode), use the address the router gave it. Close SkyPortal first: the mount accepts only one app. | This app (see below) |
 | **Hand controller USB / serial** | USB cable to the NexStar+ hand controller, 9600 baud. Align with the hand controller as usual (SkyAlign etc.). | Hand controller |
 | **AUX / PC port on the mount** | Serial cable to the mount's AUX/PC port, 19200 baud. | This app |
 | **NexStar protocol over TCP** | A serial-to-WiFi bridge on the hand controller, such as SkyFi (port 4030). | Hand controller |
@@ -171,7 +177,7 @@ Notes:
 - The arrows are hold-to-move. If the phone stops talking to the PC while you hold one (screen locks, WiFi drops), the PC stops that axis within a second. **STOP** on the phone stops everything.
 - GoTo from the phone keeps to the Settings altitude limits, and refuses the Sun and anything near it in daylight. Use the PC for those.
 - The page needs the pairing key in the QR code, so other people on the same network cannot move the telescope. The page is served over HTTPS on port 8743. Port 8744 serves it to this PC only (**Open on this PC**), where you drag to look around.
-- In Evolution direct mode, the phone joins the telescope's `CELESTRON-xx` WiFi too. Whether the telescope's WiFi lets the phone reach the PC has not been tested; a home network or the PC's mobile hotspot also works.
+- In Evolution Direct Connect, the phone joins the telescope's `CELESTRON-xx` WiFi too. Whether the telescope's WiFi lets the phone reach the PC has not been tested; a home network or the PC's mobile hotspot also works.
 - With a hand controller connection, the assistant syncs the hand controller, which refines its own alignment.
 - The certificates are kept in `%AppData%\CelestronManager`. If the PC joins another network, press **Refresh** under the QR code.
 

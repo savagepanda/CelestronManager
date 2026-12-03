@@ -41,7 +41,8 @@ public sealed record ConnectionOption(ConnectionKind Kind, string Label, string 
     public static IReadOnlyList<ConnectionOption> All { get; } =
     [
         new(ConnectionKind.WifiAux, "Evolution WiFi (built-in)",
-            "Join the telescope's CELESTRON-xx WiFi network (direct mode, host 1.2.3.4), or use the address it has on your home network. " +
+            "Join the telescope's own CELESTRON-xx WiFi network (Direct Connect, host 1.2.3.4). If the mount is on your router instead " +
+            "(Celestron's Access Point mode, set up in SkyPortal), use the address the router gave it. " +
             "This app drives the motors itself, so align on 1-3 bright stars before using GoTo. Close SkyPortal first."),
         new(ConnectionKind.HandControllerUsb, "Hand controller USB / serial",
             "USB cable to the NexStar+ hand controller (9600 baud). Align with the hand controller first (e.g. SkyAlign); " +

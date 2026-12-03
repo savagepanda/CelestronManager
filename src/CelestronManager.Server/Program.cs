@@ -56,6 +56,7 @@ app.Use(async (ctx, next) =>
     await next(ctx);
 });
 app.MapGet("/", () => Results.Content(EmbeddedPage.Get("server.html"), "text/html; charset=utf-8"));
+app.MapGet("/help/wifi", () => Results.Content(EmbeddedPage.Get("wifi-help.html"), "text/html; charset=utf-8"));
 
 app.MapGet("/ca.cer", () => Results.File(authority.Export(X509ContentType.Cert), "application/x-x509-ca-cert", "CelestronManager.cer"));
 

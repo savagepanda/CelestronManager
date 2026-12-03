@@ -230,6 +230,7 @@ function renderConnection(force) {
   setVal(kind, c.kind);
   const opt = c.options.find(o => o.kind === c.kind) || c.options[0];
   setText("cHelp", opt.help);
+  $("cWifiHelp").hidden = opt.kind !== "WifiAux";
   $("cNet").hidden = !opt.usesNetwork;
   $("cAlpaca").hidden = !opt.usesAlpaca;
   $("cAscom").hidden = !opt.usesAscomDriver;
