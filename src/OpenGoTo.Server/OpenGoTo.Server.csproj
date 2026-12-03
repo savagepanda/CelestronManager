@@ -13,6 +13,8 @@
     <RootNamespace>OpenGoTo.Server</RootNamespace>
     <!-- The pages are embedded resources, not wwwroot static files. -->
     <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <!-- ASP0016: a route handler mistaken for a RequestDelegate, whose answer is dropped. Always a bug here. -->
+    <WarningsAsErrors>$(WarningsAsErrors);ASP0016</WarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>

@@ -25,7 +25,9 @@ public static class MoversApi
                 passes = rig.Session.SatellitePassRows(),
             }, Json));
         });
-        desk.MapPost("/satellites/refresh", (HttpContext c) =>
+        // A lambda taking only the HttpContext would be taken for a RequestDelegate, which drops what it
+        // returns (the page then gets an empty reply): the declared return type makes it a handler.
+        desk.MapPost("/satellites/refresh", Task<PhoneResult> (HttpContext c) =>
         {
             var rig = DeskApi.Of(c);
             return rig.Context.InvokeAsync(() =>
@@ -59,7 +61,7 @@ public static class MoversApi
             string.IsNullOrEmpty(req.Id) || req.Id.Length > 40
                 ? Task.FromResult(new PhoneResult(false, "Nothing to follow."))
                 : DeskApi.Background(DeskApi.Of(c), s => s.FollowAsync(req.Id)));
-        desk.MapPost("/follow/stop", (HttpContext c) => DeskApi.Background(DeskApi.Of(c), s => s.StopFollowingAsync()));
+        desk.MapPost("/follow/stop", Task<PhoneResult> (HttpContext c) => DeskApi.Background(DeskApi.Of(c), s => s.StopFollowingAsync()));
     }
 
     private sealed record FollowRequest(string? Id);
