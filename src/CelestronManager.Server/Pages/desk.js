@@ -90,6 +90,8 @@ function render() {
   setText("tRa", t.ra); setText("tDec", t.dec); setText("tAlt", t.alt); setText("tAz", t.az);
   setText("tState", t.state);
   setText("tAlign", t.connected ? t.alignmentInfo : "");
+  $("followBox").hidden = !t.following;
+  setText("followText", t.followText);
   setCheck($("tracking"), t.tracking);
   $("tracking").disabled = !t.connected;
   setVal($("rate"), t.rate); setText("rateText", t.rate);
@@ -134,6 +136,7 @@ function render() {
     if (openPage === "weather") loadWeather(false);
   }
 
+  renderMovers();
   renderAlignment();
   renderConnection();
   if (openPage === "settings") renderSettings(false);
@@ -327,13 +330,14 @@ async function pickObject(id) {
 }
 
 // View options
-const defaults = { constellations: true, labels: true, deepSky: true, altAzGrid: true, eqGrid: false, weather: true, map: true, follow: false };
+const defaults = { constellations: true, labels: true, deepSky: true, altAzGrid: true, eqGrid: false, weather: true, map: true, satellites: true, aircraft: true, follow: false };
 const opts = Object.assign({}, defaults, JSON.parse(localStorage.getItem("cmSkyOptions") || "{}"));
 function applyOptions() {
   localStorage.setItem("cmSkyOptions", JSON.stringify(opts));
   document.querySelectorAll("#viewFly [data-opt]").forEach(cb => cb.checked = !!opts[cb.dataset.opt]);
   $("map").hidden = !opts.map;
   sky.setOptions(opts);
+  if (S) { lastMoverOptions = null; renderMovers(); }
 }
 document.querySelectorAll("#viewFly [data-opt]").forEach(cb => cb.onchange = () => { opts[cb.dataset.opt] = cb.checked; applyOptions(); });
 $("resetZoom").onclick = () => sky.resetCamera();
@@ -410,7 +414,7 @@ $("selAlign").onclick = () => command("sync");
 // --- pages (drawer) ------------------------------------------------------------------------------
 
 let openPage = null;
-const pageTitles = { tonight: "Tonight", alignment: "Alignment", weather: "Weather", settings: "Settings", log: "Log" };
+const pageTitles = { tonight: "Tonight", alignment: "Alignment", satellites: "Satellites", aircraft: "Aircraft", weather: "Weather", settings: "Settings", log: "Log" };
 function showPage(name) {
   closeFlyouts();
   if (openPage === name || !name) { $("drawer").hidden = true; openPage = null; }
@@ -419,7 +423,8 @@ function showPage(name) {
     $("drawer").hidden = false;
     setText("drawerTitle", pageTitles[name]);
     document.querySelectorAll(".page").forEach(p => p.classList.toggle("active", p.dataset.page === name));
-    ({ tonight: () => loadTonight(false), alignment: loadAlignment, weather: () => loadWeather(false), settings: () => renderSettings(true), log: loadLog })[name]();
+    ({ tonight: () => loadTonight(false), alignment: loadAlignment, satellites: loadSatellites, aircraft: loadAircraft,
+       weather: () => loadWeather(false), settings: () => renderSettings(true), log: loadLog })[name]();
   }
   document.querySelectorAll("#bar .page-btn").forEach(b => b.classList.toggle("on", b.dataset.page === openPage));
   sky.resize();
@@ -533,6 +538,14 @@ function renderSettings(fill) {
   }
   setCheck($("sWeather"), s.weatherEnabled);
   setCheck($("sTiles"), s.mapTilesEnabled);
+  const m = S.movers;
+  setCheck($("sSatellites"), m.satellitesEnabled);
+  setCheck($("sAircraft"), m.aircraftEnabled);
+  setVal($("sAcSource"), m.aircraftSource);
+  setVal($("sAcUrl"), m.aircraftReceiverUrl);
+  setVal($("sAcRadius"), m.aircraftRadiusKm);
+  setVal($("sFollowRate"), m.followMaxRate);
+  $("sAcUrl").disabled = m.aircraftSource !== "LocalReceiver";
 }
 $("saveSettings").onclick = async () => {
   const min = +$("sMinGoto").value, max = +$("sMaxGoto").value;
@@ -549,6 +562,12 @@ $("saveSettings").onclick = async () => {
 $("sWeather").onchange = e => setValues({ weatherEnabled: e.target.checked });
 $("sTiles").onchange = e => { setValues({ mapTilesEnabled: e.target.checked }); map.refresh(); };
 $("clearHorizon").onclick = () => command("clearHorizon");
+$("sSatellites").onchange = e => setValues({ satellitesEnabled: e.target.checked });
+$("sAircraft").onchange = e => setValues({ aircraftEnabled: e.target.checked });
+$("sAcSource").onchange = e => setValues({ aircraftSource: e.target.value });
+$("sAcUrl").onchange = e => setValues({ aircraftReceiverUrl: e.target.value });
+$("sAcRadius").onchange = e => { const v = +e.target.value; if (isFinite(v)) setValues({ aircraftRadiusKm: v }); };
+$("sFollowRate").onchange = e => { const v = +e.target.value; if (isFinite(v)) setValues({ followMaxRate: v }); };
 
 // Log
 async function loadLog() {
@@ -558,12 +577,195 @@ async function loadLog() {
   } catch (e) { fail(e); }
 }
 
+// --- satellites and aircraft ---------------------------------------------------------------------
+
+const utc = s => s ? new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s) ? s : s + "Z") : null;
+const clock = d => d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+const clockShort = d => d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hour12: false });
+function inTime(ms) {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.round(s / 60);
+  return m < 90 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`;
+}
+/** Satellite passes can be followed from 30 minutes before they start (the telescope goes to meet it and waits). */
+const FOLLOW_AHEAD_MS = 30 * 60000;
+
+/** Why Follow can't be pressed now, or null. */
+function followBlock() {
+  if (!S || !S.telescope.connected) return "Connect to the telescope first";
+  if (S.telescope.followUnsupported) return S.telescope.followUnsupported;
+  return null;
+}
+function followButton(id, extraBlock) {
+  const following = S && S.telescope.following && S.telescope.followTargetId === id;
+  if (following) return `<button data-stop="1" title="Stop following and go back to tracking the stars">Stop</button>`;
+  const why = extraBlock || followBlock();
+  return `<button data-follow="${esc(id)}" ${why ? "disabled" : ""} title="${esc(why || "Point the telescope at it and follow it")}">Follow</button>`;
+}
+function follow(id) {
+  api("desk/follow", { id }).then(report).catch(fail);
+}
+function stopFollowing() { api("desk/follow/stop", {}).then(report).catch(fail); }
+$("followStop").onclick = stopFollowing;
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-follow], button[data-stop]");
+  if (b) { e.stopPropagation(); if (b.dataset.stop) stopFollowing(); else follow(b.dataset.follow); return; }
+  const tr = e.target.closest("table.movers tbody tr[data-id]");
+  if (tr) pickMover(tr.dataset.id, tr.dataset.name);
+}, true);
+
+let lastPassesSeq = null, lastFollowing = null, lastMoverOptions = null;
+function renderMovers() {
+  const m = S.movers, t = S.telescope;
+  setText("satStatus", m.satelliteStatus);
+  if (m.satellitePassesSeq !== lastPassesSeq) { lastPassesSeq = m.satellitePassesSeq; if (openPage === "satellites") loadSatellites(); }
+  $("acOff").hidden = m.aircraftEnabled;
+  $("acOn").hidden = !m.aircraftEnabled;
+  setText("acStatus", m.aircraftStatus);
+  const followKey = t.following + "|" + t.followTargetId + "|" + t.connected + "|" + t.followUnsupported;
+  if (followKey !== lastFollowing) {
+    lastFollowing = followKey;
+    if (openPage === "satellites") renderSatellites();
+    if (openPage === "aircraft") renderAircraft();
+    renderMoverCard();
+  }
+  const moverOptions = opts.satellites + "|" + (opts.aircraft && m.aircraftEnabled);
+  if (moverOptions !== lastMoverOptions) { lastMoverOptions = moverOptions; loadSkyMovers(); }
+  sky.setFollow(t.following ? t.followTargetId : null, selectedMover && selectedMover.id);
+}
+
+// Satellites page
+let passes = [];
+async function loadSatellites() {
+  try {
+    const r = await api("desk/satellites");
+    passes = r.passes;
+    setText("satStatus", r.status);
+    renderSatellites();
+  } catch (e) { fail(e); }
+}
+function renderSatellites() {
+  const now = Date.now(), visibleOnly = $("satVisible").checked, followableOnly = $("satFollowable").checked;
+  const minAlt = +$("satMinAlt").value || 0, name = $("satName").value.trim().toLowerCase();
+  const rows = passes.filter(p => (!visibleOnly || p.visible) && (!followableOnly || p.followable) && p.peakAltDeg >= minAlt &&
+    (!name || p.name.toLowerCase().includes(name))).slice(0, 300);
+  const following = S && S.telescope.following ? S.telescope.followTargetId : null;
+  $("satTable").tBodies[0].innerHTML = rows.map(p => {
+    const start = utc(p.startUtc), peak = utc(p.peakUtc), end = utc(p.endUtc), up = start <= now;
+    const starts = up ? `<b>now</b><br><span class="muted">until ${clockShort(end)}</span>` : `${clockShort(start)}<br><span class="muted">in ${inTime(start - now)}</span>`;
+    const vis = p.visible ? `${clockShort(utc(p.visibleFromUtc))}-${clockShort(utc(p.visibleToUtc))}` : "-";
+    const issue = p.fullyFollowable ? "None" : p.followable ? "Partly" : "TooFast";
+    const tooEarly = start - now > FOLLOW_AHEAD_MS ? `It starts in ${inTime(start - now)}: Follow becomes available 30 minutes before` : null;
+    return `<tr data-id="${esc(p.id)}" data-name="${esc(p.name)}" class="${p.id === following && start - now < FOLLOW_AHEAD_MS && !passes.some(q => q.id === p.id && q.startUtc < p.startUtc && utc(q.endUtc) > now) ? "following" : ""}">
+      <td>${esc(p.name)}</td><td>${starts}</td>
+      <td title="Rises in the ${compassPoint(p.startAzDeg)}, highest at ${clockShort(peak)}, sets in the ${compassPoint(p.endAzDeg)}">${p.peakAltDeg.toFixed(0)}° ${compassPoint(p.peakAzDeg)}<br><span class="muted">${compassPoint(p.startAzDeg)} → ${compassPoint(p.endAzDeg)}</span></td>
+      <td>${esc(vis)}</td>
+      <td class="why issue-${issue}">${esc(p.followText)}</td><td>${p.followable ? followButton(p.id, tooEarly) : ""}</td></tr>`;
+  }).join("") || `<tr><td colspan="6" class="muted">${passes.length ? "No passes match." : "No passes yet."}</td></tr>`;
+}
+["satVisible", "satFollowable", "satMinAlt", "satName"].forEach(id => $(id).addEventListener("input", renderSatellites));
+$("satRefresh").onclick = () => api("desk/satellites/refresh", {}).then(report).catch(fail);
+setInterval(() => { if (openPage === "satellites") renderSatellites(); }, 15000);
+setInterval(() => { if (openPage === "satellites") loadSatellites(); }, 120000);
+
+// Aircraft page
+let aircraft = [];
+async function loadAircraft() {
+  try {
+    const r = await api("desk/aircraft");
+    aircraft = r.aircraft;
+    setText("acStatus", r.status);
+    renderAircraft();
+    renderMoverCard();
+  } catch (e) { fail(e); }
+}
+const feet = m => Math.round(m / 0.3048 / 100) * 100;
+function renderAircraft() {
+  const followableOnly = $("acFollowable").checked, low = $("acLow").checked;
+  const following = S && S.telescope.following ? S.telescope.followTargetId : null;
+  const rows = aircraft.filter(a => a.id === following || (followableOnly ? a.canFollowNow : low || !["TooLow", "BelowHorizon", "BehindSkyline"].includes(a.issueNow)));
+  $("acTable").tBodies[0].innerHTML = rows.map(a => `<tr data-id="${esc(a.id)}" data-name="${esc(a.name)}" class="${a.id === following ? "following" : a.altDeg < 0 ? "low" : ""}">
+      <td>${esc(a.name)}</td><td>${esc(a.type || "")}</td><td class="num">${a.rangeKm.toFixed(1)} km</td>
+      <td class="num" title="${a.heightIsGps ? "GPS height" : "Pressure altitude (less exact)"}">${feet(a.heightM).toLocaleString()} ft</td>
+      <td class="num">${a.altDeg.toFixed(1)}°</td><td class="num">${a.azDeg.toFixed(0)}° ${compassPoint(a.azDeg)}</td>
+      <td class="num issue-${esc(a.issueNow === "TooFast" ? "TooFast" : "x")}">${a.rateNowDegPerSec.toFixed(2)}°/s</td>
+      <td class="why issue-${esc(a.issueNow)}">${esc(a.followText)}</td><td>${a.canFollowNow || a.id === following ? followButton(a.id) : ""}</td></tr>`).join("")
+    || `<tr><td colspan="9" class="muted">${aircraft.length ? "None match: try Low ones too." : "No aircraft around yet."}</td></tr>`;
+}
+["acFollowable", "acLow"].forEach(id => $(id).addEventListener("input", renderAircraft));
+$("acEnable").onclick = async () => {
+  await setValues({ aircraftEnabled: true });
+  if (!opts.aircraft) { opts.aircraft = true; applyOptions(); }
+  setTimeout(loadAircraft, 2500);
+};
+setInterval(() => { if (openPage === "aircraft" && S && S.movers.aircraftEnabled) loadAircraft(); }, 3000);
+
+// The sky: satellites above the horizon and the aircraft around, every few seconds.
+async function loadSkyMovers() {
+  if (!S || !(opts.satellites || (opts.aircraft && S.movers.aircraftEnabled))) { sky.setMovers(null); return; }
+  try { sky.setMovers(await api("desk/sky/movers?aircraft=" + !!(opts.aircraft && S.movers.aircraftEnabled))); }
+  catch (e) { /* the sky simply shows none */ }
+}
+setInterval(loadSkyMovers, 5000);
+
+// A satellite or aircraft picked in the sky or a list: a card with Follow.
+let selectedMover = null;
+function pickMover(id, name) {
+  selectedMover = { id, name: name || id };
+  const p = passes.find(x => x.id === id);
+  if (!sky.lookAtMover(id) && p) {
+    // Not up now: look where it rises.
+    opts.follow = false; applyOptions(); sky.lookAt(10, p.startAzDeg);
+  }
+  renderMoverCard();
+  sky.setFollow(S && S.telescope.following ? S.telescope.followTargetId : null, id);
+}
+function renderMoverCard() {
+  const card = $("moverCard");
+  if (!selectedMover) { card.hidden = true; return; }
+  const id = selectedMover.id, mover = (sky.movers || []).find(m => m.id === id), now = sky.moverNow(id);
+  const ac = aircraft.find(a => a.id === id), nowMs = Date.now();
+  const pass = passes.find(p => p.id === id && utc(p.endUtc) > nowMs);
+  const lines = [];
+  if (now) lines.push(`Alt ${now.alt.toFixed(1)}°  Az ${now.az.toFixed(1)}° ${compassPoint(now.az)}`);
+  if (ac) {
+    lines.push(`${ac.type ? ac.type + ", " : ""}${ac.rangeKm.toFixed(1)} km away, ${feet(ac.heightM).toLocaleString()} ft, ${Math.round(ac.speedKmh)} km/h`);
+    lines.push(ac.followText);
+  } else if (pass) {
+    const start = utc(pass.startUtc);
+    lines.push(start <= nowMs ? `Pass now, until ${clockShort(utc(pass.endUtc))}; highest ${pass.peakAltDeg.toFixed(0)}° at ${clockShort(utc(pass.peakUtc))}`
+      : `Next pass ${clock(start)} (in ${inTime(start - nowMs)}), highest ${pass.peakAltDeg.toFixed(0)}° in the ${compassPoint(pass.peakAzDeg)}`);
+    lines.push(pass.visible ? `Visible ${clockShort(utc(pass.visibleFromUtc))}-${clockShort(utc(pass.visibleToUtc))}` : "Not lit up against a dark sky on this pass.");
+    lines.push(pass.followText);
+  } else if (mover) {
+    lines.push({ None: "The telescope can follow it now.", TooFast: "Too fast for the telescope now." }[mover.issue] || "");
+  }
+  const following = S && S.telescope.following && S.telescope.followTargetId === id;
+  const tooEarly = !now && pass && utc(pass.startUtc) - nowMs > FOLLOW_AHEAD_MS ? "Follow becomes available 30 minutes before the pass" : null;
+  const gone = !now && !pass && !ac ? "No longer listed" : null;
+  const why = following ? null : gone || tooEarly || followBlock();
+  card.hidden = false;
+  setText("moverTitle", (mover && mover.name) || (ac && ac.name) || (pass && pass.name) || selectedMover.name);
+  setText("moverDetails", lines.filter(Boolean).join("\n"));
+  const b = $("moverFollow");
+  b.textContent = following ? "Stop following" : "Follow";
+  b.disabled = !!why;
+  b.title = why || (following ? "Stop following and go back to tracking the stars" : "Point the telescope at it and follow it");
+}
+$("moverFollow").onclick = () => {
+  if (!selectedMover) return;
+  if (S.telescope.following && S.telescope.followTargetId === selectedMover.id) stopFollowing(); else follow(selectedMover.id);
+};
+$("moverClose").onclick = () => { selectedMover = null; renderMoverCard(); sky.setFollow(S && S.telescope.following ? S.telescope.followTargetId : null, null); };
+setInterval(() => { if (selectedMover) renderMoverCard(); }, 1000);
+
 // --- sky and map -------------------------------------------------------------------------------
 
 const sky = new SkyView({
   back: $("skyBack"), gl: $("skyGl"), front: $("skyFront"), area: $("skyArea"), api,
   onLoaded: () => { $("skyLoading").hidden = true; },
-  onSelect: id => pickObject(id),
+  onSelect: id => /^(sat|ac):/.test(id) ? pickMover(id) : pickObject(id),
   onContext: showSkyMenu,
   onFollowChanged: follow => { opts.follow = follow; applyOptions(); },
 });
@@ -590,7 +792,15 @@ function showSkyMenu(e) {
   const items = [];
   const item = (label, enabled, tip, action) => items.push({ label, enabled, tip, action });
   let head, info;
-  if (e.object) {
+  if (e.mover) {
+    const m = e.mover, why = followBlock(), following = S.telescope.following && S.telescope.followTargetId === m.id;
+    head = m.name;
+    info = `${m.kind === "aircraft" ? "Aircraft" : "Satellite"}   Alt ${e.altNow.toFixed(1)}°  Az ${e.azNow.toFixed(1)}° ${compassPoint(e.azNow)}`;
+    if (following) item("Stop following", true, null, stopFollowing);
+    else item(`Follow ${m.name}`, !why, why || "Point the telescope at it and follow it", () => follow(m.id));
+    items.push(null);
+    item("Details", true, null, () => pickMover(m.id, m.name));
+  } else if (e.object) {
     const o = e.object, limit = problem(e.altNow);
     head = o.name; info = `${o.type}   Alt ${e.altNow.toFixed(1)}°  Az ${e.azNow.toFixed(1)}° ${compassPoint(e.azNow)}`;
     item(`Slew to ${o.shortName}`, connected && !limit, !connected ? "Connect to the telescope first" : limit ? cap(limit) : "Select this object and GoTo it",

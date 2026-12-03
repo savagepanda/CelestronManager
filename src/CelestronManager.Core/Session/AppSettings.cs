@@ -1,7 +1,9 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CelestronManager.Core.Aircraft;
 using CelestronManager.Core.Mount;
+using CelestronManager.Core.Tracking;
 
 namespace CelestronManager.Core.Session;
 
@@ -115,6 +117,23 @@ public sealed class AppSettings
 
     /// <summary>Size of the Sky view's map.</summary>
     public MiniMapSize MapSize { get; set; } = MiniMapSize.Small;
+
+    /// <summary>Download satellite orbits (no location is sent).</summary>
+    public bool SatellitesEnabled { get; set; } = true;
+
+    /// <summary>Download aircraft positions around the observing location (off until turned on, as it sends the location).</summary>
+    public bool AircraftEnabled { get; set; }
+
+    public AircraftSource AircraftSource { get; set; } = AircraftSource.AdsbLol;
+
+    /// <summary>Address of the user's own ADS-B receiver (dump1090 / readsb), for <see cref="AircraftSource.LocalReceiver"/>.</summary>
+    public string AircraftReceiverUrl { get; set; } = "";
+
+    /// <summary>How far around the observer aircraft are listed (km).</summary>
+    public double AircraftRadiusKm { get; set; } = 80;
+
+    /// <summary>The fastest the mount is asked to turn while following a satellite or aircraft (°/s, per axis).</summary>
+    public double FollowMaxRateDegPerSec { get; set; } = FollowLimits.DefaultMaxRateDegPerSec;
 
     /// <summary>Run the web server for the phone alignment assistant.</summary>
     public bool PhoneEnabled { get; set; }

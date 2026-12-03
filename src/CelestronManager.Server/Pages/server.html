@@ -17,6 +17,10 @@
   .card h2 small { font-size: 13px; color: var(--dim); font-weight: 400; }
   .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
   .grow { flex: 1; min-width: 260px; }
+  .steps li { margin: 8px 0; }
+  .steps button { margin-left: 8px; padding: 5px 12px; font-size: 14px; }
+  .steps button.on { background: #3a0b07; border-color: var(--text); }
+  .phone { margin: 10px 0 4px; }
   .qr { background: #fff; padding: 6px; border-radius: 6px; width: 172px; height: 172px; }
   .qr svg { width: 160px; height: 160px; display: block; }
   .muted { color: var(--dim); font-size: 13px; }
@@ -81,7 +85,8 @@ function showLogin() { $("login").hidden = false; $("app").hidden = true; }
 $("keyGo").onclick = () => { KEY = $("keyIn").value.trim(); localStorage.setItem("cmAdminKey", KEY); load(); };
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const chosen = {}; // rig id -> index of the address picked for its QR code
+const chosen = {};  // rig id -> index of the address picked for its QR code
+const showing = {}; // rig id -> true while its QR code and phone link are shown
 
 async function qr(text) { return (await api("qr", "POST", { text })).svg; }
 
@@ -92,24 +97,28 @@ async function render(list) {
   for (const { info, links } of list.rigs) {
     const i = Math.min(chosen[info.id] || 0, Math.max(links.phone.length - 1, 0));
     const phone = links.phone[i];
-    const svg = phone ? await qr(phone) : "";
+    const open = !!showing[info.id];
+    const svg = open && phone ? await qr(phone) : "";
     cards.push(`<div class="card" data-id="${esc(info.id)}">
       <h2>${esc(info.name)} <small><span class="dot ${info.connected ? "on" : ""}"></span>${esc(info.connected ? info.mountState + " · " + info.connection : info.connectionStatus)}</small></h2>
-      <div class="row">
-        <div class="qr">${svg}</div>
-        <div class="grow">
-          <ol class="muted">
-            <li>Join the same WiFi as this server.</li>
-            <li>Scan the code, or open: <a href="${esc(phone || "")}">${esc(phone || "(this server has no network address)")}</a></li>
-            <li>On this computer: <a href="${esc(links.local)}">${esc(links.local)}</a></li>
-          </ol>
-          ${links.phone.length > 1 ? `<label class="muted">Address for the code: <select data-pick="${esc(info.id)}">${links.phone.map((u, j) => `<option value="${j}" ${j === i ? "selected" : ""}>${esc(new URL(u).host)}</option>`).join("")}</select></label>` : ""}
-          <div class="actions"><button class="danger" data-remove="${esc(info.id)}">Remove</button></div>
-        </div>
-      </div>
+      <ol class="muted steps">
+        <li>Join the same WiFi as this server.</li>
+        <li>For the phone remote: <button class="${open ? "on" : ""}" data-phone="${esc(info.id)}">${open ? "Hide the code" : "Show the code"}</button>
+          ${open ? `<div class="row phone">
+            <div class="qr">${svg}</div>
+            <div class="grow">
+              <p>Scan the code with the phone, or open: <a href="${esc(phone || "")}">${esc(phone || "(this server has no network address)")}</a></p>
+              ${links.phone.length > 1 ? `<label>Address for the code: <select data-pick="${esc(info.id)}">${links.phone.map((u, j) => `<option value="${j}" ${j === i ? "selected" : ""}>${esc(new URL(u).host)}</option>`).join("")}</select></label>` : ""}
+            </div>
+          </div>` : ""}</li>
+        <li>For scope management: <button data-open="${esc(links.local)}">Open</button> <span class="muted">(on this computer)</span></li>
+      </ol>
+      <div class="actions"><button class="danger" data-remove="${esc(info.id)}">Remove</button></div>
     </div>`);
   }
   host.innerHTML = cards.join("");
+  host.querySelectorAll("[data-phone]").forEach(b => b.onclick = () => { showing[b.dataset.phone] = !showing[b.dataset.phone]; load(); });
+  host.querySelectorAll("[data-open]").forEach(b => b.onclick = () => window.open(b.dataset.open, "_blank", "noopener"));
   host.querySelectorAll("[data-pick]").forEach(s => s.onchange = () => { chosen[s.dataset.pick] = +s.value; load(); });
   host.querySelectorAll("[data-remove]").forEach(b => b.onclick = async () => {
     const card = b.closest(".card"); const name = card.querySelector("h2").firstChild.textContent.trim();

@@ -91,6 +91,7 @@ public partial class TelescopeSession : ObservableObject
         {
             WeatherStatus = "Weather download is off (Settings).";
         }
+        InitMovers();
     }
 
     /// <summary>The settings this session reads and saves (also the UI's own preferences).</summary>
@@ -371,6 +372,9 @@ public partial class TelescopeSession : ObservableObject
         TelescopePosition = null;
         IsSlewing = false;
         AlignmentInfo = "";
+        IsFollowing = false;
+        FollowText = "";
+        FollowTargetId = null;
         _lastStatus = null;
         _phoneSyncs.Clear();
         OnPropertyChanged(nameof(IsAuxConnection));
@@ -407,6 +411,7 @@ public partial class TelescopeSession : ObservableObject
         _weatherTimer.Stop();
         _statusTimer.Stop();
         _weatherFetch?.Cancel();
+        StopMovers();
         await StopPhoneServerAsync();
         await CleanupMountAsync();
     }
@@ -480,6 +485,7 @@ public partial class TelescopeSession : ObservableObject
             IsTracking = s.IsTracking || (s.IsSlewing && IsTracking);
             _suppressTrackingSet = false;
             ConnectionStatus = "Connected";
+            UpdateFollowState();
         }
         catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or IOException or InvalidOperationException or FormatException)
         {
@@ -511,6 +517,7 @@ public partial class TelescopeSession : ObservableObject
     {
         if (_mount is null || !_movingAxes.Add(axis)) return;
         bool reverse = axis == MountAxis.Azimuth ? ReverseAzimuthButtons : ReverseAltitudeButtons;
+        if (NudgeFollower(axis, direction * (reverse ? -1 : 1))) return;
         int rate = direction * SlewRate * (reverse ? -1 : 1);
         await RunMountActionAsync(m => m.MoveAxisAsync(axis, rate, Timeout(5)), null);
     }
@@ -518,6 +525,7 @@ public partial class TelescopeSession : ObservableObject
     public async Task StopMoveAsync(MountAxis axis)
     {
         if (_mount is null || !_movingAxes.Remove(axis)) return;
+        if (NudgeFollower(axis, 0)) return;
         await RunMountActionAsync(m => m.MoveAxisAsync(axis, 0, Timeout(5)), null);
     }
 
@@ -1042,6 +1050,8 @@ public partial class TelescopeSession : ObservableObject
         UpdateClock();
         if (WeatherEnabled && (Weather is null || Math.Abs(Weather.LatitudeDeg - lat) > 0.05 || Math.Abs(Weather.LongitudeDeg - lon) > 0.05))
             _ = RefreshWeatherAsync();
+        _aircraft.Clear();
+        _ = RefreshSatellitesAsync();
     }
 
     // --- weather -----------------------------------------------------------------------------

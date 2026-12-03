@@ -77,6 +77,10 @@ h3 { margin: 14px 0 6px; font-size: 11.5px; letter-spacing: .9px; text-transform
 .float { position: absolute; top: 10px; right: 10px; width: 360px; max-width: calc(100% - 20px); z-index: 5; background: #121923ee; backdrop-filter: blur(4px); }
 .float .x { position: absolute; right: 6px; top: 6px; }
 #selTitle { margin: 0 20px 4px 0; font-size: 17px; font-weight: 600; }
+#moverTitle { margin: 0 20px 4px 0; font-size: 17px; font-weight: 600; }
+#moverDetails { white-space: pre-wrap; font: inherit; color: var(--dim); font-size: 13px; margin: 0 0 6px; }
+#moverCard { top: 66px; left: 10px; right: auto; }
+.follow { color: var(--scope); font-weight: 600; }
 #selDetails { white-space: pre-wrap; font: inherit; color: var(--dim); font-size: 13px; margin: 0 0 6px; }
 .wide { flex: 1; padding: 8px; }
 
@@ -104,6 +108,15 @@ table.objects tbody tr { cursor: pointer; }
 table.objects tbody tr:hover { background: #1a2433; }
 table.objects tbody tr.sel { background: #1c3150; }
 tr.low td { color: var(--faint); }
+table.movers tbody tr { cursor: pointer; }
+table.movers tbody tr:hover { background: #1a2433; }
+table.movers tbody tr.following { background: #3a2a14; }
+table.movers td.why { white-space: normal; min-width: 150px; font-size: 12.5px; }
+table.movers td { line-height: 1.25; }
+table.movers button { padding: 3px 10px; }
+.issue-None { color: var(--good); }
+.issue-TooFast { color: var(--bad); }
+.issue-TooHigh, .issue-Partly { color: var(--warn); }
 td.num { text-align: right; font-variant-numeric: tabular-nums; }
 tr.dark td:first-child { box-shadow: inset 3px 0 0 #6d5ce7; }
 .rating-Excellent, .rating-Good { color: var(--good); }

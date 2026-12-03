@@ -1,4 +1,5 @@
 using CelestronManager.Core.Astronomy;
+using CelestronManager.Core.Tracking;
 
 namespace CelestronManager.Core.Mount;
 
@@ -48,4 +49,21 @@ public interface IMount : IAsyncDisposable
 
     /// <summary>Removes alignment / sync points kept by this app (no effect on hand-controller alignment).</summary>
     void ClearAlignment();
+
+    /// <summary>Why this connection can't follow satellites and aircraft, or null if it can.</summary>
+    string? FollowUnsupportedReason =>
+        "Following satellites and aircraft needs the Evolution WiFi or AUX connection, which drives the motors directly.";
+
+    /// <summary>What the telescope is following, while it is (also after it ended, until the next command).</summary>
+    TargetFollower? Follower => null;
+
+    /// <summary>
+    /// Starts following something moving fast (a satellite or an aircraft): stops any GoTo and
+    /// tracking and drives the axes itself. GoTo, the arrow buttons, Stop, Align and tracking all stop it.
+    /// </summary>
+    Task StartFollowingAsync(IMovingTarget target, FollowLimits limits) =>
+        throw new InvalidOperationException(FollowUnsupportedReason);
+
+    /// <summary>Stops following (if it is) and goes back to tracking the sky where the telescope points.</summary>
+    Task StopFollowingAsync() => Task.CompletedTask;
 }

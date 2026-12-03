@@ -52,6 +52,23 @@ const kindLabels = { DoubleStar: "Double star", OpenCluster: "Open cluster", Glo
   PlanetaryNebula: "Planetary nebula", SupernovaRemnant: "Supernova remnant", DarkNebula: "Dark nebula", StarCloud: "Star cloud/association" };
 const kindLabel = k => kindLabels[k] || k;
 
+// --- satellites and aircraft ---------------------------------------------------------------------------
+// Whether the telescope can follow one now: green can, red too fast, orange too high, grey too low or hidden.
+const issueColors = { None: [80, 230, 140], TooFast: [240, 90, 80], TooHigh: [240, 160, 75], BehindSkyline: [150, 155, 165],
+  TooLow: [150, 155, 165], BelowHorizon: [120, 125, 135], Unknown: [120, 125, 135] };
+const issueLabels = { None: "Telescope can follow it", TooFast: "Too fast for the telescope now", TooHigh: "Above the highest GoTo altitude",
+  BehindSkyline: "Behind your skyline", TooLow: "Below the lowest GoTo altitude", BelowHorizon: "Below the horizon", Unknown: "No position" };
+/** Where a satellite or aircraft is at a time, along the path the server sent ({ ms, alt, az } points), or null outside it. */
+function moverAt(m, ms) {
+  const p = m.path;
+  if (!p.length || ms < p[0].ms || ms > p[p.length - 1].ms) return null;
+  let i = 1;
+  while (i < p.length - 1 && p[i].ms < ms) i++;
+  const a = p[i - 1], b = p[i], t = b.ms > a.ms ? clamp((ms - a.ms) / (b.ms - a.ms), 0, 1) : 0;
+  // Between path points by direction (not by angles), so the zenith and north are crossed smoothly.
+  return altAz(add(mul(hzVector(a.alt, a.az), 1 - t), mul(hzVector(b.alt, b.az), t)));
+}
+
 // --- camera (as SkyCamera: the same pinhole as the 3D scene's perspective camera) --------------------
 class Camera {
   set(pos, fwd, fov, w, h) {
@@ -445,6 +462,7 @@ class SkyView {
     this.objects = []; this.byId = new Map(); this.lines = []; this.conLabels = [];
     this.bodies = null; this.bodiesMs = 0; this.bodiesPending = false;
     this.horizon = null; this.weather = null;
+    this.movers = []; this.moverClock = 0; this.followId = null; this.moverSel = null; this.lastMoverFrame = 0;
     this.hits = []; this.labels = []; this.mouse = null; this.dragging = false;
     this.dirty = this.frontDirty = true;
     this.wire();
@@ -513,6 +531,27 @@ class SkyView {
     this.weather = w && w.hours ? { hours: w.hours.map(h => ({ ...h, ms: Date.parse(h.t) })) } : null;
     this.invalidate();
   }
+  /** Satellites and aircraft now, from the server: { now (its clock, ms), movers: [{ id, name, kind, lit, issue, path }] }. */
+  setMovers(r) {
+    this.moverClock = r ? r.now - Date.now() : 0;
+    this.movers = r ? r.movers : [];
+    this.invalidate();
+  }
+  /** What the telescope is following (an id such as "sat:25544"), and the satellite or aircraft picked in the sky. */
+  setFollow(followId, selectedId) { if (this.followId !== followId || this.moverSel !== selectedId) { this.followId = followId; this.moverSel = selectedId; this.invalidate(); } }
+  get showsNow() { return Math.abs(this.timeOffset) < 1e-6; }
+  /** Where a satellite or aircraft is now, as { alt, az }, or null if it isn't in the list (or the sky shows another time). */
+  moverNow(id) {
+    const m = this.movers.find(x => x.id === id);
+    return m && this.showsNow ? moverAt(m, Date.now() + this.moverClock) : null;
+  }
+  lookAtMover(id) {
+    const p = this.moverNow(id);
+    if (!p) return false;
+    if (this.opts.follow) { this.opts.follow = false; this.onFollowChanged && this.onFollowChanged(false); }
+    this.lookAt(p.alt, p.az, 60);
+    return true;
+  }
   resetCamera() { this.fov = 90; this.distance = 5; this.invalidate(); }
   resize() {
     const r = this.area.getBoundingClientRect(), dpr = devicePixelRatio || 1;
@@ -564,6 +603,7 @@ class SkyView {
       if (Math.abs(norm180(this.viewAz - this.shownAz)) > 1e-4 || Math.abs(this.viewAlt - alt) > 1e-4) { this.viewAz = this.shownAz; this.viewAlt = alt; this.invalidate(); }
     }
     if (Math.abs(this.chartMs - this.bodiesMs) > 60000) this.fetchBodies();
+    if (this.movers.length && this.showsNow && (this.opts.satellites || this.opts.aircraft) && t - this.lastMoverFrame > 100) { this.lastMoverFrame = t; this.invalidate(); }
     const wx = this.opts.weather ? weatherAt(this.weather, this.chartMs) : null;
     const animated = wx && (wx.precipitating);
     if (this.dirty) {
@@ -715,6 +755,7 @@ class SkyView {
     }
 
     if (this.horizon) this.skyline(ctx, sky);
+    if (this.showsNow && (this.opts.satellites || this.opts.aircraft)) this.drawMovers(ctx);
 
     // Selected object: corner brackets.
     if (this.selected) {
@@ -742,6 +783,43 @@ class SkyView {
         ctx.stroke();
         this.scopeScreen = [p[0] + r, p[1] - r];
       }
+    }
+  }
+
+  /** Satellites and aircraft where they are now, with a faint line along where they go in the next minute. */
+  drawMovers(ctx) {
+    const cam = this.cam, w = this.w, h = this.h, ms = Date.now() + this.moverClock;
+    for (const m of this.movers) {
+      const plane = m.kind === "aircraft";
+      if (plane ? !this.opts.aircraft : !this.opts.satellites) continue;
+      const now = moverAt(m, ms);
+      if (!now || now.alt < -0.5) continue;
+      const p = cam.project(sceneAltAz(now.alt, now.az));
+      if (!p || p[0] < -30 || p[1] < -30 || p[0] > w + 30 || p[1] > h + 30) continue;
+      const c = issueColors[m.issue] || issueColors.Unknown, a = plane || m.lit ? 1 : .5, followed = m.id === this.followId;
+      // The next minute.
+      const ahead = [];
+      for (let s = 0; s <= 60; s += 2) { const q = moverAt(m, ms + s * 1000); if (q) ahead.push(sceneAltAz(q.alt, q.az)); }
+      ctx.strokeStyle = rgba(c, .35 * a); ctx.lineWidth = 1.2; ctx.setLineDash([3, 4]); this.curve(ctx, ahead); ctx.setLineDash([]);
+      ctx.fillStyle = rgba(c, a); ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = 1;
+      if (plane) {
+        // A small arrowhead pointing the way it flies (on screen).
+        const q = moverAt(m, ms + 3000), pq = q && cam.project(sceneAltAz(q.alt, q.az));
+        const ang = pq && Math.hypot(pq[0] - p[0], pq[1] - p[1]) > .5 ? Math.atan2(pq[1] - p[1], pq[0] - p[0]) : -Math.PI / 2;
+        ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(ang);
+        ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, 4.5); ctx.lineTo(-2.5, 0); ctx.lineTo(-5, -4.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.beginPath(); ctx.moveTo(p[0], p[1] - 5); ctx.lineTo(p[0] + 5, p[1]); ctx.lineTo(p[0], p[1] + 5); ctx.lineTo(p[0] - 5, p[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      if (followed || m.id === this.moverSel) {
+        ctx.strokeStyle = followed ? C.scope : C.sel; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p[0], p[1], 11, 0, Math.PI * 2); ctx.stroke();
+      }
+      const o = { id: m.id, name: m.name, kind: plane ? "Aircraft" : "Satellite", mover: m };
+      this.hits.push({ x: p[0], y: p[1], r: 6, o, mag: -20 });
+      if (plane || m.lit || followed || /\bISS\b|ZARYA/.test(m.name))
+        this.labels.push({ text: m.name, x: p[0], y: p[1], offset: 9, color: rgba(c, a), size: 11.5, priority: followed ? 200 : 60 });
     }
   }
 
@@ -888,7 +966,11 @@ class SkyView {
     // Hover info.
     if (this.mouse && !this.dragging) {
       const hit = this.nearest(this.mouse[0], this.mouse[1], 10);
-      if (hit) {
+      if (hit && hit.o.mover) {
+        const m = hit.o.mover, p = moverAt(m, Date.now() + this.moverClock) || { alt: 0, az: 0 };
+        this.infoBox(ctx, hit.x + 14, hit.y + 10, [m.name, hit.o.kind + (m.kind === "satellite" && !m.lit ? " (not lit up now)" : ""),
+          issueLabels[m.issue] || "", `Alt ${p.alt.toFixed(1)}°  Az ${p.az.toFixed(1)}° ${compass(p.az)}`]);
+      } else if (hit) {
         const p = altAz(apply(this.matrix(ms), hit.o.v)), mag = hit.o.body ? (this.body(hit.o.id) || {}).mag : hit.o.mag;
         this.infoBox(ctx, hit.x + 14, hit.y + 10, [displayName(hit.o), kindLabel(hit.o.kind) + (mag != null && mag < 30 ? `, mag ${mag.toFixed(1)}` : ""),
           `Alt ${p.alt.toFixed(1)}°  Az ${p.az.toFixed(1)}° ${compass(p.az)}`]);
@@ -998,6 +1080,11 @@ class SkyView {
       // The point among the stars at the time shown, so a slew there finds the same stars now.
       const eq = raDec(applyT(this.matrix(this.chartMs), dir));
       const hit = this.nearest(p[0], p[1], 12);
+      if (hit && hit.o.mover) {
+        const m = hit.o.mover, at = moverAt(m, Date.now() + this.moverClock) || sky;
+        this.onContext && this.onContext({ mover: m, alt: at.alt, az: at.az, altNow: at.alt, azNow: at.az, ra: eq.ra, dec: eq.dec, clientX: e.clientX, clientY: e.clientY });
+        return;
+      }
       const v = hit ? hit.o.v : eqVector(eq.ra, eq.dec), now = altAz(apply(this.matrix(Date.now()), v));
       this.onContext && this.onContext({
         object: hit ? { id: hit.o.id, name: displayName(hit.o), shortName: hit.o.name || hit.o.id, type: kindLabel(hit.o.kind) } : null,

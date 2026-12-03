@@ -18,6 +18,7 @@ The window is the Sky view, always visible. A header bar holds the connection (i
 - **Alignment**: bright alignment stars currently well placed, the objects you aligned on (with how far the model misses each), the model's numbers (azimuth zero, altitude index, tripod tilt and its direction, azimuth motor direction, RMS error), and **Fine-tune pointing** to nudge the alignment by hand.
 - **Phone remote**: run the telescope from your phone while you stand at the eyepiece. Its tabs mirror the laptop: **Scope** (the selected object with GoTo and Align, a hold-to-move arrow pad, tracking, where the telescope points, and connect/disconnect), **Find**, **Tonight**, **Align**, **Weather**, **Settings** and **Log**. On Align, point the phone at the sky to see which star is which; it picks alignment stars and aligns the telescope when you have one centred. Settings can set the observing location from the phone's GPS.
 - **Skyline**: sweep the phone's camera along the treetops and roofs around you to record what blocks your view. The Sky view draws them as a silhouette, Tonight and the alignment stars leave out what is behind them, and GoTo asks before slewing there. Each observing location keeps its own skyline.
+- **Satellites and aircraft** (in the browser UI, so far): the passes of the ISS and about 160 other bright satellites over the next 24 hours, from [CelesTrak](https://celestrak.org) orbits (no location is sent), with when each is lit up against a dark sky. With aircraft turned on, the aircraft around you come from [adsb.lol](https://adsb.lol) (your location is sent, rounded to about 1 km) or from your own ADS-B receiver (dump1090, readsb or tar1090). For each one the app works out how fast the telescope would have to turn, and says whether it can follow it now, which ones are too close and fast, and which are too low or behind your skyline. The Sky view draws them where they are, coloured by that (green can follow, red too fast), with where they go next. **Follow** points the telescope where the target will be, waits for it if needed, then turns with it; the arrow buttons move the aim if it isn't centred. Following needs the Evolution's WiFi or the AUX port, and a star alignment.
 - **Night mode**: the whole window turns dim red to protect your dark adaptation.
 - **Simulators**: built-in simulated mounts (an Evolution, a hand controller and an ASCOM equatorial mount), so you can try everything indoors.
 
@@ -190,6 +191,7 @@ The skyline is kept per location (within 300 m) in `%AppData%\CelestronManager\h
 ## Safety
 
 - GoTo refuses targets below the **Lowest GoTo altitude** setting (default 5°) or above the **Highest GoTo altitude** setting (default 85°). The upper limit keeps a diagonal or camera from hitting the mount near overhead. It does not stop an object that is already being tracked from rising past it, and the arrow buttons are not limited.
+- Following a satellite or aircraft asks first if its path comes within 20° of the Sun. The fastest the mount is asked to turn while following is set in Settings (default 3°/s).
 - GoTo to the **Sun** asks you to confirm that a full-aperture solar filter is fitted. GoTo to anything within 20° of the Sun in daytime also asks first. **Never look at the Sun without a proper solar filter.**
 - Disconnecting or closing the app stops the motors.
 - Night mode does not affect Windows' own message boxes, which still appear in normal colours. (In the browser, questions use the page's own dialog, which is red at night.)
@@ -199,6 +201,7 @@ The skyline is kept per location (within 300 m) in `%AppData%\CelestronManager\h
 - Astronomy code is checked against worked examples in Meeus, *Astronomical Algorithms*: sidereal time, precession, alt-az conversion, and Sun / Moon / Venus positions.
 - Both protocols are exercised end-to-end against the built-in simulators. That covers connect, sync on 3 stars with a tilted, offset mount, GoTo, tracking, manual slewing, and stop.
 - The server runs its telescopes headless (the same code as the desktop app) and is tested over its API: the event stream, the key checks, and questions answered in the browser. Its Linux x64 build has been run on Ubuntu (WSL) against the simulators, with the browser UI. The Raspberry Pi (linux-arm64) and macOS builds compile but have not been run on that hardware yet.
+- Satellite positions (SGP4) match the reference implementation (python-sgp4) to 0.1 m, and look angles and pass times match Skyfield to 0.005° and 1 s. Following has been run on the simulator against real satellites and a real airliner from the adsb.lol feed; turning faster than about 2°/s has not been tried on a real mount.
 - **Not yet tested on a real telescope.** The AUX command codes, the 24-bit position format, and the guide-rate units (1/1024 arcsec/s) follow the INDI `celestronaux` driver. On the first night, try a GoTo at low speed with a hand near the power switch. If the arrow buttons move the wrong way, use the *Reverse* options in Settings.
 
 ## Project layout
@@ -210,6 +213,9 @@ src/CelestronManager.Core     Astronomy, catalogue, mount protocols, simulators,
   Catalog/                    Object catalogue, search, Tonight planner
   Weather/                    Open-Meteo client, hourly forecast, observing rating
   Horizon/                    Skyline (horizon profile) and where it is kept per location
+  Satellites/                 TLE parsing, SGP4, pass prediction, the CelesTrak download
+  Aircraft/                   ADS-B feeds (adsb.lol, a local receiver) and aircraft as moving targets
+  Tracking/                   Whether the mount can follow a moving target, and the loop that follows it
   Phone/                      Phone remote: its API (PhoneApi), web server, certificates, phone.html
   Mount/                      IMount, NexStarMount (hand controller), AuxMount (motors), AlignmentModel, transports
   Simulation/                 AuxSimulator, NexStarSimulator (TCP on localhost)
@@ -272,3 +278,5 @@ python -I tools/build_constellations.py
 - Constellation figures and names: [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, BSD-3-Clause (Copyright (c) 2015, Olaf Frohn).
 - Sun, Moon and planets: Paul Schlyter, *How to compute planetary positions*, accurate to about 1–2′.
 - AUX protocol details: the INDI `celestronaux` driver.
+- Satellite orbits: [CelesTrak](https://celestrak.org). SGP4 after Vallado, Crawford, Hujsak & Kelso, *Revisiting Spacetrack Report #3* (2006).
+- Aircraft positions: [adsb.lol](https://adsb.lol), ODbL.

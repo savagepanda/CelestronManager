@@ -18,6 +18,7 @@ public sealed record DeskState(
     string HorizonStatus,
     bool HasHorizon,
     int HorizonSeq,
+    DeskMovers Movers,
     string LastMessage,
     int LogSeq,
     IReadOnlyList<PhonePrompt> Prompts);
@@ -25,7 +26,8 @@ public sealed record DeskState(
 public sealed record DeskTelescope(
     bool Connected, bool Busy, bool CanConnect, string ConnectionStatus, string State, bool Tracking, bool Slewing,
     string Ra, string Dec, string Alt, string Az, double? AltDeg, double? AzDeg, string AlignmentInfo, int Rate,
-    bool IsAux, bool Equatorial, string PadUp, string PadDown, string PadLeft, string PadRight);
+    bool IsAux, bool Equatorial, string PadUp, string PadDown, string PadLeft, string PadRight,
+    bool Following, string FollowText, string? FollowTargetId, string? FollowUnsupported);
 
 public sealed record DeskConnectionOption(string Kind, string Label, string Help, bool UsesNetwork, bool UsesSerial, bool UsesAscomDriver, bool UsesAlpaca, bool Available);
 
@@ -53,3 +55,8 @@ public sealed record DeskSite(double LatitudeDeg, double LongitudeDeg, double El
 public sealed record DeskClock(string LocalTime, string SiderealTime, string SkyCondition);
 
 public sealed record DeskWeatherLine(bool Enabled, bool Fetching, string Summary, string Status, string Outlook);
+
+/// <summary>Satellites, aircraft and following: the settings and status lines (the lists come separately).</summary>
+public sealed record DeskMovers(
+    bool SatellitesEnabled, string SatelliteStatus, int SatellitePassesSeq, bool AircraftEnabled, string AircraftStatus,
+    string AircraftSource, string AircraftReceiverUrl, double AircraftRadiusKm, double FollowMaxRate);

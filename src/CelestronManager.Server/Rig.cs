@@ -37,7 +37,13 @@ public sealed class Rig : IAsyncDisposable
     /// <summary>The telescope's key: whoever has it can use this telescope (it is in the telescope's link and QR code).</summary>
     public string Key => Session.Settings.PhoneKey;
 
-    public string Name => Session.Settings.Name is { Length: > 0 } n ? n : Id;
+    /// <summary>The id of the telescope a new server starts with.</summary>
+    public const string MainId = "main";
+
+    /// <summary>What the first telescope is called until it is given a name of its own.</summary>
+    public const string MainName = "Main scope";
+
+    public string Name => Session.Settings.Name is { Length: > 0 } n ? n : Id == MainId ? MainName : Id;
 
     /// <summary>Opens the telescope kept in <paramref name="folder"/>, creating its settings if new.</summary>
     public static async Task<Rig> OpenAsync(string id, string folder, ILogger log, string? name = null)

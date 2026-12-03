@@ -49,6 +49,7 @@ public partial class TelescopeSession
         OnPropertyChanged(nameof(Horizon));
         OnPropertyChanged(nameof(HasHorizon));
         OnPropertyChanged(nameof(HorizonStatus));
+        if (_satelliteTimer is not null) _ = RefreshSatellitesAsync(); // which passes clear the skyline
     }
 
     private void RefreshAfterHorizonChange()

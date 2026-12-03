@@ -5,7 +5,7 @@ namespace CelestronManager.Server;
 
 /// <summary>
 /// The telescopes this server drives, each in its own folder under rigs/. Starts them all when the
-/// server starts (the first time, one called "main", with the desktop app's settings if it has any)
+/// server starts (the first time, one called "Main scope", with the desktop app's settings if it has any)
 /// and shuts them down cleanly when it stops.
 /// </summary>
 public sealed class RigRegistry(ServerContext server, ILogger<RigRegistry> log) : IHostedService
@@ -31,7 +31,7 @@ public sealed class RigRegistry(ServerContext server, ILogger<RigRegistry> log) 
         var folders = Directory.GetDirectories(RigsFolder);
         if (folders.Length == 0)
         {
-            string main = Path.Combine(RigsFolder, "main");
+            string main = Path.Combine(RigsFolder, Rig.MainId);
             Directory.CreateDirectory(main);
             ImportDesktopSettings(main);
             folders = [main];

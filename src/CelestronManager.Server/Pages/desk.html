@@ -24,6 +24,8 @@
   <div class="group">
     <button class="page-btn" data-page="tonight" title="What is well placed tonight">Tonight</button>
     <button class="page-btn" data-page="alignment" title="Align the telescope on stars and fine-tune the pointing">Alignment</button>
+    <button class="page-btn" data-page="satellites" title="Passes of the ISS and other bright satellites, and following them">Satellites</button>
+    <button class="page-btn" data-page="aircraft" title="Aircraft around you, and which the telescope can follow">Aircraft</button>
     <button id="viewBtn" title="What the Sky view shows">View <span class="caret">▾</span></button>
   </div>
   <div class="spacer"></div>
@@ -52,6 +54,11 @@
         <label class="check"><input id="tracking" type="checkbox"> Tracking</label>
       </div>
       <p id="tAlign" class="muted small"></p>
+      <div id="followBox" hidden>
+        <p id="followText" class="small follow"></p>
+        <div class="row"><button id="followStop" class="primary">Stop following</button></div>
+        <p class="muted small">While following, the arrow buttons move the aim off the target (if it isn't centred); stopping goes back to tracking the stars.</p>
+      </div>
     </section>
     <section class="card">
       <h3>Manual slew</h3>
@@ -80,6 +87,14 @@
       <div class="row">
         <button id="selGoto" class="primary wide">GoTo</button>
         <button id="selAlign" class="wide" title="The selected object is centred in the eyepiece: correct the pointing to match">Align</button>
+      </div>
+    </div>
+    <div id="moverCard" class="card float" hidden>
+      <button id="moverClose" class="x" title="Close">✕</button>
+      <h2 id="moverTitle"></h2>
+      <pre id="moverDetails"></pre>
+      <div class="row">
+        <button id="moverFollow" class="primary wide">Follow</button>
       </div>
     </div>
     <div id="map" class="map" title="Drag to move the map, wheel to zoom. Drag the blue dot, or double-click, to correct your location.">
@@ -135,6 +150,36 @@
         <p id="fineTuneOff" class="muted small">Fine-tuning needs a WiFi / AUX connection and at least one alignment star.</p>
       </div>
 
+      <div class="page" data-page="satellites">
+        <p id="satStatus" class="muted small"></p>
+        <div class="filters">
+          <label class="check" title="Only passes in a dark sky with the satellite in sunlight, when you can see it"><input id="satVisible" type="checkbox" checked> Visible to the eye</label>
+          <label class="check" title="Only passes the telescope can follow at least part of"><input id="satFollowable" type="checkbox"> Can follow</label>
+          <label>Highest at least <input id="satMinAlt" type="number" min="0" max="89" step="5" value="20">°</label>
+          <label>Name <input id="satName" type="search" placeholder="ISS, HST…" style="width:110px"></label>
+          <button id="satRefresh" title="Download the orbits again and work out the passes">Refresh</button>
+        </div>
+        <p class="muted small">The next 24 hours. Follow points the telescope where the satellite will be, waits for it if the pass hasn't started, then turns with it. The ISS crosses the sky in a few minutes; passes right overhead are too fast for an alt-az mount near the top (it would have to swing round), so the telescope leaves that part out and catches up after.</p>
+        <table class="grid movers" id="satTable"><thead><tr><th>Satellite</th><th>Starts</th><th>Highest</th><th>Visible</th><th>Telescope</th><th></th></tr></thead><tbody></tbody></table>
+      </div>
+
+      <div class="page" data-page="aircraft">
+        <div id="acOff">
+          <p>See the aircraft around you and which of them the telescope can follow.</p>
+          <p class="muted small">Positions come from adsb.lol, a free, community-run network of ADS-B receivers (or from your own receiver: see Settings). <b>Your location is sent to it, rounded to about 1 km</b>, every few seconds while this page is open or an aircraft is being followed.</p>
+          <div class="row"><button id="acEnable" class="primary">Turn on aircraft</button></div>
+        </div>
+        <div id="acOn" hidden>
+          <p id="acStatus" class="muted small"></p>
+          <div class="filters">
+            <label class="check"><input id="acFollowable" type="checkbox"> Can follow now only</label>
+            <label class="check" title="Include aircraft below the lowest GoTo altitude or behind the skyline"><input id="acLow" type="checkbox"> Low ones too</label>
+          </div>
+          <p class="muted small">Rate is how fast the telescope would have to turn to stay on it. A nearby, low aircraft crosses the sky too fast for the mount; airliners at cruising height several kilometres away are slow enough. The list assumes each aircraft flies straight on, so a turn changes it.</p>
+          <table class="grid movers" id="acTable"><thead><tr><th>Flight</th><th>Type</th><th>Distance</th><th>Height</th><th>Alt</th><th>Az</th><th>Rate</th><th>Telescope</th><th></th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
       <div class="page" data-page="weather">
         <p id="wxOutlook"></p>
         <p id="wxStatus" class="muted small"></p>
@@ -171,8 +216,18 @@
         <h3>Map</h3>
         <label class="check"><input id="sTiles" type="checkbox"> Download map tiles for the Sky view map</label>
         <p class="muted small">Map tiles come from openstreetmap.org, which can tell the area you are viewing from the tiles requested. Tiles are kept on the server for 30 days, so the map also works in the field without internet once you have seen the area. With downloads off, only tiles already kept are shown.</p>
+        <h3>Satellites and aircraft</h3>
+        <label class="check"><input id="sSatellites" type="checkbox"> Download satellite orbits</label>
+        <p class="muted small">Orbits of the ISS and about 160 other bright satellites from celestrak.org, every 12 hours. No location is sent.</p>
+        <label class="check"><input id="sAircraft" type="checkbox"> Show aircraft around me</label>
+        <div class="form">
+          <label for="sAcSource">Aircraft from</label><select id="sAcSource"><option value="AdsbLol">adsb.lol (internet)</option><option value="LocalReceiver">My own ADS-B receiver</option></select><span class="muted small">adsb.lol is sent your location, rounded to about 1 km</span>
+          <label for="sAcUrl">Receiver address</label><input id="sAcUrl" type="text" placeholder="http://raspberrypi:8080"><span class="muted small">dump1090, readsb or tar1090 (it reads data/aircraft.json)</span>
+          <label for="sAcRadius">Within</label><input id="sAcRadius" type="number" min="5" max="400" step="5"><span class="muted small">km</span>
+          <label for="sFollowRate">Fastest following</label><input id="sFollowRate" type="number" min="0.5" max="4.4" step="0.1"><span class="muted small">°/s per axis. The Evolution manages about 3-4°/s; lower it if the mount labours or slips</span>
+        </div>
         <h3>About the data</h3>
-        <p class="muted small">Deep-sky objects: OpenNGC by Mattia Verga (CC-BY-SA-4.0). Stars: Yale Bright Star Catalogue, 5th ed. Planet and Moon positions: Paul Schlyter's method (about 1-2' accuracy). Constellation figures: d3-celestial by Olaf Frohn (BSD). Weather data by Open-Meteo.com (CC BY 4.0). Map data © OpenStreetMap contributors (ODbL).</p>
+        <p class="muted small">Deep-sky objects: OpenNGC by Mattia Verga (CC-BY-SA-4.0). Stars: Yale Bright Star Catalogue, 5th ed. Planet and Moon positions: Paul Schlyter's method (about 1-2' accuracy). Constellation figures: d3-celestial by Olaf Frohn (BSD). Weather data by Open-Meteo.com (CC BY 4.0). Map data © OpenStreetMap contributors (ODbL). Satellite orbits: CelesTrak. Aircraft positions: adsb.lol (ODbL).</p>
       </div>
 
       <div class="page" data-page="log">
@@ -218,6 +273,8 @@
   <label class="check"><input type="checkbox" data-opt="eqGrid"> RA/Dec grid and ecliptic</label>
   <label class="check"><input type="checkbox" data-opt="weather" title="Show the forecast clouds, rain, snow and fog for the time shown"> Weather</label>
   <label class="check"><input type="checkbox" data-opt="map"> Map</label>
+  <label class="check"><input type="checkbox" data-opt="satellites" title="Satellites above the horizon now, with where they go next"> Satellites</label>
+  <label class="check"><input type="checkbox" data-opt="aircraft" title="Aircraft around you now (turn them on in the Aircraft page)"> Aircraft</label>
   <hr>
   <label class="check"><input type="checkbox" data-opt="follow"> Follow the telescope</label>
   <div class="row"><button id="resetZoom">Reset zoom</button></div>

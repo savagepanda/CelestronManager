@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using CelestronManager.Core.Astronomy;
+using CelestronManager.Core.Tracking;
 
 namespace CelestronManager.Core.Mount;
 
@@ -21,7 +22,9 @@ public sealed class AuxMount : IMount
     private const double DegPerStep = 360.0 / AuxPacket.StepsPerRevolution;
     private static readonly TimeSpan ReplyTimeout = TimeSpan.FromMilliseconds(1500);
     private const double TrackingLeadSeconds = 2.0;
-    private const double MaxTrackRateArcsecPerSec = 7200; // 2°/s, far above any real tracking rate
+    /// <summary>Fastest guide rate sent: the 24-bit rate (1/1024″/s) tops out at 4.55°/s.</summary>
+    private const double MaxGuideRateDegPerSec = 4.4;
+    private const double MaxTrackRateArcsecPerSec = MaxGuideRateDegPerSec * 3600;
 
     private readonly ITransport _transport;
     private readonly Func<ObserverLocation> _site;
@@ -40,6 +43,8 @@ public sealed class AuxMount : IMount
     // Boxed so that reads/writes from the tracking thread are atomic.
     private volatile TrackTarget? _track;
     private string _versions = "";
+    private TargetFollower? _follower;
+    private volatile bool _following;
 
     public AuxMount(ITransport transport, Func<ObserverLocation> site, Func<DateTime>? clock = null)
     {
@@ -111,6 +116,7 @@ public sealed class AuxMount : IMount
         if (GotoAltitudeLimits.Problem(hz.AltDeg, MinGotoAltitudeDeg, MaxGotoAltitudeDeg) is { } problem)
             throw new InvalidOperationException($"Target is {problem} (altitude {hz.AltDeg:0.0}°).");
 
+        await StopFollowingAsync().ConfigureAwait(false);
         await StopGotoAsync().ConfigureAwait(false);
         await StopMotionAsync(ct).ConfigureAwait(false);
         _track = null;
@@ -170,6 +176,7 @@ public sealed class AuxMount : IMount
 
     public async Task SyncAsync(EquatorialCoordinates actual, CancellationToken ct)
     {
+        await StopFollowingAsync().ConfigureAwait(false);
         var (motorAz, motorAlt) = await GetMotorAnglesAsync(ct).ConfigureAwait(false);
         var hz = Transforms.ToHorizontal(actual, _site(), _clock());
         var apparent = AddRefraction(hz);
@@ -183,6 +190,7 @@ public sealed class AuxMount : IMount
     {
         rate = Math.Clamp(rate, -9, 9);
         byte device = axis == MountAxis.Azimuth ? AuxDevice.AzmMotor : AuxDevice.AltMotor;
+        if (rate != 0) await StopFollowingAsync().ConfigureAwait(false);
         if (rate != 0)
         {
             await StopGotoAsync().ConfigureAwait(false);
@@ -201,6 +209,7 @@ public sealed class AuxMount : IMount
 
     public async Task AbortAsync(CancellationToken ct)
     {
+        await StopFollowingAsync().ConfigureAwait(false);
         await StopGotoAsync().ConfigureAwait(false);
         await StopMotionAsync(ct).ConfigureAwait(false);
         await TrackCurrentPositionAsync(ct).ConfigureAwait(false);
@@ -208,6 +217,7 @@ public sealed class AuxMount : IMount
 
     public async Task SetTrackingAsync(bool enabled, CancellationToken ct)
     {
+        await StopFollowingAsync().ConfigureAwait(false);
         _trackingEnabled = enabled;
         if (!enabled)
         {
@@ -242,8 +252,86 @@ public sealed class AuxMount : IMount
 
     public void ClearAlignment()
     {
+        _ = StopFollowingAsync();
         Alignment.Clear();
         _track = null;
+    }
+
+    // --- following satellites and aircraft -------------------------------------------------------
+
+    public string? FollowUnsupportedReason => null;
+
+    public TargetFollower? Follower => _follower;
+
+    public async Task StartFollowingAsync(IMovingTarget target, FollowLimits limits)
+    {
+        if (!Alignment.IsAligned)
+            throw new InvalidOperationException("Align on a star before following anything (the telescope needs to know where it points).");
+        await StopFollowingAsync().ConfigureAwait(false);
+        var follower = new TargetFollower(new FollowDrive(this), target, limits, _clock, _lifetime.Token);
+        follower.Log += (_, msg) => Log?.Invoke(this, msg);
+        _follower = follower;
+        follower.Start();
+    }
+
+    public async Task StopFollowingAsync()
+    {
+        if (_follower is not { IsRunning: true } follower) return;
+        await follower.StopAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>The motors as the follower drives them: motor angles and guide rates, through the alignment model.</summary>
+    private sealed class FollowDrive(AuxMount m) : IFollowDrive
+    {
+        public double MaxRateDegPerSec => MaxGuideRateDegPerSec;
+
+        public async Task BeginAsync(CancellationToken ct)
+        {
+            if (!m.Alignment.IsAligned) throw new InvalidOperationException("Align on a star first.");
+            await m.StopGotoAsync().ConfigureAwait(false);
+            m._following = true;
+            m._track = null;
+            await m.StopMotionAsync(ct).ConfigureAwait(false);
+        }
+
+        public async Task EndAsync(CancellationToken ct)
+        {
+            try
+            {
+                await m.StopMotionAsync(ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                m._following = false;
+            }
+            await m.TrackCurrentPositionAsync(ct).ConfigureAwait(false);
+        }
+
+        public (double Az, double Alt) ToAxes(HorizontalCoordinates sky) => m.Alignment.SkyToMotor(AddRefraction(sky));
+
+        public Task<(double Az, double Alt)> ReadAxesAsync(CancellationToken ct) => m.GetMotorAnglesAsync(ct);
+
+        public async Task SetRatesAsync(double azDegPerSec, double altDegPerSec, CancellationToken ct)
+        {
+            await m.SetGuideRateAsync(AuxDevice.AzmMotor, azDegPerSec * 3600, ct).ConfigureAwait(false);
+            await m.SetGuideRateAsync(AuxDevice.AltMotor, altDegPerSec * 3600, ct).ConfigureAwait(false);
+        }
+
+        public async Task StartSlewAsync(double az, double alt, CancellationToken ct)
+        {
+            await m.SetGuideRateAsync(AuxDevice.AzmMotor, 0, ct).ConfigureAwait(false);
+            await m.SetGuideRateAsync(AuxDevice.AltMotor, 0, ct).ConfigureAwait(false);
+            await m.RequestAsync(AuxDevice.AzmMotor, AuxCommand.GotoFast, AuxPacket.Int24(DegreesToSteps(az)), ct).ConfigureAwait(false);
+            await m.RequestAsync(AuxDevice.AltMotor, AuxCommand.GotoFast, AuxPacket.Int24(DegreesToSteps(alt)), ct).ConfigureAwait(false);
+            m._lastGuideRate[0] = m._lastGuideRate[1] = int.MinValue; // a GoTo resets the guide rates
+        }
+
+        public async Task<bool> IsSlewDoneAsync(CancellationToken ct)
+        {
+            var az = await m.RequestAsync(AuxDevice.AzmMotor, AuxCommand.SlewDone, [], ct).ConfigureAwait(false);
+            var alt = await m.RequestAsync(AuxDevice.AltMotor, AuxCommand.SlewDone, [], ct).ConfigureAwait(false);
+            return az.Data.Length > 0 && az.Data[0] != 0 && alt.Data.Length > 0 && alt.Data[0] != 0;
+        }
     }
 
     private async Task TrackCurrentPositionAsync(CancellationToken ct)
@@ -277,7 +365,7 @@ public sealed class AuxMount : IMount
 
     private sealed record TrackTarget(EquatorialCoordinates Coordinates);
 
-    private bool ShouldTrack => _trackingEnabled && !IsGotoInProgress && _axisRates[0] == 0 && _axisRates[1] == 0;
+    private bool ShouldTrack => _trackingEnabled && !_following && !IsGotoInProgress && _axisRates[0] == 0 && _axisRates[1] == 0;
 
     private async Task TrackingLoopAsync(CancellationToken ct)
     {
@@ -403,6 +491,7 @@ public sealed class AuxMount : IMount
         if (IsConnected)
         {
             // Leave the motors stopped rather than running at the last tracking rate.
+            await StopFollowingAsync().ConfigureAwait(false);
             await StopGotoAsync().ConfigureAwait(false);
             _track = null;
             try

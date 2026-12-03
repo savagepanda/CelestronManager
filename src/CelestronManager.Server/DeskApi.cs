@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Windows.Input;
+using CelestronManager.Core.Aircraft;
 using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Phone;
 using CelestronManager.Core.Session;
@@ -73,6 +74,7 @@ public static class DeskApi
             return Results.File(png, "image/png");
         });
         SkyData.Map(desk);
+        MoversApi.Map(desk);
     }
 
     internal static Rig Of(HttpContext c) => (Rig)c.Items[typeof(Rig)]!;
@@ -98,7 +100,8 @@ public static class DeskApi
             rig.Name,
             new DeskTelescope(s.IsConnected, s.IsBusy, s.CanConnect, s.ConnectionStatus, s.MountState, s.IsTracking, s.IsSlewing,
                 s.MountRa, s.MountDec, s.MountAlt, s.MountAz, s.TelescopePosition?.AltDeg, s.TelescopePosition?.AzDeg, s.AlignmentInfo,
-                s.SlewRate, s.IsAuxConnection, s.IsEquatorial, s.PadUpHint, s.PadDownHint, s.PadLeftHint, s.PadRightHint),
+                s.SlewRate, s.IsAuxConnection, s.IsEquatorial, s.PadUpHint, s.PadDownHint, s.PadLeftHint, s.PadRightHint,
+                s.IsFollowing, s.FollowText, s.FollowTargetId, s.FollowUnsupportedReason),
             new DeskConnection(
                 s.SelectedConnection.Kind.ToString(),
                 s.ConnectionOptions.Select(o => new DeskConnectionOption(o.Kind.ToString(), o.Label, o.Help, o.UsesNetwork, o.UsesSerial,
@@ -121,6 +124,8 @@ public static class DeskApi
             s.HorizonStatus,
             s.HasHorizon,
             s.HorizonSeq,
+            new DeskMovers(s.SatellitesEnabled, s.SatelliteStatus, s.SatellitePassesSeq, s.AircraftEnabled, s.AircraftStatus,
+                s.AircraftSource.ToString(), s.AircraftReceiverUrl, s.AircraftRadiusKm, s.FollowMaxRate),
             s.LastMessage,
             s.LogSeq,
             rig.Prompt.Pending);
@@ -207,7 +212,7 @@ public static class DeskApi
     /// Runs work on the session and answers once it is done, or after a moment if it is still going
     /// (it may be waiting for a question to be answered in the browser, or for a slow mount).
     /// </summary>
-    private static async Task<PhoneResult> Background(Rig rig, Func<TelescopeSession, Task> work)
+    internal static async Task<PhoneResult> Background(Rig rig, Func<TelescopeSession, Task> work)
     {
         var task = rig.Context.InvokeAsync(() => work(rig.Session));
         if (await Task.WhenAny(task, Task.Delay(1500)) != task)
@@ -267,6 +272,15 @@ public static class DeskApi
         {
             if (Enum.TryParse<MiniMapSize>(v.GetString(), out var size)) s.MapSize = size;
         },
+        ["satellitesEnabled"] = (s, v) => s.SatellitesEnabled = v.GetBoolean(),
+        ["aircraftEnabled"] = (s, v) => s.AircraftEnabled = v.GetBoolean(),
+        ["aircraftSource"] = (s, v) =>
+        {
+            if (Enum.TryParse<AircraftSource>(v.GetString(), out var source) && Enum.IsDefined(source)) s.AircraftSource = source;
+        },
+        ["aircraftReceiverUrl"] = (s, v) => s.AircraftReceiverUrl = Text(v, 200),
+        ["aircraftRadiusKm"] = (s, v) => s.AircraftRadiusKm = Finite(v),
+        ["followMaxRate"] = (s, v) => s.FollowMaxRate = Finite(v),
         ["correctionStepIndex"] = (s, v) => s.CorrectionStepIndex = Math.Clamp(v.GetInt32(), 0, TelescopeSession.CorrectionStepLabels.Count - 1),
         ["name"] = (s, v) =>
         {
