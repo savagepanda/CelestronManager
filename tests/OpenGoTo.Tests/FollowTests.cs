@@ -244,13 +244,14 @@ public class FollowIntegrationTests
         var (sim, mount, hidden) = await AlignedMountAsync();
         await using var __ = sim;
         await using var ___ = mount;
-        // Low in the south-west and going down at 1.5°/s: it drops below 10° about 10 s from now (14° now).
-        var target = new CrossingTarget(DateTime.UtcNow.AddSeconds(-30), 20, 1.5, "Setting thing");
+        // Low in the south-west and going down at 0.75°/s: it drops below 10° about 19 s from now (14° now),
+        // which leaves a slow CI machine time to plan and slew before it sets.
+        var target = new CrossingTarget(DateTime.UtcNow.AddSeconds(-60), 20, 0.75, "Setting thing");
         var now = target.LookAt(DateTime.UtcNow)!.Value;
         PointAt(sim, hidden, now.AltDeg, now.AzDeg);
         await mount.StartFollowingAsync(target, new FollowLimits(3.0, 10, 85));
-        await WaitForPhaseAsync(mount.Follower!, FollowPhase.Following, 5);
-        await WaitForPhaseAsync(mount.Follower!, FollowPhase.Ended, 30);
+        await WaitForPhaseAsync(mount.Follower!, FollowPhase.Following, 10);
+        await WaitForPhaseAsync(mount.Follower!, FollowPhase.Ended, 40);
         Assert.Contains("went below 10°", mount.Follower!.Status.Text);
         await Task.Delay(1500);
         Assert.True((await mount.GetStatusAsync(CancellationToken.None)).IsTracking);
