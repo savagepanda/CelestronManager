@@ -354,6 +354,8 @@ The project was called Celestron Manager until December 2026. Updating keeps eve
 
 Bug reports, especially from a night with a real mount, are very welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
+OpenGoTo is free. If it's useful to you, you can [buy me a coffee](https://buymeacoffee.com/stocktreemap) ☕
+
 ## License
 
 OpenGoTo is under the [MIT License](LICENSE). The deep-sky data in `catalog.csv` comes from OpenNGC and stays under CC BY-SA 4.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

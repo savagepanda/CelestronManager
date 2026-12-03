@@ -81,3 +81,9 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/* --title "OpenGoTo $GITHUB_REF_NAME" --generate-notes \
             --notes "Not yet tested on a real telescope: see Status in the README. Downloads are not code-signed, so Windows SmartScreen and macOS Gatekeeper warn the first time."
+          # Put the coffee line under GitHub's generated changelog, not above it.
+          body="$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)"
+          gh release edit "$GITHUB_REF_NAME" --notes "$body
+
+          ---
+          If OpenGoTo is useful to you, you can [buy me a coffee](https://buymeacoffee.com/stocktreemap) ☕"
