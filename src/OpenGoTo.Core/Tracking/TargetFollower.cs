@@ -50,6 +50,16 @@ public sealed class TargetFollower : IAsyncDisposable
 {
     /// <summary>How far ahead each speed setting aims: the time constant for removing an error.</summary>
     public const double LeadSeconds = 1.0;
+
+    /// <summary>
+    /// How fast an axis's speed may change (°/s per second): a full-speed reversal takes about two
+    /// seconds instead of one step, which spares the gears and doesn't jolt the tube and what hangs on it.
+    /// </summary>
+    public const double MaxAccelDegPerSec2 = 3.0;
+
+    /// <summary>The most time one speed change may count, so a late tick can't make a big jump.</summary>
+    private const double MaxRampStepSeconds = 0.5;
+
     private static readonly TimeSpan Tick = TimeSpan.FromMilliseconds(200);
     /// <summary>Assumed fast-slew speed when planning where to meet the target.</summary>
     private const double SlewDegPerSec = 3.0;
@@ -65,6 +75,8 @@ public sealed class TargetFollower : IAsyncDisposable
     private int _nudgeAz, _nudgeAlt;          // -1, 0, 1 while an arrow is held
     private double _nudgeSpeed;               // °/s
     private volatile FollowStatus _status;
+    private double _azRate, _altRate;         // °/s last set on the axes (following loop only)
+    private DateTime _ratesSetUtc;
 
     public TargetFollower(IFollowDrive drive, IMovingTarget target, FollowLimits limits, Func<DateTime>? clock = null, CancellationToken ct = default)
     {
@@ -218,6 +230,7 @@ public sealed class TargetFollower : IAsyncDisposable
         DateTime? lostSince = null;
         bool followed = false;
         var lastTick = _clock();
+        (_azRate, _altRate, _ratesSetUtc) = (0, 0, lastTick); // standing still after the slew
         while (true)
         {
             ct.ThrowIfCancellationRequested();
@@ -235,7 +248,7 @@ public sealed class TargetFollower : IAsyncDisposable
             {
                 lostSince ??= now;
                 if (now - lostSince > GiveUpWhenLost) return $"Lost {Target.Name}: no position for {GiveUpWhenLost.TotalSeconds:0} seconds.";
-                await _drive.SetRatesAsync(0, 0, ct).ConfigureAwait(false);
+                await SetRampedRatesAsync(0, 0, ct).ConfigureAwait(false);
                 SetStatus(FollowPhase.Following, $"No position for {Target.Name}; waiting for one...");
                 await Task.Delay(Tick, ct).ConfigureAwait(false);
                 continue;
@@ -259,9 +272,9 @@ public sealed class TargetFollower : IAsyncDisposable
             double seconds = Math.Max((aimTime - _clock()).TotalSeconds, 0.2);
             double errAz = AstroMath.Normalize180(wantAz - curAz), errAlt = wantAlt - curAlt;
             double max = Math.Min(Limits.MaxRateDegPerSec, _drive.MaxRateDegPerSec);
-            double azRate = Math.Clamp(errAz / seconds, -max, max);
-            double altRate = Math.Clamp(errAlt / seconds, -max, max);
-            await _drive.SetRatesAsync(azRate, altRate, ct).ConfigureAwait(false);
+            double wantAzRate = Math.Clamp(errAz / seconds, -max, max);
+            double wantAltRate = Math.Clamp(errAlt / seconds, -max, max);
+            var (azRate, altRate) = await SetRampedRatesAsync(wantAzRate, wantAltRate, ct).ConfigureAwait(false);
 
             if (now < meetUtc)
             {
@@ -275,11 +288,27 @@ public sealed class TargetFollower : IAsyncDisposable
                 double behind = Math.Sqrt(Math.Pow(AstroMath.Normalize180(nowAz - curAz) * AstroMath.CosD(current.Value.AltDeg), 2) + Math.Pow(nowAlt - curAlt, 2));
                 double rate = Math.Max(Math.Abs(azRate), Math.Abs(altRate));
                 string note = current.Value.AltDeg > Limits.MaxAltDeg ? " - above the GoTo limit, holding there"
-                    : Math.Abs(azRate) >= max * 0.99 || Math.Abs(altRate) >= max * 0.99 ? " - at full speed, catching up" : "";
+                    : Math.Abs(azRate) >= max * 0.99 || Math.Abs(altRate) >= max * 0.99 ? " - at full speed, catching up"
+                    : Math.Abs(wantAzRate - azRate) > 0.3 || Math.Abs(wantAltRate - altRate) > 0.3 ? " - changing speed" : "";
                 SetStatus(FollowPhase.Following, $"Following {Target.Name}: {Describe(current.Value)}, {rate:0.00}°/s, {Format(behind)} off{note}.", behind, rate);
             }
             await Task.Delay(Tick, ct).ConfigureAwait(false);
         }
+    }
+
+    /// <summary>
+    /// Sets the axis speeds, but changes each by no more than <see cref="MaxAccelDegPerSec2"/> allows
+    /// since the last setting. Returns the speeds set. (Stopping when following ends is not ramped.)
+    /// </summary>
+    private async Task<(double Az, double Alt)> SetRampedRatesAsync(double az, double alt, CancellationToken ct)
+    {
+        var now = _clock();
+        double step = MaxAccelDegPerSec2 * Math.Clamp((now - _ratesSetUtc).TotalSeconds, 0, MaxRampStepSeconds);
+        az = Math.Clamp(az, _azRate - step, _azRate + step);
+        alt = Math.Clamp(alt, _altRate - step, _altRate + step);
+        await _drive.SetRatesAsync(az, alt, ct).ConfigureAwait(false);
+        (_azRate, _altRate, _ratesSetUtc) = (az, alt, now);
+        return (az, alt);
     }
 
     /// <summary>Where to point for a position: plus the nudged offset, kept inside the altitude limits.</summary>

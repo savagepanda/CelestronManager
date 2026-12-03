@@ -268,6 +268,73 @@ public class SafetyTests
         await f.StopAsync();
     }
 
+    /// <summary>At 40° up, sweeping towards due south at a steady speed, then straight back the way it came.</summary>
+    private sealed class ReversingTarget(DateTime turnUtc, double degPerSec) : IMovingTarget
+    {
+        public string Id => "test:reverse";
+        public string Name => "Reverser";
+        public bool IsLive => true;
+        public LookAngles? LookAt(DateTime utc) => new LookAngles(40, 180 - degPerSec * Math.Abs((utc - turnUtc).TotalSeconds), 500);
+    }
+
+    /// <summary>A drive whose axes really turn at the speeds set, and which records them.</summary>
+    private sealed class MovingDrive(double az, double alt) : IFollowDrive
+    {
+        private readonly object _lock = new();
+        private double _az = az, _alt = alt, _azRate, _altRate;
+        private DateTime _t = DateTime.UtcNow;
+        public List<(DateTime Utc, double Az, double Alt)> Rates { get; } = [];
+
+        private void Advance()
+        {
+            var now = DateTime.UtcNow;
+            double dt = (now - _t).TotalSeconds;
+            _az += _azRate * dt;
+            _alt += _altRate * dt;
+            _t = now;
+        }
+
+        public double MaxRateDegPerSec => 4.4;
+        public Task BeginAsync(CancellationToken ct) => SetRatesAsync(0, 0, ct);
+        public Task EndAsync(CancellationToken ct) => SetRatesAsync(0, 0, ct);
+        public (double Az, double Alt) ToAxes(HorizontalCoordinates sky) => (sky.AzDeg, sky.AltDeg);
+        public Task<(double Az, double Alt)> ReadAxesAsync(CancellationToken ct) { lock (_lock) { Advance(); return Task.FromResult((_az, _alt)); } }
+        public Task SetRatesAsync(double az, double alt, CancellationToken ct)
+        {
+            lock (_lock) { Advance(); (_azRate, _altRate) = (az, alt); Rates.Add((DateTime.UtcNow, az, alt)); }
+            return Task.CompletedTask;
+        }
+        public Task StartSlewAsync(double az, double alt, CancellationToken ct) { lock (_lock) { Advance(); (_az, _alt) = (az, alt); } return Task.CompletedTask; }
+        public Task<bool> IsSlewDoneAsync(CancellationToken ct) => Task.FromResult(true);
+    }
+
+    [Fact]
+    public async Task Following_ramps_the_speed_instead_of_reversing_at_once()
+    {
+        // 2°/s one way, then 2°/s back: without a ramp the azimuth would go from +2 to -2°/s in one step.
+        var drive = new MovingDrive(174, 40); // where the target is now, so following starts at once
+        await using var f = new TargetFollower(drive, new ReversingTarget(DateTime.UtcNow.AddSeconds(3), 2), new FollowLimits(3, 10, 85));
+        f.Start();
+        await Task.Delay(6500);
+        await f.StopAsync();
+
+        var rates = drive.Rates.Skip(1).SkipLast(1).ToList(); // not the stops at the start and end (following has ended)
+        Assert.True(rates.Count > 20);
+        for (int i = 1; i < rates.Count; i++)
+        {
+            double dt = Math.Min((rates[i].Utc - rates[i - 1].Utc).TotalSeconds, 0.5);
+            double allowed = TargetFollower.MaxAccelDegPerSec2 * dt + 0.1; // a little for the two clocks being read apart
+            Assert.True(Math.Abs(rates[i].Az - rates[i - 1].Az) <= allowed, $"azimuth speed jumped from {rates[i - 1].Az:0.00} to {rates[i].Az:0.00}°/s in {dt:0.00} s");
+            Assert.True(Math.Abs(rates[i].Alt - rates[i - 1].Alt) <= allowed);
+        }
+
+        // It did follow the sweep both ways, and the reversal took about a second and more.
+        var fast = rates.First(r => r.Az > 1.5);
+        var back = rates.First(r => r.Utc > fast.Utc && r.Az < -1.5);
+        var lastForward = rates.Last(r => r.Utc < back.Utc && r.Az > 1.5);
+        Assert.True((back.Utc - lastForward.Utc).TotalSeconds > 0.9);
+    }
+
     [Fact]
     public async Task A_failed_stop_after_following_is_retried_and_reported()
     {
