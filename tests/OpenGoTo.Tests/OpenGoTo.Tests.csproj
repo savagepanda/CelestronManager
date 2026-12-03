@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\OpenGoTo.Core\OpenGoTo.Core.csproj" />
+    <ProjectReference Include="..\..\src\OpenGoTo.Server\OpenGoTo.Server.csproj" />
   </ItemGroup>
 
 </Project>
