@@ -321,6 +321,76 @@ public class SafetyTests
         }
     }
 
+    /// <summary>
+    /// Connects to the simulated hand controller (tracking, aligned) and raises the lowest GoTo altitude
+    /// above the telescope, as if what it tracks had set below it.
+    /// </summary>
+    private static async Task<TelescopeSession> TrackingPastALimitAsync(SessionContext context, bool stopAtLimits)
+    {
+        var settings = TestSettings();
+        settings.Connection = ConnectionKind.SimulatorHandController;
+        settings.StopAtAltitudeLimits = stopAtLimits;
+        // The simulator points at Dec +20°, which from 80° north is always 10° to 30° up: inside the 5°-85° limits.
+        settings.LatitudeDeg = 80;
+        var session = await context.InvokeAsync(() => new TelescopeSession(settings, new FixedAnswerPrompt(true)));
+        await context.InvokeAsync(() => session.ConnectCommand.ExecuteAsync(null));
+        Assert.True(await context.InvokeAsync(() => session.IsConnected && session.IsTracking),
+            string.Join(" | ", await context.InvokeAsync(() => session.Log.Select(l => l.Message).ToList())));
+        Assert.InRange(await context.InvokeAsync(() => session.TelescopePosition!.Value.AltDeg), 9, 31);
+
+        // Within the limits nothing happens.
+        await Task.Delay(1500);
+        Assert.False(await LoggedAsync(context, session, "Tracking turned off"));
+        Assert.True(await context.InvokeAsync(() => session.IsTracking));
+
+        await context.InvokeAsync(() => { session.MinGotoAltitude = 40; return true; });
+        return session;
+    }
+
+    private static Task<bool> LoggedAsync(SessionContext context, TelescopeSession session, string start) =>
+        context.InvokeAsync(() => session.Log.Any(l => l.Message.StartsWith(start)));
+
+    [Fact]
+    public async Task Hand_controller_tracking_is_turned_off_past_the_altitude_limits()
+    {
+        using var context = new SessionContext();
+        var session = await TrackingPastALimitAsync(context, stopAtLimits: true);
+        try
+        {
+            var deadline = DateTime.UtcNow.AddSeconds(6);
+            const string line = "Tracking turned off: the telescope went below the lowest GoTo altitude of 40°";
+            while (!await LoggedAsync(context, session, line) && DateTime.UtcNow < deadline)
+                await Task.Delay(100);
+            Assert.True(await LoggedAsync(context, session, line));
+
+            // The hand controller has really stopped tracking (the next status says so).
+            await Task.Delay(1500);
+            Assert.False(await context.InvokeAsync(() => session.IsTracking));
+            Assert.Equal("Stopped", await context.InvokeAsync(() => session.MountState));
+        }
+        finally
+        {
+            await context.InvokeAsync(session.ShutdownAsync);
+        }
+    }
+
+    [Fact]
+    public async Task Hand_controller_tracking_goes_on_past_the_limits_when_the_protection_is_off()
+    {
+        using var context = new SessionContext();
+        var session = await TrackingPastALimitAsync(context, stopAtLimits: false);
+        try
+        {
+            await Task.Delay(2500);
+            Assert.False(await LoggedAsync(context, session, "Tracking turned off"));
+            Assert.True(await context.InvokeAsync(() => session.IsTracking));
+        }
+        finally
+        {
+            await context.InvokeAsync(session.ShutdownAsync);
+        }
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]

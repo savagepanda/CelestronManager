@@ -395,7 +395,7 @@
   <h3>Safety</h3>
   <ul>
     <li><b>Never look at the Sun without a proper full-aperture solar filter.</b> GoTo to the Sun asks you to confirm one is fitted, and GoTo to anything within 20° of the Sun in daytime asks first.</li>
-    <li>The altitude limits don't stop an object that's already being tracked from rising past them, and the arrow buttons aren't limited.</li>
+    <li>With <b>Stop the arrow buttons, tracking and following at the GoTo altitudes</b> on (the default), the telescope doesn't track something down into the ground or up into the mount. Over WiFi/AUX, tracking, following and (once aligned) the arrow buttons stop at the limits. With a hand controller or an ASCOM driver, which track on their own, OpenGoTo turns tracking off as soon as the telescope is past a limit. GoTo always keeps to the limits.</li>
     <li><b>Esc</b> or <b>STOP</b> stops everything. Disconnecting or closing the app stops the motors.</li>
     <li>In the desktop app, night mode doesn't reach Windows' own message boxes, which still appear in normal colours.</li>
   </ul>

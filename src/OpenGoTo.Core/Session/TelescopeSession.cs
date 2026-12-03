@@ -488,6 +488,7 @@ public partial class TelescopeSession : ObservableObject
             ConnectionStatus = "Connected";
             UpdateFollowState();
             await WatchSunAsync(s);
+            await WatchAltitudeLimitsAsync(s);
         }
         catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or IOException or InvalidOperationException or FormatException)
         {

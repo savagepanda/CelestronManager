@@ -72,7 +72,10 @@ public partial class TelescopeSession
 
     // --- switches ---------------------------------------------------------------------------------
 
-    /// <summary>Stop the arrow buttons, tracking and following at the GoTo altitude limits (direct motor control).</summary>
+    /// <summary>
+    /// Stop the arrow buttons, tracking and following at the GoTo altitude limits (WiFi/AUX); with a
+    /// hand controller or ASCOM driver, turn its tracking off once the telescope is past them.
+    /// </summary>
     public bool StopAtAltitudeLimits
     {
         get => _settings.StopAtAltitudeLimits;
@@ -196,6 +199,56 @@ public partial class TelescopeSession
             "Yes turns Sun protection off until you next connect.",
             PromptStyle.Warning);
         if (fitted) TurnSunProtectionOff("a solar filter is fitted");
+    }
+
+    // --- watching the altitude limits ---------------------------------------------------------------
+
+    /// <summary>How far past a GoTo altitude limit tracking may carry the telescope before it is stopped (GoTo lands a little off).</summary>
+    public const double TrackingLimitMarginDeg = 0.5;
+
+    private bool _trackingLimitHit;
+
+    /// <summary>
+    /// Called with every status. A hand controller or ASCOM driver tracks on its own and would follow
+    /// a setting object down into the ground (or a rising one up into the mount): once the telescope
+    /// is past a GoTo altitude limit, turn its tracking off. The WiFi/AUX connection stops at the
+    /// limits itself.
+    /// </summary>
+    private async Task WatchAltitudeLimitsAsync(MountStatus status)
+    {
+        var mount = _mount;
+        if (mount is null or AuxMount || !StopAtAltitudeLimits || !status.IsAligned || !status.IsTracking || status.IsSlewing)
+        {
+            _trackingLimitHit = false;
+            return;
+        }
+        double alt = status.Horizontal.AltDeg;
+        string? where = alt < _gotoMin - TrackingLimitMarginDeg ? $"below the lowest GoTo altitude of {_gotoMin:0}°"
+            : alt > _gotoMax + TrackingLimitMarginDeg ? $"above the highest GoTo altitude of {_gotoMax:0}°"
+            : null;
+        if (where is null)
+        {
+            _trackingLimitHit = false;
+            return;
+        }
+        if (_trackingLimitHit) return; // already acted; a failure has been reported
+        _trackingLimitHit = true;
+
+        try
+        {
+            await mount.SetTrackingAsync(false, Timeout(5));
+            _suppressTrackingSet = true;
+            IsTracking = false;
+            _suppressTrackingSet = false;
+            AddLog($"Tracking turned off: the telescope went {where} (altitude {alt:0.0}°).", isError: true);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or IOException or InvalidOperationException or NotSupportedException)
+        {
+            string text = $"The telescope went {where} (altitude {alt:0.0}°), but tracking could not be turned off ({ex.Message}). " +
+                          "Turn tracking off at the hand controller, or switch the mount off.";
+            AddLog(text, isError: true);
+            _prompt.Notify("The telescope is past the altitude limit", text, PromptStyle.Warning);
+        }
     }
 
     // --- stopping -----------------------------------------------------------------------------------
