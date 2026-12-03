@@ -977,7 +977,8 @@ class SkyView {
       const hit = this.nearest(this.mouse[0], this.mouse[1], 10);
       if (hit && hit.o.mover) {
         const m = hit.o.mover, p = moverAt(m, Date.now() + this.moverClock) || { alt: 0, az: 0 };
-        this.infoBox(ctx, hit.x + 14, hit.y + 10, [m.name, (m.info ? m.info.what : hit.o.kind) + (m.kind === "satellite" && !m.lit ? " (not lit up now)" : ""),
+        this.infoBox(ctx, hit.x + 14, hit.y + 10, [m.name, (m.info ? m.info.what : m.about && m.about.model ? `Aircraft: ${m.about.model}` : hit.o.kind) + (m.kind === "satellite" && !m.lit ? " (not lit up now)" : ""),
+          ...(m.about && m.about.route ? [m.about.route + (m.about.routeDoubtful ? " (?)" : "")] : []),
           issueLabels[m.issue] || "", `Alt ${p.alt.toFixed(1)}°  Az ${p.az.toFixed(1)}° ${compass(p.az)}`]);
       } else if (hit) {
         const p = altAz(apply(this.matrix(ms), hit.o.v)), mag = hit.o.body ? (this.body(hit.o.id) || {}).mag : hit.o.mag;

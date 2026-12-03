@@ -59,4 +59,4 @@ public sealed record DeskWeatherLine(bool Enabled, bool Fetching, string Summary
 /// <summary>Satellites, aircraft and following: the settings and status lines (the lists come separately).</summary>
 public sealed record DeskMovers(
     bool SatellitesEnabled, string SatelliteStatus, int SatellitePassesSeq, bool AircraftEnabled, string AircraftStatus,
-    string AircraftSource, string AircraftReceiverUrl, double AircraftRadiusKm, double FollowMaxRate);
+    string AircraftSource, string AircraftReceiverUrl, double AircraftRadiusKm, double FollowMaxRate, bool AircraftLookupsEnabled);

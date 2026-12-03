@@ -10,6 +10,39 @@ public class AircraftTests
     private static readonly DateTime Now = new(2026, 12, 2, 20, 0, 0, DateTimeKind.Utc);
     private static readonly FollowLimits Limits = new(3.0, 10, 85);
 
+    // adsbdb.com's answer for an aircraft and callsign (trimmed).
+    private const string AdsbDbAnswer = """
+        {"response":{"aircraft":{"type":"146 RJ85","icao_type":"RJ85","manufacturer":"AVRO","mode_s":"4CA4E3","registration":"EI-RJO","registered_owner":"Aer Lingus"},
+         "flightroute":{"callsign":"RYR1AB","callsign_iata":"FR1AB","airline":{"name":"Ryanair","icao":"RYR","iata":"FR"},
+          "origin":{"iata_code":"DUB","icao_code":"EIDW","latitude":53.4213,"longitude":-6.27007,"municipality":"Dublin","name":"Dublin Airport","country_name":"Ireland"},
+          "destination":{"iata_code":"MAN","icao_code":"EGCC","latitude":53.34938,"longitude":-2.27952,"municipality":"Manchester","name":"Manchester Airport","country_name":"United Kingdom"}}}}
+        """;
+
+    [Fact]
+    public void Lookup_ReadsModelOwnerAndRoute()
+    {
+        var d = AircraftLookup.Parse(AdsbDbAnswer)!;
+        Assert.Equal("Avro 146 RJ85", d.Model);
+        Assert.Equal("Aer Lingus", d.Owner);
+        Assert.Equal("Ryanair", d.Airline);
+        Assert.Equal("FR1AB", d.FlightNumber);
+        Assert.Equal("Dublin (DUB)", d.From!.Short);
+        Assert.Equal("Manchester (MAN)", d.To!.Short);
+        Assert.Null(AircraftLookup.Parse("""{"response":"unknown aircraft"}"""));
+        Assert.Equal("Airbus A321-271NX", AircraftLookup.Parse("""{"response":{"aircraft":{"type":"A321-271NX","manufacturer":"Airbus Sas"}}}""")!.Model);
+        Assert.Equal("Boeing 737-8AS", AircraftLookup.Parse("""{"response":{"aircraft":{"type":"737-8AS","manufacturer":"THE BOEING COMPANY"}}}""")!.Model);
+
+        // Over the Irish Sea, on the way: the route stands.
+        var about = AircraftAbout.From(d, 53.4, -4.5)!;
+        Assert.Equal("Ryanair flight FR1AB", about.Flight);
+        Assert.Equal("Aer Lingus", about.Operator);
+        Assert.Equal("Dublin (DUB) → Manchester (MAN)", about.Route);
+        Assert.False(about.RouteDoubtful);
+        // Over London, far off it: the callsign's listed route is probably another day's flight.
+        Assert.True(AircraftAbout.From(d, 51.5, -0.5)!.RouteDoubtful);
+        Assert.Null(AircraftAbout.From(AircraftDetails.None, 51.5, -0.5));
+    }
+
     // The shape adsb.lol answers with (trimmed): one airliner, one aircraft on the ground, one without a position.
     private const string AdsbLolJson = """
         {"ac":[

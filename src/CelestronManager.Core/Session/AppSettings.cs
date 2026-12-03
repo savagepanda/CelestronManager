@@ -130,6 +130,9 @@ public sealed class AppSettings
     /// <summary>Address of the user's own ADS-B receiver (dump1090 / readsb), for <see cref="AircraftSource.LocalReceiver"/>.</summary>
     public string AircraftReceiverUrl { get; set; } = "";
 
+    /// <summary>Look up each aircraft's model and route at adsbdb.com (sends its address and callsign, not the location).</summary>
+    public bool AircraftLookupsEnabled { get; set; } = true;
+
     /// <summary>How far around the observer aircraft are listed (km).</summary>
     public double AircraftRadiusKm { get; set; } = 80;
 

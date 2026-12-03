@@ -547,6 +547,7 @@ function renderSettings(fill) {
   setVal($("sAcSource"), m.aircraftSource);
   setVal($("sAcUrl"), m.aircraftReceiverUrl);
   setVal($("sAcRadius"), m.aircraftRadiusKm);
+  setCheck($("sAcLookups"), m.aircraftLookupsEnabled);
   setVal($("sFollowRate"), m.followMaxRate);
   $("sAcUrl").disabled = m.aircraftSource !== "LocalReceiver";
 }
@@ -569,6 +570,7 @@ $("sSatellites").onchange = e => setValues({ satellitesEnabled: e.target.checked
 $("sAircraft").onchange = e => setValues({ aircraftEnabled: e.target.checked });
 $("sAcSource").onchange = e => setValues({ aircraftSource: e.target.value });
 $("sAcUrl").onchange = e => setValues({ aircraftReceiverUrl: e.target.value });
+$("sAcLookups").onchange = e => setValues({ aircraftLookupsEnabled: e.target.checked });
 $("sAcRadius").onchange = e => { const v = +e.target.value; if (isFinite(v)) setValues({ aircraftRadiusKm: v }); };
 $("sFollowRate").onchange = e => { const v = +e.target.value; if (isFinite(v)) setValues({ followMaxRate: v }); };
 
@@ -689,7 +691,8 @@ function renderAircraft() {
   const following = S && S.telescope.following ? S.telescope.followTargetId : null;
   const rows = aircraft.filter(a => a.id === following || (followableOnly ? a.canFollowNow : low || !["TooLow", "BelowHorizon", "BehindSkyline"].includes(a.issueNow)));
   $("acTable").tBodies[0].innerHTML = rows.map(a => `<tr data-id="${esc(a.id)}" data-name="${esc(a.name)}" class="${a.id === following ? "following" : a.altDeg < 0 ? "low" : ""}">
-      <td>${esc(a.name)}</td><td>${esc(a.type || "")}</td><td class="num">${a.rangeKm.toFixed(1)} km</td>
+      <td class="sat" title="${esc(a.about ? aircraftLines(a.about, a.type).join("\n") : "")}">${esc(a.name)}${a.about && (a.about.route || a.about.flight) ? `<br><span class="muted small">${esc(a.about.route ? a.about.route + (a.about.routeDoubtful ? " (?)" : "") : a.about.flight)}</span>` : ""}</td>
+      <td title="${esc(a.type || "")}">${esc((a.about && a.about.model) || a.type || "")}</td><td class="num">${a.rangeKm.toFixed(1)} km</td>
       <td class="num" title="${a.heightIsGps ? "GPS height" : "Pressure altitude (less exact)"}">${feet(a.heightM).toLocaleString()} ft</td>
       <td class="num">${a.altDeg.toFixed(1)}°</td><td class="num">${a.azDeg.toFixed(0)}° ${compassPoint(a.azDeg)}</td>
       <td class="num issue-${esc(a.issueNow === "TooFast" ? "TooFast" : "x")}">${a.rateNowDegPerSec.toFixed(2)}°/s</td>
@@ -724,6 +727,12 @@ function pickMover(id, name) {
   renderMoverCard();
   sky.setFollow(S && S.telescope.following ? S.telescope.followTargetId : null, id);
 }
+/** What an aircraft is and where it flies (from adsbdb, when looked up): "Aircraft: Airbus A320neo", the flight, the route. */
+function aircraftLines(about, typeCode) {
+  const model = about && about.model ? about.model + (typeCode && !about.model.includes(typeCode) ? ` (${typeCode})` : "") : typeCode;
+  return [model ? `Aircraft: ${model}` : "Aircraft", about && about.flight, about && about.operator && `Registered to ${about.operator}`,
+    about && about.route && `${about.route}${about.routeDoubtful ? " (may be out of date: it is off this route)" : ""}`].filter(Boolean);
+}
 function renderMoverCard() {
   const card = $("moverCard");
   $("selCard").hidden = !!selectedMover || !(S && S.selected);
@@ -732,12 +741,13 @@ function renderMoverCard() {
   const ac = aircraft.find(a => a.id === id), nowMs = Date.now();
   const pass = passes.find(p => p.id === id && utc(p.endUtc) > nowMs);
   const info = (mover && mover.info) || (pass && pass.info);
+  const about = (ac && ac.about) || (mover && mover.about);
   const lines = [];
   if (info) lines.push(info.what);
-  else if (ac || (mover && mover.kind === "aircraft")) lines.push("Aircraft");
+  else if (ac || (mover && mover.kind === "aircraft")) lines.push(...aircraftLines(about, ac && ac.type));
   if (now) lines.push(`Alt ${now.alt.toFixed(1)}°  Az ${now.az.toFixed(1)}° ${compassPoint(now.az)}`);
   if (ac) {
-    lines.push(`${ac.type ? ac.type + ", " : ""}${ac.rangeKm.toFixed(1)} km away, ${feet(ac.heightM).toLocaleString()} ft, ${Math.round(ac.speedKmh)} km/h`);
+    lines.push(`${ac.rangeKm.toFixed(1)} km away, ${feet(ac.heightM).toLocaleString()} ft, ${Math.round(ac.speedKmh)} km/h`);
     lines.push(ac.followText);
   } else if (pass) {
     const start = utc(pass.startUtc);

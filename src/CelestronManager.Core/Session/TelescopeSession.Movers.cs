@@ -20,13 +20,15 @@ public sealed record SatellitePassRow(
 public sealed record AircraftRow(
     string Id, string Name, string? Type, string? Registration,
     double RangeKm, double GroundDistanceKm, double HeightM, bool HeightIsGps, double SpeedKmh, double TrackDeg,
-    double AltDeg, double AzDeg, double RateNowDegPerSec, FollowIssue IssueNow, bool CanFollowNow, string FollowText, double AgeSeconds);
+    double AltDeg, double AzDeg, double RateNowDegPerSec, FollowIssue IssueNow, bool CanFollowNow, string FollowText, double AgeSeconds,
+    AircraftAbout? About);
 
 /// <summary>A point on a moving thing's path for the sky view: Unix milliseconds, altitude, azimuth.</summary>
 public sealed record SkyPathPoint(long Ms, double Alt, double Az);
 
-/// <summary>A satellite or aircraft to draw on the sky, with its path a little either side of now (and, for a satellite, what it is).</summary>
-public sealed record SkyMover(string Id, string Name, string Kind, bool Lit, FollowIssue Issue, IReadOnlyList<SkyPathPoint> Path, SatelliteInfo? Info = null);
+/// <summary>A satellite or aircraft to draw on the sky, with its path a little either side of now, and what it is if known.</summary>
+public sealed record SkyMover(string Id, string Name, string Kind, bool Lit, FollowIssue Issue, IReadOnlyList<SkyPathPoint> Path,
+    SatelliteInfo? Info = null, AircraftAbout? About = null);
 
 /// <summary>Satellites and aircraft: the lists, and following them with the telescope.</summary>
 public partial class TelescopeSession
@@ -99,6 +101,16 @@ public partial class TelescopeSession
         get => _settings.AircraftReceiverUrl;
         set { _settings.AircraftReceiverUrl = value.Trim(); _settings.Save(); OnPropertyChanged(); }
     }
+
+    public bool AircraftLookupsEnabled
+    {
+        get => _settings.AircraftLookupsEnabled;
+        set { _settings.AircraftLookupsEnabled = value; _settings.Save(); OnPropertyChanged(); }
+    }
+
+    /// <summary>What an aircraft is and where it flies, if looked up (and lookups are on); asks for it if not yet.</summary>
+    private AircraftAbout? AboutAircraft(AircraftReport r) =>
+        AircraftLookupsEnabled ? AircraftAbout.From(AircraftLookup.Shared.Get(r.Hex, r.Callsign), r.LatDeg, r.LonDeg) : null;
 
     public double AircraftRadiusKm
     {
@@ -278,6 +290,11 @@ public partial class TelescopeSession
             AircraftStatus = AircraftSource == AircraftSource.AdsbLol
                 ? $"{reports.Count} aircraft within {AircraftRadiusKm:0} km, updated {DateTime.Now:HH:mm:ss}. {AdsbClient.Attribution}."
                 : $"{reports.Count} aircraft within {AircraftRadiusKm:0} km from your receiver, updated {DateTime.Now:HH:mm:ss}.";
+            if (AircraftLookupsEnabled)
+            {
+                foreach (var a in _aircraft.Values) AboutAircraft(a.Report); // asks for the ones not looked up yet
+                AircraftStatus += $" {AircraftLookup.Attribution}.";
+            }
         }
         catch (System.Net.Http.HttpRequestException ex) when (ex.StatusCode is System.Net.HttpStatusCode.TooManyRequests or System.Net.HttpStatusCode.ServiceUnavailable)
         {
@@ -313,7 +330,8 @@ public partial class TelescopeSession
             rows.Add(new AircraftRow(a.Id, a.Name, r.Type, r.Registration,
                 look.RangeKm, Geodesy.GroundDistanceKm(site.LatitudeDeg, site.LongitudeDeg, r.LatDeg, r.LonDeg),
                 r.HeightM, r.HeightIsGps, r.GroundSpeedMps * 3.6, r.TrackDeg, look.AltDeg, look.AzDeg,
-                point?.RateDegPerSec ?? 0, issue, issue == FollowIssue.None, DescribeAircraft(assessment, look), (now - r.PositionUtc).TotalSeconds));
+                point?.RateDegPerSec ?? 0, issue, issue == FollowIssue.None, DescribeAircraft(assessment, look), (now - r.PositionUtc).TotalSeconds,
+                AboutAircraft(r)));
         }
         return rows.OrderByDescending(r => r.CanFollowNow).ThenBy(r => r.IssueNow).ThenBy(r => r.RangeKm).ToList();
     }
@@ -374,7 +392,7 @@ public partial class TelescopeSession
         return list;
     }
 
-    private static SkyMover Mover(IMovingTarget t, string kind, bool lit, DateTime now, int stepSeconds, FollowLimits limits)
+    private SkyMover Mover(IMovingTarget t, string kind, bool lit, DateTime now, int stepSeconds, FollowLimits limits)
     {
         var path = new List<SkyPathPoint>();
         for (int s = -20; s <= 60; s += stepSeconds)
@@ -383,7 +401,12 @@ public partial class TelescopeSession
             if (t.LookAt(when) is { } l) path.Add(new SkyPathPoint(new DateTimeOffset(when).ToUnixTimeMilliseconds(), Math.Round(l.AltDeg, 4), Math.Round(l.AzDeg, 4)));
         }
         var issue = FollowPlanner.PointAt(t, now, limits)?.Issue ?? FollowIssue.Unknown;
-        return new SkyMover(t.Id, t.Name, kind, lit, issue, path, t is SatelliteTarget sat ? SatelliteInfo.For(sat.Orbit.Elements) : null);
+        return t switch
+        {
+            SatelliteTarget sat => new SkyMover(t.Id, t.Name, kind, lit, issue, path, Info: SatelliteInfo.For(sat.Orbit.Elements)),
+            AircraftTarget plane => new SkyMover(t.Id, t.Name, kind, lit, issue, path, About: AboutAircraft(plane.Report)),
+            _ => new SkyMover(t.Id, t.Name, kind, lit, issue, path),
+        };
     }
 
     // --- following ------------------------------------------------------------------------------------

@@ -125,7 +125,7 @@ public static class DeskApi
             s.HasHorizon,
             s.HorizonSeq,
             new DeskMovers(s.SatellitesEnabled, s.SatelliteStatus, s.SatellitePassesSeq, s.AircraftEnabled, s.AircraftStatus,
-                s.AircraftSource.ToString(), s.AircraftReceiverUrl, s.AircraftRadiusKm, s.FollowMaxRate),
+                s.AircraftSource.ToString(), s.AircraftReceiverUrl, s.AircraftRadiusKm, s.FollowMaxRate, s.AircraftLookupsEnabled),
             s.LastMessage,
             s.LogSeq,
             rig.Prompt.Pending);
@@ -280,6 +280,7 @@ public static class DeskApi
         },
         ["aircraftReceiverUrl"] = (s, v) => s.AircraftReceiverUrl = Text(v, 200),
         ["aircraftRadiusKm"] = (s, v) => s.AircraftRadiusKm = Finite(v),
+        ["aircraftLookupsEnabled"] = (s, v) => s.AircraftLookupsEnabled = v.GetBoolean(),
         ["followMaxRate"] = (s, v) => s.FollowMaxRate = Finite(v),
         ["correctionStepIndex"] = (s, v) => s.CorrectionStepIndex = Math.Clamp(v.GetInt32(), 0, TelescopeSession.CorrectionStepLabels.Count - 1),
         ["name"] = (s, v) =>
