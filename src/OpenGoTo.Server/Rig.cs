@@ -72,7 +72,7 @@ public sealed class Rig : IAsyncDisposable
 
     /// <summary>A summary for the server page.</summary>
     public Task<RigInfo> DescribeAsync() => Context.InvokeAsync(() => new RigInfo(
-        Id, Name, Session.IsConnected, Session.ConnectionStatus, Session.MountState, Session.SelectedConnection.Label));
+        Id, Name, Session.IsConnected, Session.ConnectionStatus, Session.MountState, Session.SelectedConnection.Label, Session.IsNightNow));
 
     public async ValueTask DisposeAsync()
     {
@@ -91,4 +91,5 @@ public sealed class Rig : IAsyncDisposable
     }
 }
 
-public sealed record RigInfo(string Id, string Name, bool Connected, string ConnectionStatus, string MountState, string Connection);
+/// <param name="Dark">True when the Sun is down at this telescope's location (the server page turns red then).</param>
+public sealed record RigInfo(string Id, string Name, bool Connected, string ConnectionStatus, string MountState, string Connection, bool Dark);

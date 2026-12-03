@@ -25,7 +25,9 @@ public sealed record PhoneState(
     /// The rest of the laptop's panel, for the phone remote.
     PhoneRemoteState? Remote = null,
     /// Questions and messages waiting for an answer in the browser (a headless host has no screen to show them on).
-    IReadOnlyList<PhonePrompt>? Prompts = null);
+    IReadOnlyList<PhonePrompt>? Prompts = null,
+    /// True when the Sun is down at the observing location: the page turns red to keep night vision.
+    bool Dark = true);
 
 /// <summary>A question (yes/no) or a message (OK) for whoever is using the telescope in a browser.</summary>
 /// <param name="Style">"question", "warning" or "information".</param>

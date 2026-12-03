@@ -447,7 +447,7 @@ const helpArticles = { tonight: "tonight", alignment: "aligning", satellites: "s
   weather: "weather", settings: "settings", log: "troubleshooting" };
 function openHelp() {
   closeFlyouts();
-  const night = document.documentElement.classList.contains("night") ? "?night=1" : "";
+  const night = document.documentElement.classList.contains("night") ? "?night=1" : "?night=0";
   window.open(`/help/${night}#${helpArticles[openPage] || "getting-started"}`, "opengoto-help");
 }
 $("helpBtn").onclick = openHelp;

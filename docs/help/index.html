@@ -8,8 +8,9 @@
 <meta name="description" content="How to use OpenGoTo: connect your telescope, align it, find objects and GoTo them, use your phone as a remote, follow satellites, and run a server for a star party.">
 <link rel="stylesheet" href="help.css">
 <script>
-  // Opened from the app in night mode (or left red last time): red from the first paint.
-  if (/[?&]night=1/.test(location.search) || localStorage.getItem("ogHelpNight") === "1") document.documentElement.classList.add("night");
+  // Opened from the app, which says whether it is red now (night=1 or night=0); else as left last time. Set before the first paint.
+  const fromApp = /[?&]night=([01])/.exec(location.search);
+  if (fromApp ? fromApp[1] === "1" : localStorage.getItem("ogHelpNight") === "1") document.documentElement.classList.add("night");
 </script>
 </head>
 <body>
@@ -385,7 +386,7 @@
     <li>Downloads for the weather, map tiles, satellite orbits and aircraft, each of which can be turned off, and the fastest the mount turns while following.</li>
   </ul>
   <h3>Night mode</h3>
-  <p>Press <b>Night</b> in the header. Everything turns dim red, which keeps your eyes dark-adapted. The phone remote has its own night setting, and this help turns red with its <b>Night</b> button too.</p>
+  <p>Press <b>Night</b> in the header. Everything turns dim red, which keeps your eyes dark-adapted. The phone remote and the server page turn red by themselves once the Sun is down at the telescope (past civil twilight) and use their ordinary colours by day. This help opens the way the page that opened it is, and its own <b>Night</b> button switches it.</p>
   <figure class="clip" data-clip="night"><figcaption>Night mode</figcaption></figure>
   <h3>Safety</h3>
   <ul>

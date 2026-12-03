@@ -5,8 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#000000">
 <title>OpenGoTo server</title>
+<script>if (localStorage.getItem("ogtDay") === "1") document.documentElement.classList.add("day");</script>
 <style>
-  :root { --bg: #000; --text: #e0473a; --dim: #8a2a22; --faint: #3a0f0c; --bright: #ff6a55; --panel: #0d0302; --line: #4a1410; }
+  /* Red at night, to keep night vision; ordinary colours by day (html.day, while the Sun is up at the telescopes). */
+  :root { --bg: #000; --text: #e0473a; --dim: #8a2a22; --faint: #3a0f0c; --bright: #ff6a55; --panel: #0d0302; --line: #4a1410;
+    --btn: #1a0503; --btn-on: #3a0b07; --accent: #e0473a; --input: #000; --link: #ff6a55; color-scheme: dark; }
+  html.day { --bg: #0b1017; --text: #dbe3ee; --dim: #8796aa; --faint: #33435a; --bright: #f4f8fc; --panel: #121923; --line: #263243;
+    --btn: #18212d; --btn-on: #24344b; --accent: #3d82f6; --input: #0d141d; --link: #7fb0ff; }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; }
   main { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
@@ -19,20 +24,20 @@
   .grow { flex: 1; min-width: 260px; }
   .steps li { margin: 8px 0; }
   .steps button { margin-left: 8px; padding: 5px 12px; font-size: 14px; }
-  .steps button.on { background: #3a0b07; border-color: var(--text); }
+  .steps button.on { background: var(--btn-on); border-color: var(--accent); }
   .phone { margin: 10px 0 4px; }
   .qr { background: #fff; padding: 6px; border-radius: 6px; width: 172px; height: 172px; }
   .qr svg { width: 160px; height: 160px; display: block; }
   .muted { color: var(--dim); font-size: 13px; }
   .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--faint); margin-right: 6px; }
-  .dot.on { background: var(--text); box-shadow: 0 0 6px var(--text); }
-  a { color: var(--bright); word-break: break-all; }
+  .dot.on { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  a { color: var(--link); word-break: break-all; }
   button, input, select { font: inherit; }
-  button { background: #1a0503; color: var(--bright); border: 1px solid var(--dim); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
-  button:hover { border-color: var(--text); }
-  button.primary { background: #3a0b07; border-color: var(--text); }
+  button { background: var(--btn); color: var(--bright); border: 1px solid var(--dim); border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--btn-on); border-color: var(--accent); }
   button.danger { color: var(--dim); }
-  input[type=text], input[type=password], select { background: #000; color: var(--bright); border: 1px solid var(--dim); border-radius: 8px; padding: 8px 10px; }
+  input[type=text], input[type=password], select { background: var(--input); color: var(--bright); border: 1px solid var(--dim); border-radius: 8px; padding: 8px 10px; }
   input[type=text] { min-width: 240px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   #err { color: var(--bright); min-height: 1.2em; margin: 8px 0; }
@@ -133,6 +138,10 @@ async function load() {
   try {
     const list = await api("rigs");
     $("login").hidden = true; $("app").hidden = false; $("err").textContent = "";
+    // Red only while it is dark at one of the telescopes (a star party shares one field).
+    const day = list.rigs.length > 0 && list.rigs.every(r => !r.info.dark);
+    document.documentElement.classList.toggle("day", day);
+    localStorage.setItem("ogtDay", day ? "1" : "0");
     await render(list);
   } catch (e) { $("err").textContent = e.message; }
 }
@@ -143,6 +152,15 @@ $("add").onclick = async () => {
   try { await api("rigs", "POST", { name }); $("newName").value = ""; load(); } catch (e) { $("err").textContent = e.message; }
 };
 $("newName").onkeydown = e => { if (e.key === "Enter") $("add").click(); };
+
+// Help opens red or not, as this page is now.
+document.addEventListener("click", e => {
+  const a = e.target.closest?.('a[href^="/help/"]');
+  if (!a) return;
+  const u = new URL(a.getAttribute("href"), location.href);
+  u.searchParams.set("night", document.documentElement.classList.contains("day") ? "0" : "1");
+  a.href = u.pathname + u.search + u.hash;
+}, true);
 
 load();
 setInterval(() => { if (!$("app").hidden && !document.hidden) load(); }, 10000);

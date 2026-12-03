@@ -7,10 +7,18 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>OpenGoTo remote</title>
+<script>if (localStorage.getItem("ogtDay") === "1") document.documentElement.classList.add("day");</script>
 <style>
+  /* Red at night, to keep night vision; ordinary colours by day (html.day, while the Sun is up where the telescope is). */
   :root {
     --bg: #000; --text: #e0473a; --dim: #8a2a22; --faint: #3a0f0c; --bright: #ff6a55; --panel: #0d0302;
-    --line: #4a1410; --good: #e0473a;
+    --line: #4a1410; --good: #e0473a; --accent: #e0473a; --check: #c0392b; --link: #e0473a; --input: #000;
+    --on-bg: #3a0b07; --held-bg: #5a140d; --held-fg: #ffd0c8; --tab-on: #1a0503; --sel-bg: #2a0805;
+  }
+  html.day {
+    --bg: #0b1017; --text: #dbe3ee; --dim: #8796aa; --faint: #263243; --bright: #f4f8fc; --panel: #121923;
+    --line: #263243; --good: #3ccf7a; --accent: #3d82f6; --check: #3d82f6; --link: #7fb0ff; --input: #0d141d;
+    --on-bg: #24344b; --held-bg: #2f4a6e; --held-fg: #fff; --tab-on: #18212d; --sel-bg: #1d2836;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
@@ -24,21 +32,21 @@
   #sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; filter: brightness(.85); }
   #skylineBtn { font-size: 13px; padding: 7px 10px; }
-  #skylineBtn.on { background: #3a0b07; border-color: var(--text); color: var(--bright); }
+  #skylineBtn.on { background: var(--on-bg); border-color: var(--accent); color: var(--bright); }
   button.sweep { width: 100%; padding: 18px 14px; font-size: 17px; touch-action: none; }
-  button.sweep.held { background: #5a140d; color: #ffd0c8; }
+  button.sweep.held { background: var(--held-bg); color: var(--held-fg); }
   body.skyline #panel { max-height: 40vh; }
   body.skyline #panel p { margin: 2px 0 6px; font-size: 13px; }
   #hint { position: absolute; left: 8px; right: 8px; top: 8px; font-size: 12px; color: var(--dim); text-align: center; pointer-events: none; text-shadow: 0 0 4px #000, 0 0 4px #000; }
   #compassbar { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 6px; }
   #compassbar button { font-size: 12px; padding: 5px 9px; }
-  #banner { display: none; padding: 8px 12px; background: #2a0805; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--bright); }
+  #banner { display: none; padding: 8px 12px; background: var(--sel-bg); border-bottom: 1px solid var(--line); font-size: 13px; color: var(--bright); }
   #panel { flex-shrink: 0; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--panel); max-height: 58vh; overflow-y: auto; }
   /* Find by pointing: the sky chart moves into the Find tab, over the camera picture if it is on */
   .findbar { display: flex; gap: 8px; align-items: center; }
   .findbar input { flex: 1; min-width: 0; }
   #pointBtn { flex-shrink: 0; padding: 9px 12px; }
-  #pointBtn.on, #arCam.on { background: #3a0b07; border-color: var(--text); color: var(--bright); }
+  #pointBtn.on, #arCam.on { background: var(--on-bg); border-color: var(--accent); color: var(--bright); }
   #arTitle { display: none; flex: 1; }
   #arPanel { display: none; flex-shrink: 0; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--panel); max-height: 45vh; overflow-y: auto; }
   #v-find.ar.active { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
@@ -49,11 +57,12 @@
   #arHere { display: none; flex-shrink: 0; gap: 10px; align-items: center; padding: 8px 12px 0; background: var(--panel); border-top: 1px solid var(--line); }
   #v-find.ar #arHere { display: flex; }
   #hereBtn { flex-shrink: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  #hereBtn.held { background: #5a140d; color: #ffd0c8; }
+  #hereBtn.held { background: var(--held-bg); color: var(--held-fg); }
   #arHere .small { margin: 0; }
   #arPanel h2 .small { font-weight: 400; margin-left: 6px; }
   /* The camera in red and dimmed, to keep night vision */
   body.ar #cam { filter: grayscale(1) brightness(.55) sepia(1) hue-rotate(-50deg) saturate(5); }
+  html.day body.ar #cam { filter: brightness(.85); }
   /* Tabs: the Align chart, and pages for the laptop's other tabs */
   #views { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .view { display: none; }
@@ -61,26 +70,26 @@
   .page.active { display: block; flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 10px 12px 18px; }
   #tabs { display: flex; flex-shrink: 0; border-top: 1px solid var(--line); background: var(--panel); padding-bottom: env(safe-area-inset-bottom); }
   #tabs button { flex: 1 1 0; min-width: 0; border: none; border-radius: 0; padding: 10px 0 11px; font-size: 12px; color: var(--dim); white-space: nowrap; }
-  #tabs button.on { color: var(--bright); background: #1a0503; box-shadow: inset 0 2px 0 var(--text); font-weight: 600; }
+  #tabs button.on { color: var(--bright); background: var(--tab-on); box-shadow: inset 0 2px 0 var(--accent); font-weight: 600; }
   .card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: var(--panel); }
   .card h3 { margin: 0 0 6px; font-size: 11px; letter-spacing: .8px; text-transform: uppercase; color: var(--dim); font-weight: 600; }
-  .card.warn { border-color: var(--text); }
+  .card.warn { border-color: var(--accent); }
   .details { white-space: pre-line; font-size: 13px; margin: 4px 0 6px; }
   .kv { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 3px 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
   .kv span:nth-child(odd) { color: var(--dim); }
   .sticky { position: sticky; top: -10px; z-index: 1; background: var(--bg); margin: -10px -12px 0; padding: 10px 12px 8px; }
   .item { display: flex; gap: 10px; align-items: center; padding: 9px 6px; border-bottom: 1px solid var(--faint); }
-  .item.sel { background: #2a0805; box-shadow: inset 3px 0 0 var(--text); }
+  .item.sel { background: var(--sel-bg); box-shadow: inset 3px 0 0 var(--accent); }
   .item .main { flex: 1; min-width: 0; }
   .item .name { color: var(--bright); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .item .sub { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .item .pos { text-align: right; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .item.low .name, .item.low .pos { color: var(--dim); font-weight: 400; }
   input[type=text], input[type=search], input[type=number], select {
-    width: 100%; background: #000; color: var(--bright); border: 1px solid var(--dim); border-radius: 8px; padding: 9px 10px;
+    width: 100%; background: var(--input); color: var(--bright); border: 1px solid var(--dim); border-radius: 8px; padding: 9px 10px;
     font: inherit; font-size: 16px; user-select: text; -webkit-user-select: text; -webkit-appearance: none; appearance: none; }
   input::placeholder { color: var(--dim); }
-  input[type=checkbox] { width: 22px; height: 22px; accent-color: #c0392b; margin: 0; flex-shrink: 0; }
+  input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--check); margin: 0; flex-shrink: 0; }
   .field { display: block; margin: 8px 0; }
   .field > span { display: block; font-size: 12px; color: var(--dim); margin-bottom: 3px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -88,9 +97,9 @@
   .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
   .chip { padding: 6px 11px; font-size: 13px; border-radius: 16px; }
-  .chip.on { background: #3a0b07; border-color: var(--text); color: var(--bright); }
+  .chip.on { background: var(--on-bg); border-color: var(--accent); color: var(--bright); }
   .bar { height: 5px; background: var(--faint); border-radius: 3px; overflow: hidden; margin: 4px 0; }
-  .bar i { display: block; height: 100%; background: var(--text); }
+  .bar i { display: block; height: 100%; background: var(--accent); }
   .wx { padding: 8px 4px; border-bottom: 1px solid var(--faint); }
   .wx .head { display: flex; justify-content: space-between; gap: 8px; }
   .wx.light { opacity: .55; }
@@ -110,27 +119,27 @@
   .item.sat.open .more { display: block; }
   button { background: transparent; color: var(--text); border: 1px solid var(--dim); border-radius: 8px; padding: 10px 14px; font: inherit; }
   button:disabled { opacity: .35; }
-  button.primary { background: #3a0b07; border-color: var(--text); color: var(--bright); font-weight: 600; }
+  button.primary { background: var(--on-bg); border-color: var(--accent); color: var(--bright); font-weight: 600; }
   button.link { border: none; padding: 4px 0; color: var(--dim); text-decoration: underline; font-size: 13px; }
-  a { color: var(--text); }
+  a { color: var(--link); }
   .small a { color: var(--dim); }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
   .row > button { flex: 1 1 auto; }
   .control { display: flex; gap: 14px; align-items: center; margin: 6px 0; }
   .pad { display: grid; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(3, 54px); gap: 5px; touch-action: none; }
   .pad button { font-size: 22px; padding: 0; touch-action: none; }
-  .pad button.held { background: #5a140d; color: #ffd0c8; }
+  .pad button.held { background: var(--held-bg); color: var(--held-fg); }
   .speed { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 110px; }
   .speed .val { font-size: 26px; font-weight: 600; color: var(--bright); }
-  input[type=range] { width: 100%; accent-color: #c0392b; }
-  #start { position: fixed; inset: 0; background: #000; display: flex; flex-direction: column; justify-content: center; padding: 28px; gap: 12px; z-index: 10; }
+  input[type=range] { width: 100%; accent-color: var(--check); }
+  #start { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; justify-content: center; padding: 28px; gap: 12px; z-index: 10; }
   #start h1 { font-size: 22px; margin: 0; color: var(--bright); font-weight: 600; }
   #modal { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; align-items: flex-end; z-index: 20; }
   #modal .box { background: var(--panel); border-top: 1px solid var(--dim); padding: 16px 14px calc(env(safe-area-inset-bottom) + 16px); width: 100%; max-height: 85vh; overflow-y: auto; }
   #darkness { position: fixed; inset: 0; background: #000; z-index: 25; display: flex; flex-direction: column; padding: 12px 12px calc(env(safe-area-inset-bottom) + 12px); gap: 6px; }
   #darkness canvas { flex: 1; min-height: 0; width: 100%; touch-action: none; }
   #darkness .lvl { text-align: center; font-size: 14px; color: var(--bright); font-variant-numeric: tabular-nums; }
-  #toast { position: fixed; left: 50%; bottom: 40%; transform: translateX(-50%); background: #2a0805; border: 1px solid var(--dim); border-radius: 8px; padding: 8px 14px; font-size: 14px; display: none; z-index: 30; max-width: 85vw; text-align: center; }
+  #toast { position: fixed; left: 50%; bottom: 40%; transform: translateX(-50%); background: var(--sel-bg); border: 1px solid var(--dim); border-radius: 8px; padding: 8px 14px; font-size: 14px; display: none; z-index: 30; max-width: 85vw; text-align: center; }
 </style>
 </head>
 <body>
@@ -189,7 +198,7 @@
   <p class="small">The phone's compass can be 10–20° off, more near the metal mount. You can drag the chart sideways to line it up with the real sky.</p>
   <button class="primary" id="startBtn">Start</button>
   <p class="small" id="startNote"></p>
-  <p class="small"><a href="/help/?night=1#phone-remote" target="_blank">Help with the phone remote</a></p>
+  <p class="small"><a href="/help/#phone-remote" target="_blank">Help with the phone remote</a></p>
 </div>
 
 <div id="modal"><div class="box" id="modalBox"></div></div>
@@ -244,6 +253,37 @@ const S = {
 };
 const $ = id => document.getElementById(id);
 const deg = Math.PI / 180;
+
+// Day and night: red only while the Sun is down where the telescope is (the server says which).
+// The chart draws with INK, the colours for the time of day.
+const NIGHT_INK = {
+  sky: "#000", skylineFill: "#160504", skylineLine: "#5a1a14", horizon: "#5a1a14", compass: "#7a2a20", moon: "#b0392c",
+  star1: "#ff6a55", star2: "#d4473a", star3: "#8f2c23", planetRing: "#d4473a", label: "#b23b2f", labelDone: "#5a1a14",
+  deepLabel: "#a8463a", deep1: "#d4473a", deep2: "#9c3328", scope: "#ff8a75", target: "#ff6a55",
+  middle: "#6a2018", middleAr: "#8a2a22", traceFill: "rgba(255, 80, 60, 0.16)", trace: "#ff6a55", aim: "#ff8a75", aimHeld: "#ffd0c8",
+};
+const DAY_INK = {
+  sky: "#0b1017", skylineFill: "#151d28", skylineLine: "#3a4a60", horizon: "#3a4a60", compass: "#8796aa", moon: "#d8dee8",
+  star1: "#ffffff", star2: "#c9d4e3", star3: "#7f8ea3", planetRing: "#e6c27a", label: "#9fb4d0", labelDone: "#3a4a60",
+  deepLabel: "#8fa6c4", deep1: "#9fb4d0", deep2: "#5d6b80", scope: "#ff9f43", target: "#50e68c",
+  middle: "#33435a", middleAr: "#8796aa", traceFill: "rgba(61, 130, 246, 0.18)", trace: "#7fb0ff", aim: "#7fb0ff", aimHeld: "#ffffff",
+};
+let INK = document.documentElement.classList.contains("day") ? DAY_INK : NIGHT_INK;
+function setDay(day) {
+  if (document.documentElement.classList.contains("day") === day) return;
+  document.documentElement.classList.toggle("day", day);
+  INK = day ? DAY_INK : NIGHT_INK;
+  document.querySelector('meta[name="theme-color"]').content = day ? "#0b1017" : "#000000";
+  localStorage.setItem("ogtDay", day ? "1" : "0");
+}
+// Help opens red or not, as this page is now.
+document.addEventListener("click", e => {
+  const a = e.target.closest?.('a[href^="/help/"]');
+  if (!a) return;
+  const u = new URL(a.getAttribute("href"), location.href);
+  u.searchParams.set("night", document.documentElement.classList.contains("day") ? "0" : "1");
+  a.href = u.pathname + u.search + u.hash;
+}, true);
 // GoTo here (Find by pointing), declared early as the chart draws with it
 let hereHold = null;               // { timer, interval, tracking, busy, lastError } while the button is down
 let hereChain = Promise.resolve(); // one request at a time, in order, so the last word is always the last one sent
@@ -262,6 +302,7 @@ async function pollState() {
   try {
     S.server = await api("state");
     S.online = true; S.auth = true;
+    setDay(S.server.dark === false);
   } catch (e) {
     if (e instanceof AuthError) S.auth = false; else S.online = false;
   }
@@ -684,23 +725,23 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const tracing = !ar && S.mode === "skyline";
   if (camStream) ctx.clearRect(0, 0, W, H);
-  else { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H); }
+  else { ctx.fillStyle = INK.sky; ctx.fillRect(0, 0, W, H); }
   const view = currentView();
   const off = S.sensor === "drag" ? 0 : S.offset;
   if (tracing) recordSample(view);
   // The saved skyline (true azimuths) as a dark silhouette; while tracing, the new trace instead.
   // Not over the camera picture when finding by pointing: the camera already shows the trees and roofs.
-  if (!tracing && !(ar && camStream) && S.sky?.horizon) drawSkyline(view, az => valueAt(S.sky.horizon, az + off), "#160504", "#5a1a14", 1.2);
+  if (!tracing && !(ar && camStream) && S.sky?.horizon) drawSkyline(view, az => valueAt(S.sky.horizon, az + off), INK.skylineFill, INK.skylineLine, 1.2);
 
   // Ground and horizon
-  ctx.strokeStyle = "#5a1a14"; ctx.lineWidth = 1.2; ctx.beginPath();
+  ctx.strokeStyle = INK.horizon; ctx.lineWidth = 1.2; ctx.beginPath();
   let pen = false;
   for (let az = 0; az <= 360; az += 3) {
     const p = project(enu(0, az - off), view);
     if (p.on && p.x > -W && p.x < 2 * W) { pen ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); pen = true; } else pen = false;
   }
   ctx.stroke();
-  ctx.fillStyle = "#7a2a20"; ctx.font = "600 13px sans-serif"; ctx.textAlign = "center";
+  ctx.fillStyle = INK.compass; ctx.font = "600 13px sans-serif"; ctx.textAlign = "center";
   ["N", "NE", "E", "SE", "S", "SW", "W", "NW"].forEach((label, i) => {
     const p = project(enu(2, i * 45 - off), view);
     if (p.on && inView(p, 20)) ctx.fillText(label, p.x, p.y);
@@ -718,12 +759,12 @@ function draw() {
     if (o.kind === "deepsky") {
       drawDeepSky(o, p);
     } else if (o.kind === "moon") {
-      ctx.fillStyle = "#b0392c"; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, 7); ctx.fill();
+      ctx.fillStyle = INK.moon; ctx.beginPath(); ctx.arc(p.x, p.y, 9, 0, 7); ctx.fill();
     } else {
       const r = Math.max(0.7, Math.min(5, 3.4 - 0.62 * m));
-      ctx.fillStyle = m < 1.5 ? "#ff6a55" : m < 3 ? "#d4473a" : "#8f2c23";
+      ctx.fillStyle = m < 1.5 ? INK.star1 : m < 3 ? INK.star2 : INK.star3;
       ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fill();
-      if (o.kind === "planet") { ctx.strokeStyle = "#d4473a"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, r + 3, 0, 7); ctx.stroke(); }
+      if (o.kind === "planet") { ctx.strokeStyle = INK.planetRing; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, r + 3, 0, 7); ctx.stroke(); }
     }
   }
   ctx.globalAlpha = 1;
@@ -734,7 +775,7 @@ function draw() {
     if (!(o.candidate || o.kind !== "star") || o === t) continue;
     const p = project(objVec(o), view);
     if (!p.on || !inView(p, 10)) continue;
-    ctx.fillStyle = S.syncedIds.includes(o.id) ? "#5a1a14" : "#b23b2f";
+    ctx.fillStyle = S.syncedIds.includes(o.id) ? INK.labelDone : INK.label;
     ctx.fillText(o.name, p.x + 7, p.y - 6);
   }
 
@@ -743,12 +784,12 @@ function draw() {
   if (st && st.scope) {
     const p = project(enu(st.scope.alt, st.scope.az - off), view);
     if (p.on && inView(p, 0)) {
-      ctx.strokeStyle = "#ff8a75"; ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.strokeStyle = INK.scope; ctx.lineWidth = 1.5; ctx.beginPath();
       ctx.arc(p.x, p.y, 12, 0, 7);
       ctx.moveTo(p.x - 20, p.y); ctx.lineTo(p.x - 8, p.y); ctx.moveTo(p.x + 8, p.y); ctx.lineTo(p.x + 20, p.y);
       ctx.moveTo(p.x, p.y - 20); ctx.lineTo(p.x, p.y - 8); ctx.moveTo(p.x, p.y + 8); ctx.lineTo(p.x, p.y + 20);
       ctx.stroke();
-      ctx.fillStyle = "#ff8a75"; ctx.font = "11px sans-serif"; ctx.fillText("telescope", p.x + 14, p.y + 24);
+      ctx.fillStyle = INK.scope; ctx.font = "11px sans-serif"; ctx.fillText("telescope", p.x + 14, p.y + 24);
     }
   }
 
@@ -756,7 +797,7 @@ function draw() {
 
   // The middle of the screen
   const following = ar && hereHold?.tracking;
-  ctx.strokeStyle = following ? "#ff6a55" : ar ? "#8a2a22" : "#6a2018"; ctx.lineWidth = following ? 2.5 : 1; ctx.beginPath(); ctx.arc(W / 2, H / 2, 26, 0, 7);
+  ctx.strokeStyle = following ? INK.target : ar ? INK.middleAr : INK.middle; ctx.lineWidth = following ? 2.5 : 1; ctx.beginPath(); ctx.arc(W / 2, H / 2, 26, 0, 7);
   if (ar) { ctx.moveTo(W / 2 - 36, H / 2); ctx.lineTo(W / 2 - 30, H / 2); ctx.moveTo(W / 2 + 30, H / 2); ctx.lineTo(W / 2 + 36, H / 2);
     ctx.moveTo(W / 2, H / 2 - 36); ctx.lineTo(W / 2, H / 2 - 30); ctx.moveTo(W / 2, H / 2 + 30); ctx.lineTo(W / 2, H / 2 + 36); }
   ctx.stroke();
@@ -775,8 +816,8 @@ function drawPointer(t, view, pulsing) {
   const p = project(v, view);
   const ring = pulsing ? 18 + 3 * Math.sin(performance.now() / 250) : 16;
   if (p.on && inView(p, 0)) {
-    ctx.strokeStyle = "#ff6a55"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, ring, 0, 7); ctx.stroke();
-    ctx.fillStyle = "#ff6a55"; ctx.font = "600 15px sans-serif"; ctx.textAlign = "left"; ctx.fillText(t.name, p.x + ring + 4, p.y + 5);
+    ctx.strokeStyle = INK.target; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(p.x, p.y, ring, 0, 7); ctx.stroke();
+    ctx.fillStyle = INK.target; ctx.font = "600 15px sans-serif"; ctx.textAlign = "left"; ctx.fillText(t.name, p.x + ring + 4, p.y + 5);
     return;
   }
   let dx = p.dx, dy = p.dy;
@@ -787,10 +828,10 @@ function drawPointer(t, view, pulsing) {
   const ax = W / 2 + dx * k, ay = H / 2 - dy * k;
   const ang = Math.atan2(-dy, dx);
   ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
-  ctx.fillStyle = "#ff6a55"; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-8, -12); ctx.lineTo(-3, 0); ctx.lineTo(-8, 12); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = INK.target; ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-8, -12); ctx.lineTo(-3, 0); ctx.lineTo(-8, 12); ctx.closePath(); ctx.fill();
   ctx.restore();
   const away = Math.acos(Math.max(-1, Math.min(1, dot(v, view.look)))) / deg;
-  ctx.font = "600 13px sans-serif"; ctx.fillStyle = "#ff6a55";
+  ctx.font = "600 13px sans-serif"; ctx.fillStyle = INK.target;
   ctx.textAlign = ax > W / 2 ? "right" : "left";
   ctx.fillText(`${t.name} · ${Math.round(away)}°`, ax + (ax > W / 2 ? -24 : 24), ay + (ay > H / 2 ? -14 : 22));
   ctx.textAlign = "left";
@@ -799,7 +840,7 @@ function drawPointer(t, view, pulsing) {
 /** A deep-sky object's mark, as on printed charts: an ellipse for a galaxy, a dotted circle for a cluster, a square for the rest. */
 function drawDeepSky(o, p) {
   const type = o.type || "";
-  ctx.strokeStyle = (o.mag ?? 9) < 7 ? "#d4473a" : "#9c3328"; ctx.lineWidth = 1.3; ctx.beginPath();
+  ctx.strokeStyle = (o.mag ?? 9) < 7 ? INK.deep1 : INK.deep2; ctx.lineWidth = 1.3; ctx.beginPath();
   if (type === "Galaxy") ctx.ellipse(p.x, p.y, 7, 3.5, -0.5, 0, 7);
   else if (/cluster/i.test(type) && !/nebula/i.test(type)) { ctx.setLineDash([2, 2]); ctx.arc(p.x, p.y, 5.5, 0, 7); }
   else ctx.rect(p.x - 4.5, p.y - 4.5, 9, 9);
@@ -832,7 +873,7 @@ function drawArLabels(list, view, aimed) {
     const box = { x: p.x + 7, y: p.y - 17, w: ctx.measureText(o.name).width, h: 14 };
     if (placed.some(q => box.x < q.x + q.w && q.x < box.x + box.w && box.y < q.y + q.h && q.y < box.y + box.h)) continue;
     placed.push(box);
-    ctx.fillStyle = o.kind === "deepsky" ? "#a8463a" : "#b23b2f";
+    ctx.fillStyle = o.kind === "deepsky" ? INK.deepLabel : INK.label;
     ctx.fillText(o.name, p.x + 7, p.y - 6);
   }
   ctx.shadowBlur = 0;
@@ -991,7 +1032,7 @@ function drawSkyline(view, altAt, fill, stroke, width) {
 }
 
 function drawTracing(view, off) {
-  drawSkyline(view, az => valueAt(trace, az), "rgba(255, 80, 60, 0.16)", "#ff6a55", 2.5);
+  drawSkyline(view, az => valueAt(trace, az), INK.traceFill, INK.trace, 2.5);
   // The Sun, for lining up the compass in daylight.
   const sun = S.sky?.sun;
   if (sun) {
@@ -1002,7 +1043,7 @@ function drawTracing(view, off) {
     }
   }
   // The aiming line across the middle.
-  const c = recording ? "#ffd0c8" : "#ff8a75";
+  const c = recording ? INK.aimHeld : INK.aim;
   ctx.strokeStyle = c; ctx.lineWidth = recording ? 2 : 1.4;
   ctx.setLineDash([10, 6]);
   ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W / 2 - 16, H / 2); ctx.moveTo(W / 2 + 16, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
@@ -1725,10 +1766,10 @@ PAGES.settings = {
       </div>
       <div class="card">
         <h3>Help</h3>
-        <p><a href="/help/?night=1#phone-remote" target="_blank">Using the phone remote</a><br>
-           <a href="/help/?night=1#phone-align" target="_blank">Aligning with your phone</a><br>
-           <a href="/help/?night=1#skyline" target="_blank">Tracing your skyline</a><br>
-           <a href="/help/?night=1" target="_blank">All the help</a></p>
+        <p><a href="/help/#phone-remote" target="_blank">Using the phone remote</a><br>
+           <a href="/help/#phone-align" target="_blank">Aligning with your phone</a><br>
+           <a href="/help/#skyline" target="_blank">Tracing your skyline</a><br>
+           <a href="/help/" target="_blank">All the help</a></p>
       </div>`;
     $("stGps").onclick = useGps;
     $("stCount").onclick = () => darknessTest.start();

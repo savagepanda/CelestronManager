@@ -20,6 +20,15 @@ public partial class TelescopeSession
     /// <summary>Where the phone synced, for hand-controller connections (AUX keeps its own list of sync points).</summary>
     private readonly List<HorizontalCoordinates> _phoneSyncs = [];
 
+    /// <summary>The Sun below this altitude counts as dark: the end of civil twilight.</summary>
+    public const double DarkSunAltDeg = -6;
+
+    /// <summary>
+    /// True once the Sun is down past civil twilight at the observing location. The phone and the
+    /// server page turn red then, to keep night vision; by day they use their ordinary colours.
+    /// </summary>
+    public bool IsNightNow => new SolarSystemObject(SolarSystemBody.Sun).GetHorizontal(DateTime.UtcNow, Site).AltDeg < DarkSunAltDeg;
+
     // --- what the phone page uses (called on the session thread by SessionPhoneBridge) ---------------------
 
     internal PhoneState GetPhoneState()
@@ -38,7 +47,8 @@ public partial class TelescopeSession
             SelectedObject is { } row ? PhoneSkyBuilder.Describe(row.Object, Site, DateTime.UtcNow) : null,
             _selectionSeq,
             GetPhoneRemoteState(),
-            _prompt is WebPrompt web ? web.Pending : null);
+            _prompt is WebPrompt web ? web.Pending : null,
+            IsNightNow);
     }
 
     /// <summary>The phone picked an object to align on: show it on the PC too.</summary>
