@@ -72,6 +72,22 @@ public sealed class SessionApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GoTo_where_the_phone_points_needs_a_direction_and_an_aligned_telescope()
+    {
+        var bad = await _http.PostAsJsonAsync("api/aim", new { alt = 95.0, az = 10.0, track = false });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+
+        var r = await (await _http.PostAsJsonAsync("api/aim", new { alt = -1.0, az = 180.0, track = false })).Content.ReadFromJsonAsync<PhoneResult>();
+        Assert.False(r!.Ok);
+        Assert.Contains("isn't connected", r.Message);
+
+        await _http.PostAsJsonAsync("api/connect", new { });
+        r = await (await _http.PostAsJsonAsync("api/aim", new { alt = -1.0, az = 180.0, track = true })).Content.ReadFromJsonAsync<PhoneResult>();
+        Assert.False(r!.Ok);
+        Assert.Contains("Align the telescope", r.Message);
+    }
+
+    [Fact]
     public async Task A_question_is_answered_in_the_browser()
     {
         await _http.PostAsJsonAsync("api/connect", new { });

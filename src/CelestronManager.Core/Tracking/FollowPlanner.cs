@@ -5,7 +5,11 @@ using CelestronManager.Core.Horizon;
 namespace CelestronManager.Core.Tracking;
 
 /// <summary>What limits following: how fast the mount can turn, the GoTo altitude limits and the skyline.</summary>
-public sealed record FollowLimits(double MaxRateDegPerSec, double MinAltDeg, double MaxAltDeg, HorizonProfile? Skyline = null)
+/// <param name="BelowHorizonOk">
+/// Down to <paramref name="MinAltDeg"/> even below the horizon: for something on the ground or the water
+/// that the user is pointing at, seen from higher up.
+/// </param>
+public sealed record FollowLimits(double MaxRateDegPerSec, double MinAltDeg, double MaxAltDeg, HorizonProfile? Skyline = null, bool BelowHorizonOk = false)
 {
     public const double DefaultMaxRateDegPerSec = 3.0;
 }
@@ -67,7 +71,7 @@ public static class FollowPlanner
 {
     public static FollowIssue IssueAt(LookAngles look, double rateDegPerSec, FollowLimits limits)
     {
-        if (look.AltDeg < 0) return FollowIssue.BelowHorizon;
+        if (look.AltDeg < 0 && !limits.BelowHorizonOk) return FollowIssue.BelowHorizon;
         if (look.AltDeg < limits.MinAltDeg) return FollowIssue.TooLow;
         if (limits.Skyline is { IsEmpty: false } sky && look.AltDeg < sky.AltitudeAt(look.AzDeg)) return FollowIssue.BehindSkyline;
         if (look.AltDeg > limits.MaxAltDeg) return FollowIssue.TooHigh;

@@ -97,6 +97,12 @@ public sealed class PhoneApi : IAsyncDisposable
         api.MapPost("/goto", (HttpContext c, IdRequest req) => Of(c).Bridge.GotoAsync(req.Id ?? ""));
         api.MapPost("/select", (HttpContext c, IdRequest req) => Of(c).Bridge.SelectAsync(req.Id ?? ""));
         api.MapPost("/sync", (HttpContext c, IdRequest req) => Of(c).Bridge.SyncAsync(req.Id ?? ""));
+        api.MapPost("/aim", async (HttpContext c, AimRequest req) =>
+        {
+            if (!(double.IsFinite(req.Alt) && double.IsFinite(req.Az) && req.Alt is >= -90 and <= 90))
+                return Results.BadRequest(new PhoneResult(false, "Bad direction."));
+            return Results.Ok(await Of(c).Bridge.AimAsync(req.Alt, req.Az, req.Track));
+        });
         api.MapPost("/horizon", async (HttpContext c, HorizonRequest req) =>
         {
             if (req.Altitudes is not { Length: Horizon.HorizonProfile.Bins } alts ||
@@ -278,6 +284,7 @@ public sealed class PhoneApi : IAsyncDisposable
     private sealed record MoveRequest(string? Axis, int Dir);
     private sealed record RateRequest(int Rate);
     private sealed record IdRequest(string? Id);
+    private sealed record AimRequest(double Alt, double Az, bool Track);
     private sealed record HorizonRequest(double?[]? Altitudes);
     private sealed record TonightRequest(PhoneTonightFilters? Filters);
     private sealed record TrackingRequest(bool On);

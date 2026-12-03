@@ -52,6 +52,7 @@ public sealed class SessionPhoneBridge : IPhoneBridge, IPhoneEvents, IDisposable
     public Task<PhoneResult> GotoAsync(string id) => OnUi(() => vm.PhoneGotoAsync(id));
     public Task<PhoneResult> SelectAsync(string id) => OnUi(() => vm.PhoneSelect(id));
     public Task<PhoneResult> SyncAsync(string id) => OnUi(() => vm.PhoneSyncAsync(id));
+    public Task<PhoneResult> AimAsync(double altDeg, double azDeg, bool track) => OnUi(() => vm.PhoneAimAsync(altDeg, azDeg, track));
     public Task AbortAsync() => OnUi(vm.PhoneAbortAsync);
     public Task<PhoneResult> SetHorizonAsync(IReadOnlyList<double?> altitudes) => OnUi(() => vm.PhoneSetHorizon(altitudes));
 

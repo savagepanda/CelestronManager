@@ -12,6 +12,12 @@ public interface IMovingTarget
 
     /// <summary>Where it is seen from the observer at a time (geometric altitude, no refraction), or null if not known.</summary>
     LookAngles? LookAt(DateTime utc);
+
+    /// <summary>
+    /// Its position is only known as it happens (someone points at it), so there is no use waiting
+    /// at a meeting point: follow it as soon as the telescope gets there.
+    /// </summary>
+    bool IsLive => false;
 }
 
 /// <summary>A satellite, seen from one place.</summary>

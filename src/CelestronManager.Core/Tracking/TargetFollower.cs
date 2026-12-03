@@ -133,7 +133,7 @@ public sealed class TargetFollower : IAsyncDisposable
                 return;
             }
             await SlewToMeetAsync(meet.Value, ct).ConfigureAwait(false);
-            endMessage = await FollowAsync(meet.Value.Utc, ct).ConfigureAwait(false);
+            endMessage = await FollowAsync(Target.IsLive ? DateTime.MinValue : meet.Value.Utc, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -186,7 +186,9 @@ public sealed class TargetFollower : IAsyncDisposable
         var (curAz, curAlt) = await _drive.ReadAxesAsync(ct).ConfigureAwait(false);
         double distance = Math.Max(Math.Abs(AstroMath.Normalize180(meet.Az - curAz)), Math.Abs(meet.Alt - curAlt));
         if (distance < 2) return; // close enough for the follow loop to take up
-        SetStatus(FollowPhase.Slewing, $"Slewing to meet {Target.Name} at {meet.Utc.ToLocalTime():HH:mm:ss}...");
+        SetStatus(FollowPhase.Slewing, Target.IsLive
+            ? $"Slewing to {Target.Name}..."
+            : $"Slewing to meet {Target.Name} at {meet.Utc.ToLocalTime():HH:mm:ss}...");
         await _drive.StartSlewAsync(meet.Az, meet.Alt, ct).ConfigureAwait(false);
         var deadline = _clock() + TimeSpan.FromMinutes(3);
         while (!await _drive.IsSlewDoneAsync(ct).ConfigureAwait(false))
@@ -280,7 +282,8 @@ public sealed class TargetFollower : IAsyncDisposable
     }
 
     private static string Describe(LookAngles look) =>
-        $"alt {look.AltDeg:0}°, az {look.AzDeg:0}° {HorizontalCoordinates.CompassPoint(look.AzDeg)}, {look.RangeKm:0} km away";
+        $"alt {look.AltDeg:0}°, az {look.AzDeg:0}° {HorizontalCoordinates.CompassPoint(look.AzDeg)}" +
+        (double.IsFinite(look.RangeKm) ? $", {look.RangeKm:0} km away" : "");
 
     private static string Format(double deg) => deg < 1 ? $"{deg * 60:0}′" : $"{deg:0.0}°";
 }

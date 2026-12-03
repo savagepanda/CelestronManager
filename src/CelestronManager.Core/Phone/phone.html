@@ -45,6 +45,12 @@
   #v-find.ar .sticky { position: static; margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); }
   #v-find.ar #findInput, #v-find.ar #findList { display: none; }
   #v-find.ar #arTitle, #v-find.ar #arPanel { display: block; }
+  /* GoTo here: outside the card, which is rebuilt as the aim changes, so a held press is never lost */
+  #arHere { display: none; flex-shrink: 0; gap: 10px; align-items: center; padding: 8px 12px 0; background: var(--panel); border-top: 1px solid var(--line); }
+  #v-find.ar #arHere { display: flex; }
+  #hereBtn { flex-shrink: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #hereBtn.held { background: #5a140d; color: #ffd0c8; }
+  #arHere .small { margin: 0; }
   #arPanel h2 .small { font-weight: 400; margin-left: 6px; }
   /* The camera in red and dimmed, to keep night vision */
   body.ar #cam { filter: grayscale(1) brightness(.55) sepia(1) hue-rotate(-50deg) saturate(5); }
@@ -132,6 +138,10 @@
       <button id="pointBtn" title="Find an object by pointing the phone at the sky">Point</button>
     </div>
     <div id="findList"></div>
+    <div id="arHere">
+      <button class="primary" id="hereBtn" disabled>GoTo here</button>
+      <span class="small" id="hereNote">The middle of the screen, star or not. Hold to follow a boat or a car as you point.</span>
+    </div>
     <div id="arPanel"></div>
   </section>
   <section id="v-tonight" class="view page"></section>
@@ -164,7 +174,7 @@
   <h1>Celestron Manager remote</h1>
   <p>Control the telescope from the eyepiece: find objects and GoTo them, move with the arrows, and check Tonight's list, the weather, the settings and the log.</p>
   <p>On the Align tab, point the phone at the sky to see which star is which. It picks bright stars, helps you aim the telescope, and aligns it when a star is centred in the eyepiece.</p>
-  <p>On the Find tab, tap Point and hold the phone up: the stars, planets and deep-sky objects are labelled where they are in the sky, even in the dark. Aim at one and tap GoTo.</p>
+  <p>On the Find tab, tap Point and hold the phone up: the stars, planets and deep-sky objects are labelled where they are in the sky, even in the dark. Aim at one and tap GoTo, or tap GoTo here to send the telescope wherever the phone points, star or not. Hold GoTo here and keep pointing to follow something moving, like a boat.</p>
   <p class="small">The phone's compass can be 10–20° off, more near the metal mount. You can drag the chart sideways to line it up with the real sky.</p>
   <button class="primary" id="startBtn">Start</button>
   <p class="small" id="startNote"></p>
@@ -222,6 +232,9 @@ const S = {
 };
 const $ = id => document.getElementById(id);
 const deg = Math.PI / 180;
+// GoTo here (Find by pointing), declared early as the chart draws with it
+let hereHold = null;               // { timer, interval, tracking, busy, lastError } while the button is down
+let hereChain = Promise.resolve(); // one request at a time, in order, so the last word is always the last one sent
 const norm360 = a => ((a % 360) + 360) % 360;
 const compass = az => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(norm360(az) / 45) % 8];
 
@@ -472,11 +485,14 @@ function bindPad(root) {
     rate.addEventListener("change", () => { rate.dragging = false; api("rate", { rate: +rate.value }).catch(() => {}); });
   }
 }
-function stopAllHolds() { for (const h of [...holds]) h.end(); }
+function stopAllHolds() { for (const h of [...holds]) h.end(); endHere(true, true); }
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopAllHolds(); else requestWakeLock(); });
 
 $("stop").onclick = async () => {
+  const pointing = !!hereHold;
   stopAllHolds();
+  // A GoTo here sent just before could arrive after this: stop again once it has.
+  if (pointing) hereChain.then(() => api("stop", {})).catch(() => {});
   try { await api("stop", {}); toast("Stopped"); } catch (_) { toast("Could not reach the laptop"); }
 };
 
@@ -726,7 +742,8 @@ function draw() {
   if (tracing) { drawTracing(view, off); updateHint(); return; }
 
   // The middle of the screen
-  ctx.strokeStyle = ar ? "#8a2a22" : "#6a2018"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(W / 2, H / 2, 26, 0, 7);
+  const following = ar && hereHold?.tracking;
+  ctx.strokeStyle = following ? "#ff6a55" : ar ? "#8a2a22" : "#6a2018"; ctx.lineWidth = following ? 2.5 : 1; ctx.beginPath(); ctx.arc(W / 2, H / 2, 26, 0, 7);
   if (ar) { ctx.moveTo(W / 2 - 36, H / 2); ctx.lineTo(W / 2 - 30, H / 2); ctx.moveTo(W / 2 + 30, H / 2); ctx.lineTo(W / 2 + 36, H / 2);
     ctx.moveTo(W / 2, H / 2 - 36); ctx.lineTo(W / 2, H / 2 - 30); ctx.moveTo(W / 2, H / 2 + 30); ctx.lineTo(W / 2, H / 2 + 36); }
   ctx.stroke();
@@ -1342,6 +1359,7 @@ function setFindAr(on) {
   S.findAr = on;
   localStorage.setItem("cmFindAr", on ? "1" : "0");
   S.arLock = null; S.arAim = null; arKey = null;
+  if (!on) endHere(true, true);
   $("v-find").classList.toggle("ar", on);
   $("pointBtn").classList.toggle("on", on);
   $("pointBtn").textContent = on ? "List" : "Point";
@@ -1355,7 +1373,7 @@ $("pointBtn").onclick = () => setFindAr(!S.findAr);
 /** Puts the sky chart in the tab that shows it: Find when pointing to find, else Align. */
 function placeSky() {
   const ar = arOn();
-  const home = ar ? $("v-find") : $("v-align"), before = ar ? $("arPanel") : $("panel");
+  const home = ar ? $("v-find") : $("v-align"), before = ar ? $("arHere") : $("panel");
   if ($("skywrap").parentNode !== home || $("skywrap").nextElementSibling !== before) home.insertBefore($("skywrap"), before);
   document.body.classList.toggle("ar", ar);
   updateScale();
@@ -1415,6 +1433,8 @@ function renderArPanel(o) {
     $("arLineUp").onclick = lineUpOnTelescope;
     $("arFov")?.addEventListener("input", e => { S.camFov = +e.target.value; localStorage.setItem("cmCamFov", String(S.camFov)); updateScale(); });
   }
+  const here = $("hereBtn");
+  if (here.disabled !== !canGoto) { here.disabled = !canGoto; if (!canGoto) endHere(true, true); }
   // Held or not changes without rebuilding the card, so a tap on its buttons is never lost to a rebuild.
   const held = !!o && S.arLock === o.id;
   const lock = $("arLock");
@@ -1440,6 +1460,79 @@ async function arGoto(id) {
   } catch (_) { fail(); }
   pollState();
 }
+
+// --- GoTo here: send the telescope where the middle of the screen points, star or not ------------
+// A tap sends it there to stay. Holding keeps sending where the phone points, five times a second, so
+// the telescope follows a boat or a car as you keep the ring on it; letting go leaves it where you point.
+const HERE_HOLD_MS = 350, HERE_EVERY_MS = 200;
+
+/** Where the middle of the screen points: true altitude and azimuth as the phone sees them. */
+function aimNow() {
+  const v = currentView().look;
+  const off = S.sensor === "drag" ? 0 : S.offset;
+  return { alt: Math.asin(Math.max(-1, Math.min(1, v[2]))) / deg, az: norm360(Math.atan2(v[0], v[1]) / deg + off) };
+}
+
+function sendAim(track) {
+  const a = aimNow();
+  hereChain = hereChain.then(() => api("aim", { alt: a.alt, az: a.az, track }))
+    .catch(() => ({ ok: false, message: "Could not reach the laptop" }));
+  return hereChain;
+}
+
+function startHereFollowing() {
+  const h = hereHold;
+  if (!h) return;
+  h.tracking = true;
+  $("hereBtn").textContent = "Following…";
+  navigator.vibrate?.(20);
+  let first = true;
+  const tick = async () => {
+    if (hereHold !== h || h.busy) return;
+    h.busy = true;
+    const r = await sendAim(true);
+    h.busy = false;
+    if (hereHold !== h) return;
+    if (!r.ok && r.message && r.message !== h.lastError) toast(r.message); // say each problem once, not five times a second
+    else if (r.ok && first && r.message) toast(r.message);
+    if (r.ok) first = false;
+    h.lastError = r.ok ? null : r.message;
+  };
+  tick();
+  h.interval = setInterval(tick, HERE_EVERY_MS);
+}
+
+/**
+ * The button is let go (or the press is lost): a short tap sends the telescope there; after a hold it
+ * stays where the phone points now. <silent> sends nothing (STOP, the page hidden): the telescope
+ * coasts on for a moment and then holds still by itself.
+ */
+function endHere(cancelled, silent) {
+  const h = hereHold;
+  if (!h) return;
+  hereHold = null;
+  clearTimeout(h.timer); clearInterval(h.interval);
+  $("hereBtn").classList.remove("held");
+  $("hereBtn").textContent = "GoTo here";
+  if (silent || cancelled && !h.tracking) return;
+  sendAim(false).then(r => {
+    if (r.message) toast(r.message);
+    if (r.ok) navigator.vibrate?.(20);
+    pollState();
+  });
+}
+
+$("hereBtn").addEventListener("pointerdown", e => {
+  if ($("hereBtn").disabled || hereHold) return;
+  e.preventDefault();
+  try { $("hereBtn").setPointerCapture(e.pointerId); } catch (_) {}
+  $("hereBtn").classList.add("held");
+  hereHold = { tracking: false, busy: false, lastError: null };
+  hereHold.timer = setTimeout(startHereFollowing, HERE_HOLD_MS);
+});
+$("hereBtn").addEventListener("pointerup", () => endHere(false));
+$("hereBtn").addEventListener("pointercancel", () => endHere(true));
+$("hereBtn").addEventListener("contextmenu", e => e.preventDefault());
 
 /** The phone is held along the telescope's tube: turn the chart so it matches where the (aligned) telescope points. */
 function lineUpOnTelescope() {

@@ -66,6 +66,14 @@ public interface IPhoneBridge
     Task<PhoneResult> SyncAsync(string id);
 
     /// <summary>
+    /// GoTo where the phone points (apparent altitude and azimuth, degrees), whether or not anything is
+    /// there. <paramref name="track"/>: one of a stream of updates while GoTo here is held, to follow
+    /// something moving; false sends the telescope there to stay.
+    /// </summary>
+    Task<PhoneResult> AimAsync(double altDeg, double azDeg, bool track) =>
+        Task.FromResult(new PhoneResult(false, "This telescope can't GoTo where the phone points."));
+
+    /// <summary>
     /// The skyline traced with the phone: one altitude per degree of azimuth from north, null where not
     /// traced. It replaces the saved skyline for the observing location.
     /// </summary>

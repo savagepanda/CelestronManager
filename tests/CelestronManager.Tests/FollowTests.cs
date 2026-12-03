@@ -78,6 +78,14 @@ public class FollowPlannerTests
         Assert.Equal(expected, FollowPlanner.IssueAt(new LookAngles(alt, 100, 10), 0.5, Limits));
 
     [Fact]
+    public void SomethingOnTheGround_CanBeBelowTheHorizon()
+    {
+        var ground = Limits with { MinAltDeg = -10, BelowHorizonOk = true };
+        Assert.Equal(FollowIssue.None, FollowPlanner.IssueAt(new LookAngles(-3, 100, double.NaN), 0.5, ground));
+        Assert.Equal(FollowIssue.TooLow, FollowPlanner.IssueAt(new LookAngles(-12, 100, double.NaN), 0.5, ground));
+    }
+
+    [Fact]
     public void TheSkyline_BlocksLowParts()
     {
         var alts = Enumerable.Repeat<double?>(null, 360).ToArray();
@@ -199,6 +207,38 @@ public class FollowIntegrationTests
     }
 
     [Fact]
+    public async Task Aux_FollowsWhereThePhonePoints_BelowTheHorizonToo()
+    {
+        var (sim, mount, hidden) = await AlignedMountAsync();
+        await using var _ = sim;
+        await using var __ = mount;
+        PointAt(sim, hidden, 3, 175);
+
+        // A tap on a boat just below the horizon: the telescope goes there and stays.
+        var target = new PointedTarget();
+        target.Update(new HorizontalCoordinates(-1, 180), false, DateTime.UtcNow);
+        await mount.StartFollowingAsync(target, new FollowLimits(3.0, -10, 85, null, BelowHorizonOk: true));
+        await WaitForPhaseAsync(mount.Follower!, FollowPhase.Following, 20);
+        await Task.Delay(2500);
+        Assert.True(Error(sim, hidden, target) < 0.05, mount.Follower!.Status.Text);
+        Assert.DoesNotContain("km away", mount.Follower.Status.Text);
+
+        // Holding GoTo here as the boat moves off at 0.3°/s: the telescope keeps up with it.
+        var start = DateTime.UtcNow;
+        HorizontalCoordinates BoatAt(DateTime utc) => new(-1, 180 + 0.3 * (utc - start).TotalSeconds);
+        while (DateTime.UtcNow - start < TimeSpan.FromSeconds(4))
+        {
+            target.Update(BoatAt(DateTime.UtcNow), true, DateTime.UtcNow);
+            await Task.Delay(200);
+        }
+        var boat = BoatAt(DateTime.UtcNow);
+        var (wantAz, wantAlt) = hidden.SkyToMotor(Apparent(boat));
+        double behind = AngularSeparation(sim.GetMotorDegrees(MountAxis.Azimuth), sim.GetMotorDegrees(MountAxis.Altitude), wantAz, wantAlt);
+        Assert.True(behind < 0.15, $"{behind:0.00}° behind the boat; {mount.Follower.Status.Text}");
+        Assert.True(mount.Follower.IsRunning);
+    }
+
+    [Fact]
     public async Task Aux_EndsWhenTheTargetSets()
     {
         var (sim, mount, hidden) = await AlignedMountAsync();
@@ -238,5 +278,52 @@ public class FollowIntegrationTests
         Assert.NotNull(mount.FollowUnsupportedReason);
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             mount.StartFollowingAsync(new CrossingTarget(DateTime.UtcNow, 40, 0.5), new FollowLimits(3, 10, 85)));
+    }
+}
+
+public class PointedTargetTests
+{
+    private static readonly DateTime T0 = new(2026, 12, 2, 21, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public void ATap_StaysPut()
+    {
+        var p = new PointedTarget();
+        p.Update(new HorizontalCoordinates(-1.5, 120), false, T0);
+        var look = p.LookAt(T0.AddMinutes(5))!.Value;
+        Assert.Equal(-1.5, look.AltDeg, 6);
+        Assert.Equal(120, look.AzDeg, 6);
+        Assert.True(p.IsLive);
+    }
+
+    [Fact]
+    public void Holding_WorksOutTheSpeed_CoastsOn_ThenStops()
+    {
+        // A boat crossing at 0.2°/s, the phone shaking by ±0.05° in the hand, five updates a second.
+        var p = new PointedTarget();
+        var rng = new Random(1);
+        DateTime t = T0;
+        for (int i = 0; i <= 15; i++)
+        {
+            t = T0.AddSeconds(i * 0.2);
+            double shake() => (rng.NextDouble() - 0.5) * 0.1;
+            p.Update(new HorizontalCoordinates(0.5 + shake(), 359.8 + 0.2 * i * 0.2 + shake()), true, t);
+        }
+        var (altRate, azRate) = p.Rate;
+        Assert.InRange(azRate, 0.12, 0.28);
+        Assert.InRange(altRate, -0.08, 0.08);
+        // Past north without a jump: the boat is at 0.4° now.
+        var now = p.LookAt(t)!.Value;
+        Assert.InRange(Normalize180(now.AzDeg - 0.4), -0.1, 0.1);
+        // It moves on for a moment after the last update, then holds still.
+        var later = p.LookAt(t.AddSeconds(1))!.Value;
+        Assert.InRange(Normalize180(later.AzDeg - now.AzDeg), 0.1, 0.3);
+        var stopped = p.LookAt(t.AddSeconds(PointedTarget.CoastSeconds))!.Value;
+        Assert.Equal(stopped.AzDeg, p.LookAt(t.AddSeconds(30))!.Value.AzDeg, 9);
+
+        // Letting go: it stays where the phone points then.
+        p.Update(new HorizontalCoordinates(0.6, 1), false, t.AddSeconds(0.1));
+        Assert.Equal(1, p.LookAt(t.AddSeconds(10))!.Value.AzDeg, 6);
+        Assert.Equal((0.0, 0.0), p.Rate);
     }
 }

@@ -10,6 +10,22 @@ public class AstronomyTests
     private static double Hms(double h, double m, double s) => h + m / 60 + s / 3600;
     private static double Dms(double d, double m, double s) => Math.Sign(d) * (Math.Abs(d) + m / 60 + s / 3600);
 
+    [Theory]
+    [InlineData(-5)]
+    [InlineData(-1.2)]
+    [InlineData(-1)]
+    [InlineData(-0.5)]
+    [InlineData(0)]
+    [InlineData(0.3)]
+    [InlineData(10)]
+    [InlineData(60)]
+    public void Refraction_IsUndoneByTrueAltitude(double apparentAlt)
+    {
+        double trueAlt = Transforms.TrueAltitudeDeg(apparentAlt);
+        Assert.Equal(apparentAlt, trueAlt + Transforms.RefractionDeg(trueAlt), 4);
+        Assert.True(trueAlt <= apparentAlt);
+    }
+
     [Fact]
     public void JulianDate_J2000()
     {

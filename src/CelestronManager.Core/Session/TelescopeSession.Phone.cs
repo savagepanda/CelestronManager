@@ -3,6 +3,7 @@ using CelestronManager.Core.Astronomy;
 using CelestronManager.Core.Catalog;
 using CelestronManager.Core.Mount;
 using CelestronManager.Core.Phone;
+using CelestronManager.Core.Tracking;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -201,6 +202,88 @@ public partial class TelescopeSession
             AddLog($"Phone: slewing to {obj.DisplayName}...");
             string skyline = SkylineNote(hz);
             return new(true, skyline.Length > 0 ? $"Slewing to {obj.Name}. It is {skyline}." : $"Slewing to {obj.Name}...");
+        }
+        catch (InvalidOperationException ex)
+        {
+            AddLog(ex.Message, isError: true);
+            return new(false, ex.Message);
+        }
+        catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or IOException)
+        {
+            AddLog($"The telescope did not respond: {ex.Message}", isError: true);
+            return new(false, "The telescope did not respond.");
+        }
+    }
+
+    // --- GoTo where the phone points ---------------------------------------------------------------
+
+    /// <summary>
+    /// The lowest the phone can send the telescope. The user can see what they point at, so the skyline
+    /// and the lowest GoTo altitude (there to keep the tube off trees and roofs) don't apply; and a boat
+    /// or a car seen from higher up is a little below the horizon.
+    /// </summary>
+    public const double PointedMinAltDeg = -10;
+
+    private PointedTarget? _pointed;
+    private DateTime _pointedGotoUtc;
+    private HorizontalCoordinates? _pointedGoto;
+
+    /// <summary>
+    /// GoTo where the phone points, whether or not anything is catalogued there. <paramref name="track"/>:
+    /// one of a stream of updates while GoTo here is held, so the telescope follows something moving
+    /// (with direct motor control) or is sent to it again as it moves (with a hand controller).
+    /// </summary>
+    internal async Task<PhoneResult> PhoneAimAsync(double altDeg, double azDeg, bool track)
+    {
+        if (_mount is not { } mount) return new(false, "The laptop isn't connected to the telescope.");
+        bool aligned = mount is AuxMount aux ? aux.Alignment.IsAligned : _lastStatus?.IsAligned ?? false;
+        if (!aligned) return new(false, "Align the telescope on a star first (Align tab), so it knows where it points.");
+        var now = DateTime.UtcNow;
+        var apparent = new HorizontalCoordinates(altDeg, AstroMath.Normalize360(azDeg));
+        if (apparent.AltDeg < PointedMinAltDeg) return new(false, $"That is {-apparent.AltDeg:0}° below the horizon: too low to point the telescope at.");
+        if (apparent.AltDeg > MaxGotoAltitude) return new(false, $"That is above the GoTo limit of {MaxGotoAltitude:0}° (too close to overhead).");
+        bool followingPoint = mount.Follower is { IsRunning: true } f && _pointed is not null && ReferenceEquals(f.Target, _pointed);
+        var sun = new SolarSystemObject(SolarSystemBody.Sun).GetHorizontal(now, Site);
+        if (sun.AltDeg > -1 && apparent.SeparationTo(sun) < 20)
+        {
+            if (followingPoint) await StopFollowingAsync();
+            return new(false, "That is too close to the Sun: the telescope won't point there.");
+        }
+        var hz = apparent with { AltDeg = Transforms.TrueAltitudeDeg(apparent.AltDeg) };
+
+        try
+        {
+            if (mount.FollowUnsupportedReason is null)
+            {
+                // Move the spot being followed, unless it is a tap far from it (then a fast slew gets there sooner).
+                if (followingPoint && (track || _pointed!.LookAt(now) is { } was && was.Horizontal.SeparationTo(hz) < 5))
+                {
+                    _pointed!.Update(hz, track, now);
+                    return new(true, track ? "" : "The telescope stays there.");
+                }
+                var target = new PointedTarget();
+                target.Update(hz, track, now);
+                var limits = FollowLimits with { MinAltDeg = PointedMinAltDeg, Skyline = null, BelowHorizonOk = true };
+                await mount.StartFollowingAsync(target, limits);
+                _pointed = target;
+                UpdateFollowState();
+                AddLog($"Phone: slewing to where the phone points (alt {apparent.AltDeg:0.0}°, az {apparent.AzDeg:0.0}°).");
+                return new(true, track
+                    ? "Slewing there, then following where you point. Let go to stop."
+                    : "Slewing there. The telescope stays on that spot until you GoTo something else or press STOP.");
+            }
+
+            // A hand controller can't be driven smoothly: GoTo the spot, and again as it moves (at most every 1.5 s).
+            if (track && _pointedGoto is { } last && (now - _pointedGotoUtc < TimeSpan.FromSeconds(1.5) || last.SeparationTo(hz) < 0.2))
+                return new(true, "");
+            await mount.GotoAsync(Transforms.ToEquatorial(hz, Site, now), Timeout(10));
+            bool first = !track || _pointedGoto is null;
+            _pointedGoto = track ? hz : null;
+            _pointedGotoUtc = now;
+            if (!first) return new(true, "");
+            AddLog($"Phone: slewing to where the phone points (alt {apparent.AltDeg:0.0}°, az {apparent.AzDeg:0.0}°).");
+            return new(true, (track ? "Slewing there, and again each time you point somewhere new. " : "Slewing there. ") +
+                "The telescope then tracks the stars, so something on the ground slowly drifts away: turn tracking off on the Scope tab to stay on it.");
         }
         catch (InvalidOperationException ex)
         {

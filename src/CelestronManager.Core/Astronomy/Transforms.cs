@@ -92,11 +92,23 @@ public static class Transforms
         return new EquatorialCoordinates(newRa / 15.0, newDec);
     }
 
-    /// <summary>Approximate atmospheric refraction (Bennett), degrees to add to the true altitude.</summary>
+    /// <summary>
+    /// Approximate atmospheric refraction (Bennett), degrees to add to the true altitude. Below -1° (things
+    /// on the ground seen from higher up) it stays at its value there, so the apparent altitude never jumps
+    /// and <see cref="TrueAltitudeDeg"/> can undo it.
+    /// </summary>
     public static double RefractionDeg(double trueAltDeg)
     {
-        if (trueAltDeg < -1.0) return 0;
+        trueAltDeg = Math.Max(trueAltDeg, -1.0);
         double r = 1.02 / TanD(trueAltDeg + 10.3 / (trueAltDeg + 5.11)); // arcminutes
         return r / 60.0;
+    }
+
+    /// <summary>The true altitude of something seen at <paramref name="apparentAltDeg"/>: undoes <see cref="RefractionDeg"/>.</summary>
+    public static double TrueAltitudeDeg(double apparentAltDeg)
+    {
+        double trueAlt = apparentAltDeg;
+        for (int i = 0; i < 6; i++) trueAlt = apparentAltDeg - RefractionDeg(trueAlt);
+        return trueAlt;
     }
 }

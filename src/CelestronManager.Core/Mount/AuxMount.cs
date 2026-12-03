@@ -435,12 +435,8 @@ public sealed class AuxMount : IMount
     private static HorizontalCoordinates AddRefraction(HorizontalCoordinates hz) =>
         hz with { AltDeg = hz.AltDeg + Transforms.RefractionDeg(hz.AltDeg) };
 
-    private static HorizontalCoordinates RemoveRefraction(HorizontalCoordinates apparent)
-    {
-        double trueAlt = apparent.AltDeg;
-        for (int i = 0; i < 3; i++) trueAlt = apparent.AltDeg - Transforms.RefractionDeg(trueAlt);
-        return apparent with { AltDeg = trueAlt };
-    }
+    private static HorizontalCoordinates RemoveRefraction(HorizontalCoordinates apparent) =>
+        apparent with { AltDeg = Transforms.TrueAltitudeDeg(apparent.AltDeg) };
 
     // --- request / response -----------------------------------------------------------------
 
