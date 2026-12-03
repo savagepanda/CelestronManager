@@ -859,7 +859,22 @@ class SkyView {
     ctx.fill();
   }
 
-  /** The skyline as a dark silhouette: along its top, then back along a line just below the horizon (which the 3D ground covers). */
+  /** Diagonal hatching for the skyline, made once. */
+  skylineHatch(ctx) {
+    if (!this._hatch) {
+      const n = 9, c = document.createElement("canvas");
+      c.width = c.height = n;
+      const g = c.getContext("2d");
+      g.strokeStyle = "rgba(230,170,90,.32)"; g.lineWidth = 1.2;
+      g.beginPath();
+      for (const o of [-n, 0, n]) { g.moveTo(o, n); g.lineTo(o + n, 0); }
+      g.stroke();
+      this._hatch = ctx.createPattern(c, "repeat");
+    }
+    return this._hatch;
+  }
+
+  /** The skyline as a hatched silhouette with a bright edge: along its top, then back along a line just below the horizon (which the 3D ground covers). */
   skyline(ctx, sky) {
     const at = az => {
       az = norm360(az);
@@ -868,14 +883,18 @@ class SkyView {
     };
     const limit = (this.w + this.h) * 20;
     const proj = (alt, az) => { const p = this.cam.project(sceneAltAz(alt, az)); return p && Math.abs(p[0]) < limit && Math.abs(p[1]) < limit ? p : null; };
-    ctx.fillStyle = rgba([sky[0] * .25 + 4, sky[1] * .25 + 7, sky[2] * .22 + 5]);
-    ctx.strokeStyle = rgba([Math.min(255, sky[0] * .5 + 18), Math.min(255, sky[1] * .5 + 24), Math.min(255, sky[2] * .45 + 20)]);
-    ctx.lineWidth = 1;
+    const dark = rgba([sky[0] * .25 + 4, sky[1] * .25 + 7, sky[2] * .22 + 5]), hatch = this.skylineHatch(ctx);
+    ctx.save();
+    ctx.lineJoin = "round";
     let top = [], bottom = [];
     const flush = () => {
       if (top.length >= 2) {
-        ctx.beginPath(); top.forEach(p => ctx.lineTo(p[0], p[1])); bottom.slice().reverse().forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); top.forEach(p => ctx.lineTo(p[0], p[1])); ctx.stroke();
+        ctx.beginPath(); top.forEach(p => ctx.lineTo(p[0], p[1])); bottom.slice().reverse().forEach(p => ctx.lineTo(p[0], p[1])); ctx.closePath();
+        ctx.fillStyle = dark; ctx.fill();
+        ctx.fillStyle = hatch; ctx.fill();
+        ctx.beginPath(); top.forEach(p => ctx.lineTo(p[0], p[1]));
+        ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 4; ctx.stroke();
+        ctx.strokeStyle = "rgba(240,180,95,.95)"; ctx.lineWidth = 1.8; ctx.stroke();
       }
       top = []; bottom = [];
     };
@@ -884,6 +903,7 @@ class SkyView {
       if (t && b) { top.push(t); bottom.push(b); } else flush();
     }
     flush();
+    ctx.restore();
   }
 
   dso(ctx, kind, x, y, r) {
