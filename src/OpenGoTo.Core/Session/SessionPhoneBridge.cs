@@ -61,6 +61,27 @@ public sealed class SessionPhoneBridge : IPhoneBridge, IPhoneEvents, IDisposable
     public Task<PhoneDarkness?> GetDarknessAsync() => OnUi<PhoneDarkness?>(vm.PhoneDarkness);
     public Task<PhoneResult> StarCountAsync(double faintestSeen, double altDeg, double azDeg) => OnUi(() => vm.PhoneStarCount(faintestSeen, altDeg, azDeg));
     public Task<PhoneResult> UseAtlasSkyAsync() => OnUi(vm.PhoneUseAtlasSky);
+
+    public async Task<PhoneCameraSky> CameraSkyAsync(DarkSky.SkyCapture capture)
+    {
+        var (site, folder) = await OnUi(() => (vm.Site, vm.SkyCaptureFolder));
+        var reading = await Task.Run(() =>
+        {
+            DarkSky.CameraSkyReading r;
+            try { r = DarkSky.CameraSkyMeter.Measure(capture, site); }
+            catch (Exception e) when (e is ArgumentException or InvalidOperationException or IndexOutOfRangeException)
+            {
+                r = new DarkSky.CameraSkyReading { Problem = "The picture couldn't be measured: " + e.Message };
+            }
+            string? saved = null;
+            try { if (folder is not null) saved = Path.Combine(folder, DarkSky.SkyCaptureStore.Save(capture, r, folder)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return (Reading: r, Saved: saved);
+        });
+        return await OnUi(() => vm.PhoneCameraSky(reading.Reading, reading.Saved));
+    }
+
+    public Task<PhoneResult> UseCameraSkyAsync() => OnUi(vm.PhoneUseCameraSky);
     public Task<PhoneWeather> GetWeatherAsync(bool refresh) => OnUi(() => vm.PhoneWeatherAsync(refresh));
     public Task<PhoneSatellites> GetSatellitesAsync() => OnUi(() => vm.PhoneSatellites());
     public Task<PhoneAlignment> GetAlignmentAsync() => OnUi(vm.PhoneAlignment);

@@ -55,8 +55,8 @@ public sealed record DarknessChart(string Field, string Where, double AltDeg, do
 /// Estimates how dark the sky is by counting stars, the way the Globe at Night project does: a chart of a
 /// well-known star field high in the sky is drawn several times, each showing stars down to a fainter
 /// magnitude; the observer picks the faintest one that still matches what they see. That magnitude, the
-/// faintest star the eye sees, gives the sky's brightness (and so its Bortle class). It needs no camera
-/// calibration, which a phone's camera seen through a web page cannot offer.
+/// faintest star the eye sees, gives the sky's brightness (and so its Bortle class). It needs nothing but
+/// the observer's eyes; <see cref="CameraSkyMeter"/> measures with the phone's camera instead.
 /// </summary>
 public static class DarknessTest
 {
@@ -139,18 +139,6 @@ public static class DarknessTest
     public static double SqmFromCount(double faintestSeen, HorizontalCoordinates field, ObserverLocation site, DateTime utc)
     {
         double overhead = faintestSeen + SkyBrightness.ExtinctionPerAirmass * (SkyBrightness.Airmass(field.AltDeg) - 1);
-        double measured = SkyBrightness.SqmFromNakedEyeLimit(overhead);
-
-        var now = SkyConditions.At(new SiteSky(SkyBrightness.NaturalSqm, SkySource.Assumed), site, utc);
-        double extra = 0;
-        if (now.SunAltDeg <= -12)
-        {
-            extra += SkyBrightness.TwilightMcd(now.SunAltDeg);
-            double separation = AstroMath.AngularSeparation(now.Moon.AzDeg, now.Moon.AltDeg, field.AzDeg, field.AltDeg);
-            extra += SkyBrightness.MoonMcd(now.Moon.AltDeg, now.MoonIlluminated, separation, field.AltDeg);
-        }
-        // What is left once moonlight and twilight are taken out, but never darker than a natural sky.
-        double moonless = Math.Max(SkyBrightness.SqmToMcd(measured) - extra, SkyBrightness.NaturalMcd);
-        return Math.Round(SkyBrightness.McdToSqm(moonless), 2);
+        return SkyConditions.MoonlessSqm(SkyBrightness.SqmFromNakedEyeLimit(overhead), field, site, utc);
     }
 }

@@ -189,13 +189,14 @@
 </article>
 
 <!-- ============================================================================================ -->
-<article id="dark-sky" data-keywords="dark sky light pollution bortle sqm sky quality meter magnitude limit faintest star count stars atlas moon">
+<article id="dark-sky" data-keywords="dark sky light pollution bortle sqm sky quality meter magnitude limit faintest star count stars atlas moon camera measure">
   <h2>How dark your sky is</h2>
   <p class="summary">Light pollution decides what you can see. OpenGoTo knows it for your location, and you can measure your own.</p>
   <p>The app has the World Atlas of Artificial Night Sky Brightness built in, so it knows how much artificial light brightens the sky wherever you set your location (as far south as 60°S). Settings shows it as a <b>Bortle class</b> (1 is a pristine dark site, 5 a suburb, 9 a city centre), a <b>Sky Quality Meter</b> reading (SQM, in magnitudes per square arcsecond: 22 is pristine, 17 a city centre) and the faintest stars you can expect by eye and in your telescope.</p>
   <ul>
     <li>If you know better (your own SQM reading, or a dark corner of a bright town), type a Bortle class or an SQM reading under <b>Sky darkness</b> in Settings. <b>Use the atlas</b> goes back. A value set by hand applies within 10 km of where you set it, so a trip to a dark site uses the atlas there.</li>
     <li>On the phone, <b>Settings → Count stars</b> measures your sky. It picks a well-known star field high up (the Big Dipper, Orion, Cygnus...) and shows it as charts with fainter and fainter stars. Pick the chart that matches what you see: the faintest stars you can still make out give the sky's brightness. Do it when it is fully dark, after 15–20 minutes away from lights; if the Moon is up, its light is allowed for.</li>
+    <li><b>Settings → Measure with camera</b> (experimental) measures it with the phone's camera instead. Press Start, then lay the phone screen down on a car roof, a table or the ground so the camera looks straight up (or hold it very still, pointing high). After 5 seconds it averages about 10 seconds of video and buzzes when done. The laptop recognises the stars in the picture and compares the sky's glow with their light, so the camera needs no calibration. It needs a clear sky with a few bright stars in view and no Moon in the picture. <b>Use this reading</b> takes it as your sky. A sky darker than the camera can see gives only "at least" a value; count stars there instead. Phone video is processed in ways a web page can't turn off, so treat the result as a good estimate rather than a meter reading. The last 30 pictures are kept in a <code>sky-captures</code> folder next to the telescope's settings, to help tune this.</li>
   </ul>
   <p>The ratings in <a href="#tonight">Tonight</a> add the Moon and twilight to this, at each object's place in the sky.</p>
 </article>

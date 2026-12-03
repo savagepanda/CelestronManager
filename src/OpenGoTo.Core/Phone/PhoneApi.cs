@@ -28,6 +28,7 @@ namespace OpenGoTo.Core.Phone;
 public sealed class PhoneApi : IAsyncDisposable
 {
     private const string ItemKey = "OpenGoTo.PhoneApi";
+    private const long MaxCaptureBytes = 5L * DarkSky.SkyCapture.MaxPixels + (1 << 20);
     private readonly byte[] _key;
     private readonly Lock _gate = new();
     private readonly Dictionary<MountAxis, (int Direction, long Stamp)> _held = [];
@@ -136,6 +137,25 @@ public sealed class PhoneApi : IAsyncDisposable
             await Of(c).Bridge.GetDarknessAsync() is { } d ? Results.Ok(d) : Results.NotFound());
         api.MapPost("/darkness", (HttpContext c, StarCountRequest req) => Of(c).Bridge.StarCountAsync(req.Faintest, req.AltDeg, req.AzDeg));
         api.MapPost("/darkness/atlas", Handler(c => Of(c).Bridge.UseAtlasSkyAsync()));
+        // A picture of the sky from the phone's camera, in SkyCapture's binary layout.
+        api.MapPost("/darkness/camera", async (HttpContext c, CancellationToken token) =>
+        {
+            if (c.Request.ContentLength is > MaxCaptureBytes) return Results.BadRequest(new PhoneResult(false, "That picture is too big."));
+            using var body = new MemoryStream();
+            var buffer = new byte[81920];
+            int read;
+            while ((read = await c.Request.Body.ReadAsync(buffer, token)) > 0)
+            {
+                if (body.Length + read > MaxCaptureBytes) return Results.BadRequest(new PhoneResult(false, "That picture is too big."));
+                body.Write(buffer, 0, read);
+            }
+            DarkSky.SkyCapture capture;
+            try { capture = DarkSky.SkyCapture.Parse(body.GetBuffer().AsSpan(0, (int)body.Length)); }
+            catch (InvalidDataException e) { return Results.BadRequest(new PhoneResult(false, "That picture couldn't be read: " + e.Message)); }
+            // The phone's clock may be off; the server's says when the sky looked like this.
+            return Results.Ok(await Of(c).Bridge.CameraSkyAsync(capture.With(capture.Info with { Utc = DateTime.UtcNow })));
+        });
+        api.MapPost("/darkness/camera/use", Handler(c => Of(c).Bridge.UseCameraSkyAsync()));
         api.MapGet("/weather", Handler(c => Of(c).Bridge.GetWeatherAsync(false)));
         api.MapGet("/satellites", Handler(c => Of(c).Bridge.GetSatellitesAsync()));
         api.MapPost("/weather/refresh", Handler(c => Of(c).Bridge.GetWeatherAsync(true)));

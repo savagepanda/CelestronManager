@@ -98,6 +98,13 @@ public interface IPhoneBridge
     Task<PhoneResult> StarCountAsync(double faintestSeen, double altDeg, double azDeg) =>
         Task.FromResult(new PhoneResult(false, "This app can't take a star count."));
 
+    /// <summary>Measures the sky's darkness from a picture of it taken with the phone's camera.</summary>
+    Task<PhoneCameraSky> CameraSkyAsync(DarkSky.SkyCapture capture) =>
+        Task.FromResult(new PhoneCameraSky(false, "This app can't measure the sky with a camera.", null, null, false, ""));
+
+    /// <summary>Takes the last camera reading as the site's sky.</summary>
+    Task<PhoneResult> UseCameraSkyAsync() => Task.FromResult(new PhoneResult(false, "This app can't measure the sky with a camera."));
+
     /// <summary>Goes back to the light-pollution atlas for the sky's darkness.</summary>
     Task<PhoneResult> UseAtlasSkyAsync() => Task.FromResult(new PhoneResult(false, "This app has no light-pollution atlas."));
 

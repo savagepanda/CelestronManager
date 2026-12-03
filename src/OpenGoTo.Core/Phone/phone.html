@@ -139,6 +139,9 @@
   #darkness { position: fixed; inset: 0; background: #000; z-index: 25; display: flex; flex-direction: column; padding: 12px 12px calc(env(safe-area-inset-bottom) + 12px); gap: 6px; }
   #darkness canvas { flex: 1; min-height: 0; width: 100%; touch-action: none; }
   #darkness .lvl { text-align: center; font-size: 14px; color: var(--bright); font-variant-numeric: tabular-nums; }
+  #camsky { position: fixed; inset: 0; background: #000; z-index: 25; display: flex; flex-direction: column; padding: 12px 12px calc(env(safe-area-inset-bottom) + 12px); gap: 8px; }
+  #camsky video { flex: 1; min-height: 0; width: 100%; object-fit: contain; opacity: .55; }
+  #camsky .lvl { text-align: center; font-size: 15px; color: var(--bright); font-variant-numeric: tabular-nums; }
   #toast { position: fixed; left: 50%; bottom: 40%; transform: translateX(-50%); background: var(--sel-bg); border: 1px solid var(--dim); border-radius: 8px; padding: 8px 14px; font-size: 14px; display: none; z-index: 30; max-width: 85vw; text-align: center; }
 </style>
 </head>
@@ -1756,8 +1759,9 @@ PAGES.settings = {
       <div class="card" style="margin-top:12px">
         <h3>Sky darkness</h3>
         <p id="skyText" class="small">Loading…</p>
-        <div class="row"><button class="primary" id="stCount">Count stars</button><button id="stAtlas" style="display:none">Use the atlas</button></div>
-        <p class="small">Tonight rates what your telescope will show from how dark your sky is. It starts from a light-pollution atlas; counting stars on a chart of the sky measures your own sky (your trees, your neighbours' lights).</p>
+        <div class="row"><button class="primary" id="stCount">Count stars</button><button id="stCamera">Measure with camera</button></div>
+        <div class="row"><button id="stAtlas" style="display:none">Use the atlas</button></div>
+        <p class="small">Tonight rates what your telescope will show from how dark your sky is. It starts from a light-pollution atlas; counting stars on a chart of the sky, or measuring with the camera (experimental), measures your own sky (your trees, your neighbours' lights).</p>
       </div>
       <div class="card" style="margin-top:12px">
         <h3>Laptop</h3>
@@ -1773,6 +1777,7 @@ PAGES.settings = {
       </div>`;
     $("stGps").onclick = useGps;
     $("stCount").onclick = () => darknessTest.start();
+    $("stCamera").onclick = () => cameraSky.start();
     $("stAtlas").onclick = async () => {
       try { const r = await api("darkness/atlas", {}); toast(r.message); PAGES.tonight.data = null; this.showSky(); } catch (_) { fail(); }
     };
@@ -1875,6 +1880,160 @@ const darknessTest = {
       toast(r.message);
       if (r.ok) { this.close(); PAGES.tonight.data = null; if (S.tab === "settings") PAGES.settings.showSky(); }
     } catch (_) { fail(); }
+  },
+};
+
+/**
+ * Measures the sky's darkness with the camera (experimental). A few seconds of video are averaged into one
+ * picture of linear light (the green channel, with the video's sRGB curve undone) and sent to the laptop, which
+ * recognises the stars in it and measures the sky's glow against them, so the camera needs no calibration.
+ * Where the browser allows it (Chrome on Android, mostly) the exposure is set by hand, longer than video's own.
+ */
+const cameraSky = {
+  stream: null, cancelled: false,
+  start() {
+    if (!navigator.mediaDevices?.getUserMedia) { toast("This browser can't share the camera."); return; }
+    modal(`<h2>Measure with the camera</h2>
+      <p>The camera watches the sky for about 10 seconds, and the laptop measures the sky's glow against the stars it recognises in the picture. This is experimental.</p>
+      <p>Best: after Start, lay the phone <b>screen down</b> on a car roof, a table or the ground, so the camera looks straight up, away from lights. It waits 5 seconds and buzzes when it's done. Or hold it very still, pointing high.</p>
+      <p class="small">It needs a clear sky with a few bright stars in view and no Moon in the picture. The pictures are kept on the laptop to help tune this.</p>
+      <div class="row"><button class="primary" id="yesBtn">Start</button><button id="noBtn">Cancel</button></div>`);
+    $("noBtn").onclick = closeModal;
+    $("yesBtn").onclick = () => { closeModal(); this.run(); };
+  },
+  status(text, info) { if ($("csStatus")) $("csStatus").textContent = text; if (info !== undefined && $("csInfo")) $("csInfo").textContent = info; },
+  wait(ms) { return new Promise(r => setTimeout(r, ms)); },
+  nextFrame(v) { return new Promise(r => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(() => r()) : requestAnimationFrame(() => r())); },
+  stop() {
+    this.cancelled = true;
+    this.stream?.getTracks().forEach(t => t.stop());
+    this.stream = null;
+    $("camsky")?.remove();
+  },
+  async run() {
+    if (camStream) { S.arCam = false; stopCamera(); }
+    this.cancelled = false;
+    const box = document.createElement("div");
+    box.id = "camsky";
+    box.innerHTML = `<video id="csVideo" playsinline muted></video>
+      <div class="lvl" id="csStatus">Starting the camera…</div><div class="small" id="csInfo"></div>
+      <div class="row"><button id="csCancel">Cancel</button></div>`;
+    document.body.appendChild(box);
+    $("csCancel").onclick = () => this.stop();
+    try {
+      this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    } catch (_) { this.stop(); toast("No camera access: allow the camera for this page."); return; }
+    if (this.cancelled) { this.stop(); return; }
+    const v = $("csVideo");
+    v.srcObject = this.stream;
+    await v.play().catch(() => {});
+    for (let t = 0; t < 30 && !v.videoWidth; t++) await this.wait(100);
+    if (!v.videoWidth) { this.stop(); toast("The camera gave no picture."); return; }
+    const track = this.stream.getVideoTracks()[0];
+    const caps = track.getCapabilities ? track.getCapabilities() : {};
+    const exposureMs = await this.setExposure(track, caps, v);
+    for (let s = 5; s > 0 && !this.cancelled; s--) { this.status(`Lay the phone down, or hold it still: ${s}`, ""); await this.wait(1000); }
+    if (this.cancelled) return;
+    const shot = await this.capture(v, 10000, 120);
+    if (this.cancelled) return;
+    const settings = track.getSettings ? { ...track.getSettings() } : {};
+    delete settings.deviceId; delete settings.groupId;
+    this.stop();
+    navigator.vibrate?.([200, 100, 200]);
+    if (shot.frames < 3) { toast("The camera gave too few frames."); return; }
+    await this.send(shot, { exposureMs, camera: { settings, capabilities: caps } });
+  },
+  /** A manual exposure up to 1/4 s where the browser allows it, shortened until the sky sits low in the picture's range. */
+  async setExposure(track, caps, v) {
+    if (!(caps.exposureMode || []).includes("manual") || !caps.exposureTime) return null;
+    let t = Math.min(caps.exposureTime.max, 2500); // in units of 100 µs
+    const iso = caps.iso ? Math.min(caps.iso.max, Math.max(caps.iso.min, 800)) : null;
+    for (let tries = 0; tries < 5 && !this.cancelled; tries++) {
+      try { await track.applyConstraints({ advanced: [{ exposureMode: "manual", exposureTime: t, ...(iso ? { iso } : {}) }] }); }
+      catch (_) { return null; }
+      await this.wait(Math.max(700, t / 10 * 3));
+      const level = this.skyLevel(v);
+      this.status("Setting the exposure…", `${(t / 10).toFixed(0)} ms, sky at ${level} of 255`);
+      if (level > 80 && t > caps.exposureTime.min) t = Math.max(caps.exposureTime.min, t / 3);
+      else break;
+    }
+    return t / 10;
+  },
+  /** The median green level (0-255) of a small copy of the current frame. */
+  skyLevel(v) {
+    const c = document.createElement("canvas"); c.width = 160; c.height = 90;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(v, 0, 0, 160, 90);
+    const d = g.getImageData(0, 0, 160, 90).data, hist = new Array(256).fill(0);
+    for (let j = 1; j < d.length; j += 4) hist[d[j]]++;
+    let n = 0, i = 0;
+    for (; i < 256; i++) { n += hist[i]; if (n >= 160 * 90 / 2) break; }
+    return i;
+  },
+  /** Averages the video's frames as linear light; counts the frames each pixel was saturated in; notes where the phone pointed. */
+  async capture(v, ms, maxFrames) {
+    const k = Math.min(1, 1920 / Math.max(v.videoWidth, v.videoHeight));
+    const W = Math.round(v.videoWidth * k), H = Math.round(v.videoHeight * k);
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const g = cv.getContext("2d", { willReadFrequently: true });
+    const sum = new Float32Array(W * H), sat = new Uint8Array(W * H), lin = new Float32Array(256);
+    for (let i = 0; i < 256; i++) { const c = i / 255; lin[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }
+    const looks = [], start = performance.now();
+    let frames = 0, last = -1;
+    while (performance.now() - start < ms && frames < maxFrames && !this.cancelled) {
+      await this.nextFrame(v);
+      if (!v.requestVideoFrameCallback && v.currentTime === last) continue; // the same frame again
+      last = v.currentTime;
+      g.drawImage(v, 0, 0, W, H);
+      const d = g.getImageData(0, 0, W, H).data;
+      for (let i = 0, j = 1; i < sum.length; i++, j += 4) { const x = d[j]; sum[i] += lin[x]; if (x >= 250 && sat[i] < 255) sat[i]++; }
+      frames++;
+      if (raw && S.sensor !== "drag") looks.push(currentView());
+      this.status(`Taking the picture: ${Math.max(0, Math.ceil((ms - (performance.now() - start)) / 1000))} s`, `${frames} frames, ${W} × ${H}`);
+    }
+    if (frames) for (let i = 0; i < sum.length; i++) sum[i] /= frames;
+    return { W, H, frames, mean: sum, sat, looks };
+  },
+  /** Where the camera pointed (true altitude and azimuth), how its picture was turned, and how much it moved. */
+  pointing(looks) {
+    if (!looks.length) return {};
+    let look = [0, 0, 0], up = [0, 0, 0];
+    for (const l of looks) { look = add(look, l.look); up = add(up, l.up); }
+    look = unit(look); up = unit(up);
+    const moved = Math.max(...looks.map(l => Math.acos(Math.min(1, dot(l.look, look))) / deg));
+    const alt = Math.asin(look[2]) / deg;
+    let zUp = add([0, 0, 1], scale(look, -look[2]));
+    if (Math.hypot(...zUp) < 1e-3) zUp = add([0, 1, 0], scale(look, -look[1]));
+    zUp = unit(zUp);
+    const zRight = cross(look, zUp);
+    const p = { lookAltDeg: alt, rollDeg: Math.atan2(dot(up, zRight), dot(up, zUp)) / deg, motionDeg: moved };
+    // A compass that only knows relative turns can't say which way is north.
+    if (S.sensor !== "relative") p.lookAzDeg = norm360(Math.atan2(look[0], look[1]) / deg + S.offset);
+    return p;
+  },
+  async send(shot, extra) {
+    const p = this.pointing(shot.looks);
+    const info = { width: shot.W, height: shot.H, frames: shot.frames, fovDeg: S.camFov, browser: navigator.userAgent, ...p, ...extra };
+    const json = new TextEncoder().encode(JSON.stringify(info));
+    const head = new Uint8Array(4);
+    new DataView(head.buffer).setInt32(0, json.length, true);
+    const body = new Blob([head, json, new Uint8Array(shot.mean.buffer), shot.sat]);
+    toast("Measuring the sky on the laptop…");
+    let r;
+    try {
+      const res = await fetch("api/darkness/camera", { method: "POST", headers: { "X-Key": KEY, "Content-Type": "application/octet-stream" }, body, cache: "no-store" });
+      r = await res.json();
+    } catch (_) { fail(); return; }
+    const moved = p.motionDeg > 2 ? `<p class="small">The phone moved about ${p.motionDeg.toFixed(0)}° while the picture was taken; laying it down keeps the stars sharp.</p>` : "";
+    modal(`<h2>${r.ok ? "Camera reading" : "No reading"}</h2>
+      <p>${esc(r.message)}</p>${r.detail ? `<p class="small">${esc(r.detail)}</p>` : ""}${moved}
+      <div class="row">${r.canUse ? `<button class="primary" id="yesBtn">Use this reading</button>` : ""}<button id="noBtn">${r.canUse ? "Not now" : "Close"}</button></div>`);
+    $("noBtn").onclick = closeModal;
+    if (r.canUse) $("yesBtn").onclick = async () => {
+      closeModal();
+      try { const u = await api("darkness/camera/use", {}); toast(u.message); PAGES.tonight.data = null; if (S.tab === "settings") PAGES.settings.showSky(); }
+      catch (_) { fail(); }
+    };
   },
 };
 

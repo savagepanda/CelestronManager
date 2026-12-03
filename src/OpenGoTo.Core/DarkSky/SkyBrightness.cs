@@ -138,6 +138,9 @@ public enum SkySource
 
     /// <summary>Not known (outside the atlas): a suburban sky is assumed.</summary>
     Assumed,
+
+    /// <summary>Measured with the phone's camera against the stars in the picture.</summary>
+    Camera,
 }
 
 /// <summary>The site's sky on a moonless, fully dark night.</summary>
@@ -153,6 +156,7 @@ public sealed record SiteSky(double Sqm, SkySource Source)
             SkySource.Atlas => "from the light-pollution atlas",
             SkySource.Manual => "set by you",
             SkySource.StarCount => "from your star count",
+            SkySource.Camera => "measured with your phone's camera",
             _ => "assumed (no atlas data here)",
         };
 
@@ -204,6 +208,25 @@ public sealed class SkyConditions
         var moon = SolarSystem.Compute(SolarSystemBody.Moon, utc, location);
         var moonHz = Transforms.ToHorizontal(moon.EquatorialOfDate, location, utc);
         return new SkyConditions(site, sunAlt, moonHz, moon.IlluminatedFraction, ratedForDarkness: sunAlt > -12);
+    }
+
+    /// <summary>
+    /// The site's moonless, fully dark sky (mag/arcsec²) from a reading <paramref name="measuredSqm"/> of the sky
+    /// at <paramref name="where"/> now: any moonlight and twilight there are taken out, but it is never darker
+    /// than a natural sky.
+    /// </summary>
+    public static double MoonlessSqm(double measuredSqm, HorizontalCoordinates where, ObserverLocation site, DateTime utc)
+    {
+        var now = At(new SiteSky(SkyBrightness.NaturalSqm, SkySource.Assumed), site, utc);
+        double extra = 0;
+        if (now.SunAltDeg <= -12)
+        {
+            extra += SkyBrightness.TwilightMcd(now.SunAltDeg);
+            double separation = AngularSeparation(now.Moon.AzDeg, now.Moon.AltDeg, where.AzDeg, where.AltDeg);
+            extra += SkyBrightness.MoonMcd(now.Moon.AltDeg, now.MoonIlluminated, separation, where.AltDeg);
+        }
+        double moonless = Math.Max(SkyBrightness.SqmToMcd(measuredSqm) - extra, SkyBrightness.NaturalMcd);
+        return Math.Round(SkyBrightness.McdToSqm(moonless), 2);
     }
 
     /// <summary>The site's sky on a moonless night once it is fully dark.</summary>

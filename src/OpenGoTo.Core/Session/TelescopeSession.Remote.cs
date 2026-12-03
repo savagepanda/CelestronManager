@@ -1,3 +1,4 @@
+using OpenGoTo.Core.DarkSky;
 using System.Globalization;
 using OpenGoTo.Core.Astronomy;
 using OpenGoTo.Core.Mount;
@@ -78,6 +79,43 @@ public partial class TelescopeSession
             return new PhoneResult(false, "That count could not be used.");
         var sky = ApplyStarCount(faintestSeen, new HorizontalCoordinates(altDeg, AstroMath.Normalize360(azDeg)));
         return new PhoneResult(true, $"Your sky: Bortle {sky.Bortle} ({DarkSky.SkyBrightness.BortleName(sky.Bortle)}), SQM {sky.Sqm:0.0}. Tonight now uses it.");
+    }
+
+    /// <summary>What the camera measured, for the phone; keeps a usable reading for <see cref="PhoneUseCameraSky"/>.</summary>
+    internal PhoneCameraSky PhoneCameraSky(CameraSkyReading r, string? savedAs)
+    {
+        string kept = savedAs is null ? "" : $" (picture kept as {savedAs}.bin)";
+        if (!r.Ok || r.SiteSqm is not { } sqm)
+        {
+            _cameraReading = null;
+            AddLog($"Sky darkness from the phone's camera: {r.Problem}{kept}");
+            string seen = r.Spots > 0 ? $"{r.Spots} stars found in the picture" + (r.Matched > 0 ? $", {r.Matched} recognised." : ".") : "";
+            return new PhoneCameraSky(false, r.Problem, null, null, false, seen);
+        }
+        _cameraReading = r.AtLeast ? null : r;
+        int bortle = SkyBrightness.BortleFromSqm(sqm);
+        string message = r.AtLeast
+            ? $"Darker than the camera can measure: at least SQM {sqm:0.0} (Bortle {bortle} or darker). Counting stars can tell how much darker."
+            : $"Your sky: Bortle {bortle} ({SkyBrightness.BortleName(bortle)}), SQM {sqm:0.0}.";
+        var detail = new List<string>
+        {
+            $"Measured against {r.Measured} stars, which agree to ±{r.Scatter:0.00} mag; the picture's centre was " +
+            $"{r.CentreAltDeg:0}° up, {HorizontalCoordinates.CompassPoint(r.CentreAzDeg ?? 0)}, and it spans {r.FovDeg:0}°.",
+        };
+        if (r.SqmThere is { } there && Math.Abs(there - sqm) >= 0.05)
+            detail.Add($"Moonlight and twilight taken out (it read SQM {there:0.0} as it was).");
+        if (r.CentreAltDeg < 40) detail.Add("It was pointed low, where haze adds glow; straight up gives a truer reading.");
+        if (r.Scatter > 0.3) detail.Add("The stars disagree a lot, so take it as rough.");
+        AddLog($"Sky darkness from the phone's camera: {message} {string.Join(" ", detail)}{kept}");
+        return new PhoneCameraSky(true, message, sqm, bortle, !r.AtLeast, string.Join(" ", detail));
+    }
+
+    internal PhoneResult PhoneUseCameraSky()
+    {
+        if (_cameraReading?.SiteSqm is not { } sqm) return new PhoneResult(false, "There's no camera reading to use.");
+        _cameraReading = null;
+        SetSkyOverride(sqm, SkySource.Camera);
+        return new PhoneResult(true, $"Using your camera reading: {SiteSky.Describe()}. Tonight now uses it.");
     }
 
     internal PhoneResult PhoneUseAtlasSky()

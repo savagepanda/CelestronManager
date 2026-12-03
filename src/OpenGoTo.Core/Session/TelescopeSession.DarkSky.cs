@@ -18,6 +18,12 @@ public partial class TelescopeSession
 
     [ObservableProperty] private bool _plannerAutoLimit;
 
+    /// <summary>The last reading from the phone's camera that can be taken as the site's sky, until it is.</summary>
+    private CameraSkyReading? _cameraReading;
+
+    /// <summary>Where pictures from the phone's camera are kept (next to this telescope's settings); null when nothing may be written.</summary>
+    internal string? SkyCaptureFolder => _settings.ReadOnly ? null : Path.Combine(_settings.FolderPath, "sky-captures");
+
     partial void OnPlannerAutoLimitChanged(bool value)
     {
         _settings.PlannerAutoLimit = value;

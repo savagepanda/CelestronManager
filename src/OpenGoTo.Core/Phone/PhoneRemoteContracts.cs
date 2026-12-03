@@ -62,6 +62,12 @@ public sealed record PhoneTonight(PhoneTonightFilters Filters, string Summary, I
 /// </summary>
 public sealed record PhoneDarkness(string Sky, bool SetHere, DarkSky.DarknessChart Chart);
 
+/// <summary>
+/// What the phone's camera measured: <paramref name="Message"/> says it (or why it couldn't), <paramref name="Detail"/>
+/// how well; <paramref name="CanUse"/> when it can be taken as the site's sky.
+/// </summary>
+public sealed record PhoneCameraSky(bool Ok, string Message, double? Sqm, int? Bortle, bool CanUse, string Detail);
+
 /// <summary>A satellite pass that can be seen (sunlit against a dark sky), for the Tonight tab. Times are UTC.</summary>
 public sealed record PhoneSatellitePass(
     string Id, string Name, string What,
