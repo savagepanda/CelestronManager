@@ -71,7 +71,8 @@ public class DarkSkyTests
     [InlineData(40.758, -73.985, 9, 9)]    // Times Square
     [InlineData(51.507, -0.128, 8, 9)]     // central London
     [InlineData(41.663, -77.823, 1, 2)]    // Cherry Springs State Park, Pennsylvania
-    [InlineData(36.46, -116.87, 1, 2)]     // Death Valley
+    [InlineData(36.23, -116.77, 1, 2)]     // Death Valley, Badwater Basin
+    [InlineData(36.46, -116.87, 2, 4)]     // Furnace Creek resort, lit, in the middle of Death Valley
     [InlineData(30.0, -40.0, 1, 1)]        // mid-Atlantic
     [InlineData(65.0, 179.999, 1, 1)]      // across the date line
     [InlineData(65.0, -180.0, 1, 1)]
@@ -80,6 +81,22 @@ public class DarkSkyTests
         var sky = SiteSky.For(new ObserverLocation(lat, lon), null, SkySource.Manual);
         Assert.Equal(SkySource.Atlas, sky.Source);
         Assert.InRange(sky.Bortle, brightest, darkest);
+    }
+
+    [Theory]
+    [InlineData(40.80, -74.10, -73.90)]   // across Manhattan and the Hudson to the Palisades
+    [InlineData(36.13, -115.40, -115.00)] // from Red Rock Canyon across the Las Vegas Strip
+    public void Atlas_HasNoStepsWhereTheDetailedCellsMeetTheCoarseOnes(double lat, double west, double east)
+    {
+        // Every 50 m: the sky changes smoothly, with no jump where the map changes from 2' to 30" cells.
+        double previous = double.NaN, biggest = 0;
+        for (double lon = west; lon <= east; lon += 0.0005)
+        {
+            double sqm = SkyBrightness.SqmWithArtificial(SkyglowAtlas.Default!.ArtificialMcd(lat, lon)!.Value);
+            if (!double.IsNaN(previous)) biggest = Math.Max(biggest, Math.Abs(sqm - previous));
+            previous = sqm;
+        }
+        Assert.True(biggest < 0.1, $"The sky jumped by {biggest:0.00} mag between points 50 m apart");
     }
 
     [Fact]

@@ -341,6 +341,8 @@ The map needs the World Atlas (a 650 MB download, 3 GB unzipped) and numpy. Down
 python -P tools/build_skyglow.py
 ```
 
+It keeps 2-arcminute cells (about 3.7 km) everywhere and the atlas's own 30-arcsecond cells (about 1 km) where 2-arcminute cells would get the sky wrong by more than 0.2 magnitudes, which is in and around towns: 5.8 MB in all. `--measure` prints the size for other limits (`DETAIL_MAG` in the script).
+
 ```powershell
 mkdir data/raw/bsc_full
 ```
