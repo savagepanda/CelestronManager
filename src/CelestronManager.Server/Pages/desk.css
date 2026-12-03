@@ -112,6 +112,7 @@ table.movers tbody tr:hover { background: #1a2433; }
 table.movers tbody tr.following { background: #3a2a14; }
 table.movers td.why { white-space: normal; min-width: 150px; font-size: 12.5px; }
 table.movers td { line-height: 1.25; }
+table.movers td.sat { white-space: normal; min-width: 150px; max-width: 260px; }
 table.movers button { padding: 3px 10px; }
 .issue-None { color: var(--good); }
 .issue-TooFast { color: var(--bad); }

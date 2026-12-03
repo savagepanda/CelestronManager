@@ -652,7 +652,7 @@ function renderSatellites() {
   const now = Date.now(), visibleOnly = $("satVisible").checked, followableOnly = $("satFollowable").checked;
   const minAlt = +$("satMinAlt").value || 0, name = $("satName").value.trim().toLowerCase();
   const rows = passes.filter(p => (!visibleOnly || p.visible) && (!followableOnly || p.followable) && p.peakAltDeg >= minAlt &&
-    (!name || p.name.toLowerCase().includes(name))).slice(0, 300);
+    (!name || p.name.toLowerCase().includes(name) || (p.info && p.info.what.toLowerCase().includes(name)))).slice(0, 300);
   const following = S && S.telescope.following ? S.telescope.followTargetId : null;
   $("satTable").tBodies[0].innerHTML = rows.map(p => {
     const start = utc(p.startUtc), peak = utc(p.peakUtc), end = utc(p.endUtc), up = start <= now;
@@ -661,7 +661,7 @@ function renderSatellites() {
     const issue = p.fullyFollowable ? "None" : p.followable ? "Partly" : "TooFast";
     const tooEarly = start - now > FOLLOW_AHEAD_MS ? `It starts in ${inTime(start - now)}: Follow becomes available 30 minutes before` : null;
     return `<tr data-id="${esc(p.id)}" data-name="${esc(p.name)}" class="${p.id === following && start - now < FOLLOW_AHEAD_MS && !passes.some(q => q.id === p.id && q.startUtc < p.startUtc && utc(q.endUtc) > now) ? "following" : ""}">
-      <td>${esc(p.name)}</td><td>${starts}</td>
+      <td class="sat" title="${esc(p.info ? p.info.launch + "\n" + p.info.orbit : "")}">${esc(p.name)}${p.info ? `<br><span class="muted small">${esc(p.info.what)}</span>` : ""}</td><td>${starts}</td>
       <td title="Rises in the ${compassPoint(p.startAzDeg)}, highest at ${clockShort(peak)}, sets in the ${compassPoint(p.endAzDeg)}">${p.peakAltDeg.toFixed(0)}° ${compassPoint(p.peakAzDeg)}<br><span class="muted">${compassPoint(p.startAzDeg)} → ${compassPoint(p.endAzDeg)}</span></td>
       <td>${esc(vis)}</td>
       <td class="why issue-${issue}">${esc(p.followText)}</td><td>${p.followable ? followButton(p.id, tooEarly) : ""}</td></tr>`;

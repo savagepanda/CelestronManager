@@ -156,7 +156,7 @@
           <label class="check" title="Only passes in a dark sky with the satellite in sunlight, when you can see it"><input id="satVisible" type="checkbox" checked> Visible to the eye</label>
           <label class="check" title="Only passes the telescope can follow at least part of"><input id="satFollowable" type="checkbox"> Can follow</label>
           <label>Highest at least <input id="satMinAlt" type="number" min="0" max="89" step="5" value="20">°</label>
-          <label>Name <input id="satName" type="search" placeholder="ISS, HST…" style="width:110px"></label>
+          <label title="Matches the name or what it is, e.g. rocket or station">Name <input id="satName" type="search" placeholder="ISS, rocket…" style="width:110px"></label>
           <button id="satRefresh" title="Download the orbits again and work out the passes">Refresh</button>
         </div>
         <p class="muted small">The next 24 hours. Follow points the telescope where the satellite will be, waits for it if the pass hasn't started, then turns with it. The ISS crosses the sky in a few minutes; passes right overhead are too fast for an alt-az mount near the top (it would have to swing round), so the telescope leaves that part out and catches up after.</p>
