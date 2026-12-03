@@ -865,7 +865,7 @@ class SkyView {
       const n = 9, c = document.createElement("canvas");
       c.width = c.height = n;
       const g = c.getContext("2d");
-      g.strokeStyle = "rgba(230,170,90,.32)"; g.lineWidth = 1.2;
+      g.strokeStyle = "rgba(235,175,95,.55)"; g.lineWidth = 1.5;
       g.beginPath();
       for (const o of [-n, 0, n]) { g.moveTo(o, n); g.lineTo(o + n, 0); }
       g.stroke();
