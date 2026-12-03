@@ -677,7 +677,8 @@ function draw() {
   const off = S.sensor === "drag" ? 0 : S.offset;
   if (tracing) recordSample(view);
   // The saved skyline (true azimuths) as a dark silhouette; while tracing, the new trace instead.
-  if (!tracing && S.sky?.horizon) drawSkyline(view, az => valueAt(S.sky.horizon, az + off), "#160504", "#5a1a14", 1.2);
+  // Not over the camera picture when finding by pointing: the camera already shows the trees and roofs.
+  if (!tracing && !(ar && camStream) && S.sky?.horizon) drawSkyline(view, az => valueAt(S.sky.horizon, az + off), "#160504", "#5a1a14", 1.2);
 
   // Ground and horizon
   ctx.strokeStyle = "#5a1a14"; ctx.lineWidth = 1.2; ctx.beginPath();
