@@ -97,6 +97,8 @@ public class ObjectInfoTests
     [InlineData("A0V", "White main-sequence star")]
     [InlineData("G2V", "Yellow main-sequence star (like the Sun)")]
     [InlineData("M1-2Ia-ab", "Red supergiant")]
+    [InlineData("M1-M2Ia-Iab", "Red supergiant")]
+    [InlineData("A1.5IV+", "White subgiant")]
     [InlineData("K1.5III", "Orange giant")]
     [InlineData("B8IVn", "Blue-white subgiant")]
     [InlineData("DA2", null)]

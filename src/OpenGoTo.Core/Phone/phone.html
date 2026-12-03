@@ -116,6 +116,20 @@
   .item.sat .sub { white-space: normal; }
   .item.sat .pos .sub { max-width: 96px; margin-left: auto; }
   .item.sat .more { display: none; margin-top: 4px; }
+  .item.sat .more button { margin-top: 6px; padding: 5px 14px; font-size: 13px; }
+  /* Info: a picture, the Wikipedia summary and facts, from the web */
+  .info h2 { margin: 0 0 2px; font-size: 17px; color: var(--bright); }
+  .info .desc { margin: 0 0 8px; color: var(--dim); font-size: 13px; }
+  .info figure { margin: 0 0 8px; }
+  .info img { display: block; width: 100%; max-height: 240px; object-fit: contain; border-radius: 6px; }
+  html:not(.day) .info img { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(3) brightness(.55); }
+  .info figcaption, .info .sources { color: var(--dim); font-size: 11.5px; margin-top: 3px; }
+  .info figcaption a, .info .sources a { color: var(--dim); }
+  .info .summary { font-size: 14px; margin: 0 0 8px; user-select: text; -webkit-user-select: text; }
+  .info dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 0 8px; font-size: 13px; }
+  .info dt { color: var(--dim); }
+  .info dd { margin: 0; }
+  button.on { background: var(--on-bg); border-color: var(--accent); color: var(--bright); }
   .item.sat.open .more { display: block; }
   button { background: transparent; color: var(--text); border: 1px solid var(--dim); border-radius: 8px; padding: 10px 14px; font: inherit; }
   button:disabled { opacity: .35; }
@@ -1255,6 +1269,51 @@ async function loadSettings() {
   return S.settings;
 }
 
+// --- Info: more about an object from the web (the server looks it up) ---------------------------
+const httpsUrl = u => typeof u === "string" && /^https:\/\//i.test(u) ? u : null;
+const extLink = (u, text) => httpsUrl(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text);
+function infoHtml(info) {
+  const img = info.image && /^data:image\//.test(info.image.dataUri) ? info.image : null;
+  const facts = info.facts || [], sources = info.sources || [];
+  let html = info.title ? `<h2>${esc(info.title)}</h2>` : "";
+  if (info.description) html += `<p class="desc">${esc(info.description[0].toUpperCase() + info.description.slice(1))}</p>`;
+  if (img) html += `<figure><img src="${esc(img.dataUri)}" alt=""><figcaption>${extLink(img.creditUrl, img.credit)}</figcaption></figure>`;
+  if (info.summary) html += `<p class="summary">${esc(info.summary)}</p>`;
+  if (facts.length) html += `<dl>${facts.map(f => `<dt>${esc(f.name)}</dt><dd>${esc(f.value)}</dd>`).join("")}</dl>`;
+  if (info.message) html += `<p class="small">${esc(info.message)}</p>`;
+  if (sources.length) html += `<p class="sources">From ${sources.map(x => extLink(x.url, x.name)).join(", ")}${info.summary ? ". Wikipedia text is CC BY-SA" : ""}.</p>`;
+  return html;
+}
+/** Fills the box with what the web says about the object, unless stillWanted() says it is no longer wanted. */
+async function fillInfo(box, id, stillWanted) {
+  box.innerHTML = `<p class="small">Looking it up on the web…</p>`;
+  let html;
+  try { html = infoHtml(await api("object-info?id=" + encodeURIComponent(id))); }
+  catch (_) { html = `<p class="small">Could not reach the server.</p>`; }
+  if (stillWanted()) box.innerHTML = html;
+}
+// The Scope tab's Info card: under the Selected card, following the selection while open.
+const ScopeInfo = { id: null, seq: 0 };
+function showScopeInfo(id) {
+  ScopeInfo.id = id;
+  const seq = ++ScopeInfo.seq, box = $("scInfo");
+  box.style.display = "block";
+  $("scInfoBtn").classList.add("on");
+  fillInfo(box, id, () => seq === ScopeInfo.seq);
+}
+function closeScopeInfo() {
+  ScopeInfo.id = null; ScopeInfo.seq++;
+  $("scInfo").style.display = "none";
+  $("scInfoBtn").classList.remove("on");
+}
+/** A satellite's Info, from the Tonight tab's passes: in a sheet. */
+function showInfoSheet(id) {
+  modal(`<div class="info" id="infoSheet"></div><div class="row"><button class="primary" id="infoSheetClose">Close</button></div>`);
+  $("infoSheetClose").onclick = closeModal;
+  const box = $("infoSheet");
+  fillInfo(box, id, () => $("infoSheet") === box && $("modal").style.display !== "none");
+}
+
 // --- Scope: the selected object, the arrows, the telescope and its connection -----------------
 const Scope = {
   built: false,
@@ -1275,8 +1334,10 @@ const Scope = {
           <button class="primary" id="scGoto">GoTo</button>
           <button id="scAlign">Align</button>
           <button id="scChart">Chart</button>
+          <button id="scInfoBtn">Info</button>
         </div>
       </div>
+      <div class="card info" id="scInfo" style="display:none"></div>
       <div class="card">
         <h3>Move</h3>
         ${padHtml()}
@@ -1299,6 +1360,10 @@ const Scope = {
       try { toast((await api("goto", { id: o.id })).message); } catch (_) { fail(); }
     };
     $("scAlign").onclick = () => { const o = sel(); if (o) confirmAlign(o); };
+    $("scInfoBtn").onclick = () => {
+      const o = sel(); if (!o) return;
+      if (ScopeInfo.id === o.id) closeScopeInfo(); else showScopeInfo(o.id);
+    };
     $("scChart").onclick = () => {
       const o = sel(); if (!o) return;
       S.targetId = o.id; S.serverObject = o;
@@ -1324,6 +1389,9 @@ const Scope = {
     $("scGoto").disabled = !(connected && o);
     $("scAlign").disabled = !(connected && o);
     $("scChart").disabled = !o;
+    $("scInfoBtn").disabled = !o;
+    // An open Info card follows the selection, and closes with it.
+    if (ScopeInfo.id && ScopeInfo.id !== o?.id) { if (o) showScopeInfo(o.id); else closeScopeInfo(); }
     $("scRa").textContent = r?.ra ?? "-"; $("scDec").textContent = r?.dec ?? "-";
     $("scAlt").textContent = r?.alt ?? "-"; $("scAz").textContent = r?.az ?? "-";
     $("scState").textContent = !st ? "" : connected
@@ -1644,7 +1712,11 @@ PAGES.tonight = {
     box.innerHTML = satellitesHtml(this.sats, this.allSats);
     const more = $("tnSatsMore");
     if (more) more.onclick = () => { this.allSats = !this.allSats; this.renderSats(); };
-    box.onclick = e => e.target.closest(".item.sat")?.classList.toggle("open");
+    box.onclick = e => {
+      const info = e.target.closest("button.satInfo");
+      if (info) showInfoSheet(info.dataset.id);
+      else e.target.closest(".item.sat")?.classList.toggle("open");
+    };
   },
   render() {
     const d = this.data, f = d.filters;
@@ -1698,11 +1770,11 @@ function satellitesHtml(d, all) {
       ? `<div class="pos">mag ${esc(fmtMag(p.peakMagnitude, p.magnitudeEstimated))}<div class="sub">${esc(magHint(p.peakMagnitude))}</div></div>` : "";
     return `<div class="item sat${from <= now ? " now" : ""}">
       <div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.what)}<br>${esc(when)}<br>${esc(path)}</div>
-        ${p.eyepiece ? `<div class="sub more">Eyepiece: ${esc(p.eyepiece)}</div>` : ""}</div>
+        <div class="sub more">${p.eyepiece ? `Eyepiece: ${esc(p.eyepiece)}<br>` : ""}<button class="satInfo" data-id="${esc(p.id)}">Info</button></div></div>
       ${mag}</div>`;
   }).join("");
   if (list.length > 5) html += `<div class="row"><button id="tnSatsMore">${all ? "Show fewer" : `Show all ${list.length}`}</button></div>`;
-  return html + `<p class="small">Magnitudes: smaller is brighter; ~ marks a guess from the satellite's size. Tap a pass for which eyepiece to use. Follow a pass from the Satellites page in the browser UI.</p><h3 class="sats">Objects</h3>`;
+  return html + `<p class="small">Magnitudes: smaller is brighter; ~ marks a guess from the satellite's size. Tap a pass for which eyepiece to use and Info about it. Follow a pass from the Satellites page in the browser UI.</p><h3 class="sats">Objects</h3>`;
 }
 
 // --- Weather ------------------------------------------------------------------------------------

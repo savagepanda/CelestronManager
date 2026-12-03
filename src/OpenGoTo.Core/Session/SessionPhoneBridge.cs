@@ -98,4 +98,9 @@ public sealed class SessionPhoneBridge : IPhoneBridge, IPhoneEvents, IDisposable
     public Task<PhoneResult> ConnectAsync(PhoneConnectRequest request) => OnUi(() => vm.PhoneConnectAsync(request));
     public Task<PhoneResult> DisconnectAsync() => OnUi(vm.PhoneDisconnectAsync);
     public Task<IReadOnlyList<PhoneLogEntry>> GetLogAsync() => OnUi(vm.PhoneLog);
+
+    public async Task<Info.ObjectInfo> GetObjectInfoAsync(string id) =>
+        await OnUi(() => vm.InfoQueryFor(id)) is { } query
+            ? await Info.ObjectInfoLookup.Shared.GetAsync(query)
+            : Info.ObjectInfo.Nothing("It is no longer listed.");
 }

@@ -344,5 +344,5 @@ public static partial class InfoWords
         return (motion, distance);
     }
 
-    [GeneratedRegex(@"^([OBAFGKM])[\d.\-/]*\s*(Iab|Ia|Ib|IV|V|III|II|I)?")] private static partial Regex SpectralRegex();
+    [GeneratedRegex(@"^([OBAFGKM])(?:[\d.]|[-/+][OBAFGKM]?)*\s*(Iab|Ia|Ib|IV|V|III|II|I)?")] private static partial Regex SpectralRegex();
 }

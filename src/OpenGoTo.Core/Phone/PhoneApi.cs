@@ -193,6 +193,7 @@ public sealed class PhoneApi : IAsyncDisposable
             return await self.Bridge.DisconnectAsync();
         }));
         api.MapGet("/log", Handler(c => Of(c).Bridge.GetLogAsync()));
+        api.MapGet("/object-info", (HttpContext c, string? id) => Of(c).Bridge.GetObjectInfoAsync(id ?? ""));
         api.MapPost("/prompt", (HttpContext c, PromptAnswer req) => Of(c).Bridge.AnswerPromptAsync(req.Id, req.Yes));
         return api;
     }

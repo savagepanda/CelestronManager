@@ -98,6 +98,10 @@ public interface IPhoneBridge
 
     Task AbortAsync();
 
+    /// <summary>The Info button: more about an object (a catalogue id, "sat:25544" or "ac:a1b2c3") from the web.</summary>
+    Task<OpenGoTo.Core.Info.ObjectInfo> GetObjectInfoAsync(string id) =>
+        Task.FromResult(OpenGoTo.Core.Info.ObjectInfo.Nothing("This telescope can't look things up."));
+
     // --- the phone remote: the server's other tabs ---------------------------------------------
 
     /// <summary>Find object: matches for <paramref name="query"/> (planets and the Messier list when empty).</summary>
