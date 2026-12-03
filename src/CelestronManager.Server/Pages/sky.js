@@ -415,7 +415,13 @@ class Scene {
     if (this.guide) { [this.guide.p, this.guide.n, this.guide.v].forEach(b => gl.deleteBuffer(b)); gl.deleteBuffer(this.guide.i); this.guide = null; }
     if (!dir) return;
     const m = new Mesh();
-    for (let t = .4; t < 3.5; t += .3) m.cylinder(add(PIVOT, mul(dir, t)), add(PIVOT, mul(dir, t + .15)), .007, 6, false);
+    // Run it out as far as the beam (120). Dashes, gaps and thickness grow with distance so it keeps looking
+    // dashed in perspective, instead of turning into a dense hairline far away.
+    for (let t = .4; t < 120;) {
+      const step = .3 + .12 * t;
+      m.cylinder(add(PIVOT, mul(dir, t)), add(PIVOT, mul(dir, t + step / 2)), .007 + .0025 * t, 6, false);
+      t += step;
+    }
     this.guide = this.upload(m);
   }
 
