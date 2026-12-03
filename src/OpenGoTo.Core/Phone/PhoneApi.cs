@@ -132,7 +132,7 @@ public sealed class PhoneApi : IAsyncDisposable
         api.MapPost("/landmarks/align", (HttpContext c, IdRequest req) => Of(c).Bridge.AlignOnLandmarkAsync(req.Id ?? ""));
         api.MapPost("/landmarks/goto", (HttpContext c, IdRequest req) => Of(c).Bridge.GotoLandmarkAsync(req.Id ?? ""));
 
-        // The laptop's other tabs.
+        // The server's other tabs.
         api.MapGet("/search", (HttpContext c, string? q) =>
         {
             string text = (q ?? "").Trim();

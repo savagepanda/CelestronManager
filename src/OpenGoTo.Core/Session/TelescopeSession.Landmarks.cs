@@ -89,7 +89,7 @@ public partial class TelescopeSession
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or FormatException)
             {
                 AddLog($"Couldn't look up the landmark's height: {ex.Message}", isError: true);
-                return new(false, "Couldn't look up how high the ground is there (is the laptop online?). " +
+                return new(false, "Couldn't look up how high the ground is there (is the server online?). " +
                     "Type the height of the ground at the landmark above sea level, from a map, and save again.");
             }
         }

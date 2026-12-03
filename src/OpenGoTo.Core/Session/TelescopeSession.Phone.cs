@@ -83,14 +83,14 @@ public partial class TelescopeSession
     /// <summary>GoTo from the phone. Never asks on the PC (nobody may be there): anything that would ask is refused instead.</summary>
     internal async Task<PhoneResult> PhoneGotoAsync(string id)
     {
-        if (_mount is not { } mount) return new(false, "The laptop isn't connected to the telescope.");
+        if (_mount is not { } mount) return new(false, "The server isn't connected to the telescope.");
         if (Catalog.Find(id) is not { } obj) return new(false, "Unknown object.");
-        if (obj.Kind == ObjectKind.Sun) return new(false, "GoTo to the Sun is only possible from the laptop.");
+        if (obj.Kind == ObjectKind.Sun) return new(false, "GoTo to the Sun is only possible from the browser UI.");
         var now = DateTime.UtcNow;
         var hz = obj.GetHorizontal(now, Site);
         if (GotoAltitudeProblem(hz.AltDeg) is { } problem) return new(false, $"{obj.Name} is {problem}.");
         var sun = new SolarSystemObject(SolarSystemBody.Sun).GetHorizontal(now, Site);
-        if (sun.AltDeg > -1 && hz.SeparationTo(sun) < 20) return new(false, $"{obj.Name} is close to the Sun. Use the laptop for this.");
+        if (sun.AltDeg > -1 && hz.SeparationTo(sun) < 20) return new(false, $"{obj.Name} is close to the Sun. Use the browser UI for this.");
         if (mount is AuxMount { Alignment.IsAligned: false }) return new(false, "Align on one star first.");
         try
         {
@@ -132,7 +132,7 @@ public partial class TelescopeSession
     /// </summary>
     internal async Task<PhoneResult> PhoneAimAsync(double altDeg, double azDeg, bool track)
     {
-        if (_mount is not { } mount) return new(false, "The laptop isn't connected to the telescope.");
+        if (_mount is not { } mount) return new(false, "The server isn't connected to the telescope.");
         bool aligned = mount is AuxMount aux ? aux.Alignment.IsAligned : _lastStatus?.IsAligned ?? false;
         if (!aligned) return new(false, "Align the telescope on a star first (Align tab), so it knows where it points.");
         var now = DateTime.UtcNow;
@@ -197,7 +197,7 @@ public partial class TelescopeSession
     /// <summary>Sync from the phone: the user confirmed on the phone that the object is centred in the eyepiece.</summary>
     internal async Task<PhoneResult> PhoneSyncAsync(string id)
     {
-        if (_mount is not { } mount) return new(false, "The laptop isn't connected to the telescope.");
+        if (_mount is not { } mount) return new(false, "The server isn't connected to the telescope.");
         if (Catalog.Find(id) is not { } obj) return new(false, "Unknown object.");
         var now = DateTime.UtcNow;
         var hz = obj.GetHorizontal(now, Site);

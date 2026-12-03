@@ -7,16 +7,16 @@ using OpenGoTo.Core.Phone;
 namespace OpenGoTo.Core.Session;
 
 /// <summary>
-/// The phone remote: the laptop's tabs (Find object, Tonight, Weather, Alignment, Settings, Log) and
+/// The phone remote: the server's tabs (Find object, Tonight, Weather, Alignment, Settings, Log) and
 /// telescope panel as the phone sees them. Called on the UI thread by PhoneBridge.
 /// <para>
-/// Nobody may be at the laptop, so nothing here asks a question on the PC: the phone asks instead,
+/// Nobody may be at the server, so nothing here asks a question in the browser UI: the phone asks instead,
 /// or anything that would need the PC to ask is refused (see <see cref="PhoneGotoAsync"/>).
 /// </para>
 /// </summary>
 public partial class TelescopeSession
 {
-    private static readonly PhoneResult NotConnected = new(false, "The laptop isn't connected to the telescope.");
+    private static readonly PhoneResult NotConnected = new(false, "The server isn't connected to the telescope.");
 
     internal PhoneRemoteState GetPhoneRemoteState() => new(
         ConnectionStatus,
@@ -43,7 +43,7 @@ public partial class TelescopeSession
 
     // --- Find object / Tonight ------------------------------------------------------------------
 
-    /// <summary>Searches without touching the laptop's own search box.</summary>
+    /// <summary>Searches without touching the browser UI's own search box.</summary>
     internal IReadOnlyList<PhoneObjectRow> PhoneSearch(string query) => FindObjects(query).Select(ToPhoneRow).ToList();
 
     internal PhoneTonight PhoneTonight(bool refresh, PhoneTonightFilters? filters)
@@ -163,7 +163,7 @@ public partial class TelescopeSession
         return new(aux, LastMessage);
     }
 
-    /// <summary>The phone has already asked, so unlike Clear skyline on the laptop this doesn't.</summary>
+    /// <summary>The phone has already asked, so unlike Clear skyline in the browser UI this doesn't.</summary>
     internal PhoneResult PhoneClearHorizon()
     {
         if (Horizon.IsEmpty) return new(true, "There is no skyline to clear.");
@@ -181,11 +181,11 @@ public partial class TelescopeSession
         WeatherEnabled, NightMode,
         SelectedConnection.Kind.ToString(),
         ConnectionOptions.Select(o => new PhoneConnectionOption(o.Kind.ToString(), o.Label,
-            o.UsesAscomDriver ? $"Uses the ASCOM driver picked on the laptop: {SelectedAscomDriver?.Name ?? "none yet"}." : o.Help,
+            o.UsesAscomDriver ? $"Uses the ASCOM driver picked on the server: {SelectedAscomDriver?.Name ?? "none yet"}." : o.Help,
             o.UsesNetwork, o.UsesSerial)).ToList(),
         Host, Port, SerialPort, [.. SerialPorts]);
 
-    /// <summary>Saves what the phone changed, checked like the laptop's Save settings button.</summary>
+    /// <summary>Saves what the phone changed, checked like the browser UI's Save settings button.</summary>
     internal PhoneResult PhoneSaveSettings(PhoneSettingsUpdate u)
     {
         if (u.WeatherEnabled is { } weather) WeatherEnabled = weather;
@@ -212,7 +212,7 @@ public partial class TelescopeSession
         if (u.ReverseAzimuthButtons is { } revAz) ReverseAzimuthButtons = revAz;
         if (u.ReverseAltitudeButtons is { } revAlt) ReverseAltitudeButtons = revAlt;
         ApplySettings(lat, lon);
-        return new(true, $"Saved on the laptop. Location {lat:0.00000}, {lon:0.00000}.");
+        return new(true, $"Saved on the server. Location {lat:0.00000}, {lon:0.00000}.");
     }
 
     // --- Telescope ------------------------------------------------------------------------------

@@ -1,10 +1,10 @@
 namespace OpenGoTo.Core.Phone;
 
-// What the phone remote shows of the laptop's tabs (Find object, Tonight, Weather, Alignment, Settings, Log),
-// as plain text ready to show, so the page does not need to know how the laptop formats things.
+// What the phone remote shows of the server's tabs (Find object, Tonight, Weather, Alignment, Settings, Log),
+// as plain text ready to show, so the page does not need to know how the server formats things.
 
-/// <summary>The laptop's telescope panel and clocks, sent with <see cref="PhoneState"/> every second.</summary>
-/// <param name="ConnectionKind">The connection type picked on the laptop (a <c>ConnectionKind</c> name).</param>
+/// <summary>The server's telescope panel and clocks, sent with <see cref="PhoneState"/> every second.</summary>
+/// <param name="ConnectionKind">The connection type picked on the server (a <c>ConnectionKind</c> name).</param>
 /// <param name="LogSeq">Goes up with every log line, so the phone knows when to reload the log.</param>
 public sealed record PhoneRemoteState(
     string ConnectionStatus,
@@ -94,7 +94,7 @@ public sealed record PhoneWeatherHour(
 
 public sealed record PhoneWeather(bool Enabled, bool Fetching, string Summary, string Outlook, string Status, IReadOnlyList<PhoneWeatherHour> Hours);
 
-/// <param name="Points">The alignment points, as the laptop lists them.</param>
+/// <param name="Points">The alignment points, as the server lists them.</param>
 /// <param name="Stars">Bright stars and planets well placed for aligning now.</param>
 public sealed record PhoneAlignment(
     bool Connected,
@@ -137,7 +137,7 @@ public sealed record PhoneSettingsUpdate(
     bool? WeatherEnabled = null,
     bool? NightMode = null);
 
-/// <summary>Connect with these connection settings; null keeps what the laptop has.</summary>
+/// <summary>Connect with these connection settings; null keeps what the server has.</summary>
 public sealed record PhoneConnectRequest(string? Kind = null, string? Host = null, string? Port = null, string? SerialPort = null);
 
 public sealed record PhoneLogEntry(string Time, string Message, bool IsError);

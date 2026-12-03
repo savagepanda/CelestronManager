@@ -63,7 +63,7 @@
   /* The camera in red and dimmed, to keep night vision */
   body.ar #cam { filter: grayscale(1) brightness(.55) sepia(1) hue-rotate(-50deg) saturate(5); }
   html.day body.ar #cam { filter: brightness(.85); }
-  /* Tabs: the Align chart, and pages for the laptop's other tabs */
+  /* Tabs: the Align chart, and pages for the server's other tabs */
   #views { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .view { display: none; }
   #v-align.active { display: flex; flex-direction: column; flex: 1; min-height: 0; }
@@ -245,7 +245,7 @@ const S = {
   step: "pick",        // pick | point | done | finished
   targetId: null,
   syncedIds: [],
-  laptopObject: null,  // the object selected on the PC, if the phone is following it (it may not be on the chart)
+  serverObject: null,  // the object selected in the browser UI, if the phone is following it (it may not be on the chart)
   selectionSeq: null,  // the PC's selection counter last seen
   offset: parseFloat(localStorage.getItem("cmCompassOffset") || "0") || 0, // degrees added to the phone's heading
   sensor: "none",      // none | absolute | ios | relative | drag
@@ -257,8 +257,8 @@ const S = {
   arCam: localStorage.getItem("cmArCam") === "1",   // ...with the camera picture behind it
   arAim: null,         // the object nearest the middle of the screen while pointing
   arLock: null,        // the object held (tapped, or held to GoTo it), whatever the phone points at
-  settings: null,      // PhoneSettings from the laptop (connection choices, the Settings tab)
-  logSeq: null,        // the laptop's log counter when the log was last loaded
+  settings: null,      // PhoneSettings from the server (connection choices, the Settings tab)
+  logSeq: null,        // the server's log counter when the log was last loaded
 };
 const $ = id => document.getElementById(id);
 const deg = Math.PI / 180;
@@ -301,7 +301,7 @@ const compass = az => ["north", "north-east", "east", "south-east", "south", "so
 
 function target() {
   return S.sky?.objects.find(o => o.id === S.targetId)
-    || (S.laptopObject?.id === S.targetId ? S.laptopObject : null);
+    || (S.serverObject?.id === S.targetId ? S.serverObject : null);
 }
 function candidates() { return (S.sky?.objects || []).filter(o => o.candidate); }
 
@@ -316,7 +316,7 @@ async function pollState() {
     if (e instanceof AuthError) S.auth = false; else S.online = false;
   }
   updateStatus();
-  if (S.server) followLaptop(S.server);
+  if (S.server) followServer(S.server);
   Scope.update();
   markSelected();
   const seq = S.server?.remote?.logSeq;
@@ -337,23 +337,23 @@ function askPrompts(prompts) {
 }
 
 /** When an object is selected on the PC, make it the phone's target so the chart shows where it is. */
-function followLaptop(st) {
+function followServer(st) {
   const sel = st.selected;
-  if (sel && sel.id === S.targetId) S.laptopObject = sel; // keep its position fresh
+  if (sel && sel.id === S.targetId) S.serverObject = sel; // keep its position fresh
   if (S.selectionSeq === null) { S.selectionSeq = st.selectionSeq; return; } // ignore what was selected before this page opened
   if (st.selectionSeq === S.selectionSeq) return;
   S.selectionSeq = st.selectionSeq;
   if (!sel || sel.id === S.targetId) return; // nothing selected, or the phone picked it itself
-  S.laptopObject = sel;
+  S.serverObject = sel;
   S.targetId = sel.id;
   if (S.step !== "finished") S.step = "pick";
   if (S.mode === "align") renderPanel();
-  toast(`Selected on the laptop: ${sel.name}`);
+  toast(`Selected in the browser UI: ${sel.name}`);
   navigator.vibrate?.(15);
 }
 
 /** The phone picked a new target: select it on the PC too. */
-function tellLaptop() {
+function tellServer() {
   if (S.targetId) api("select", { id: S.targetId }).catch(() => {});
 }
 async function pollSky() {
@@ -373,7 +373,7 @@ function updateStatus() {
   const st = S.server;
   let banner = "";
   if (!S.auth) banner = "This page needs the pairing key. Open it from the QR code in OpenGoTo's connection drop-down.";
-  else if (!S.online) banner = "Can't reach OpenGoTo. Is the laptop on, with the phone remote switched on, and on the same WiFi as this phone?";
+  else if (!S.online) banner = "Can't reach the OpenGoTo server. Is the computer it runs on switched on, and on the same network as this phone?";
   else if (st && !st.connected && (S.tab === "align" || arOn())) banner = "OpenGoTo isn't connected to the telescope yet. Connect on the Scope tab; you can practise finding stars meanwhile.";
   $("banner").textContent = banner;
   $("banner").style.display = banner ? "block" : "none";
@@ -427,7 +427,7 @@ function renderPanel() {
       return;
     }
     if (!t) {
-      p.innerHTML = `<h2>No alignment star available</h2><p>No bright star is between 20° and 75° up right now. Check the time and location on the laptop.</p>
+      p.innerHTML = `<h2>No alignment star available</h2><p>No bright star is between 20° and 75° up right now. Check the location in Settings, and the server's clock.</p>
         <div class="row"><button class="primary" id="lmModeBtn">Align on landmarks instead</button></div>`;
       $("lmModeBtn").onclick = () => setMode("landmark");
       return;
@@ -485,7 +485,7 @@ function renderPanel() {
         <button class="${c < 3 ? "primary" : ""}" id="moreBtn">Add another star</button>
         <button class="${c >= 3 ? "primary" : ""}" id="finishBtn">Finished</button>
       </div>`;
-    $("moreBtn").onclick = () => { chooseDefaultTarget(); tellLaptop(); S.step = "pick"; renderPanel(); };
+    $("moreBtn").onclick = () => { chooseDefaultTarget(); tellServer(); S.step = "pick"; renderPanel(); };
     $("finishBtn").onclick = () => { S.step = "finished"; renderPanel(); };
   } else {
     p.innerHTML = `
@@ -494,7 +494,7 @@ function renderPanel() {
       ${t ? `<p class="small">On the chart: ${name}, ${Math.round(t.alt)}° up in the ${compass(t.az)}.</p>` : ""}
       ${padHtml()}
       <div class="row"><button id="againBtn">Align on another star</button></div>`;
-    $("againBtn").onclick = () => { chooseDefaultTarget(); tellLaptop(); S.step = "pick"; renderPanel(); };
+    $("againBtn").onclick = () => { chooseDefaultTarget(); tellServer(); S.step = "pick"; renderPanel(); };
     bindPad($("panel"));
   }
   if (S.step !== "point") {
@@ -522,7 +522,7 @@ function padHtml() {
     </div>`;
 }
 
-// Hold-to-move: the move is repeated while held; the laptop stops the axis if the repeats stop.
+// Hold-to-move: the move is repeated while held; the server stops the axis if the repeats stop.
 const holds = new Set();
 function bindPad(root) {
   for (const btn of root.querySelectorAll(".pad button")) {
@@ -560,7 +560,7 @@ $("stop").onclick = async () => {
   stopAllHolds();
   // A GoTo here sent just before could arrive after this: stop again once it has.
   if (pointing) hereChain.then(() => api("stop", {})).catch(() => {});
-  try { await api("stop", {}); toast("Stopped"); } catch (_) { toast("Could not reach the laptop"); }
+  try { await api("stop", {}); toast("Stopped"); } catch (_) { toast("Could not reach the server"); }
 };
 
 function otherStar() {
@@ -568,7 +568,7 @@ function otherStar() {
   if (list.length === 0) return;
   const i = list.findIndex(c => c.id === S.targetId);
   S.targetId = list[(i + 1) % list.length].id;
-  tellLaptop();
+  tellServer();
   renderPanel();
 }
 
@@ -577,7 +577,7 @@ async function gotoTarget() {
   try {
     const r = await api("goto", { id: t.id });
     toast(r.message);
-  } catch (_) { toast("Could not reach the laptop"); }
+  } catch (_) { toast("Could not reach the server"); }
 }
 
 function confirmSync() {
@@ -611,7 +611,7 @@ function confirmAlign(t, then) {
       await pollState();
       if (then) await then(); else toast(r.message || "Aligned");
       navigator.vibrate?.([30, 60, 30]);
-    } catch (_) { toast("Could not reach the laptop"); }
+    } catch (_) { toast("Could not reach the server"); }
   };
   $("noBtn").onclick = closeModal;
 }
@@ -964,7 +964,7 @@ function tapAt(e) {
     return;
   }
   if (best && best.id !== S.targetId && S.step !== "point") {
-    S.targetId = best.id; tellLaptop();
+    S.targetId = best.id; tellServer();
     if (S.step !== "finished") S.step = "pick";
     renderPanel();
   }
@@ -990,7 +990,7 @@ function fixCompassOn(t) {
 // Skyline: sweep the middle of the screen along the treetops and roofs to record what blocks the
 // view. The trace is kept in the phone's own compass directions (like the camera picture), so
 // correcting the compass afterwards moves it with the picture; it is turned into true directions
-// when it is saved on the laptop.
+// when it is saved on the server.
 let trace = new Array(360).fill(null);   // altitude per degree of the phone's own heading
 const traceHistory = [];
 let recording = false, lastSample = null, camStream = null;
@@ -1087,7 +1087,7 @@ function renderSkylinePanel() {
     <button class="primary sweep" id="sweepBtn">Hold and sweep</button>
     <p class="small" id="traceInfo">${traceText()}</p>
     <div class="row">
-      <button class="primary" id="saveTrace">Save on the laptop</button>
+      <button class="primary" id="saveTrace">Save on the server</button>
       <button id="undoTrace">Undo</button>
       <button id="clearTrace">Clear</button>
     </div>
@@ -1129,7 +1129,7 @@ async function saveTrace() {
     const r = await api("horizon", { altitudes });
     toast(r.message);
     if (r.ok) await pollSky();
-  } catch (_) { toast("Could not reach the laptop"); }
+  } catch (_) { toast("Could not reach the server"); }
 }
 
 /** The camera picture is wanted while tracing the skyline, and while finding by pointing if it is switched on. */
@@ -1178,7 +1178,7 @@ function setMode(mode) {
   $("skylineBtn").classList.toggle("on", mode === "skyline");
   $("skylineBtn").textContent = mode === "skyline" ? "Done" : "Skyline";
   if (mode === "skyline") {
-    // Start from the skyline saved on the laptop, in the phone's own directions.
+    // Start from the skyline saved on the server, in the phone's own directions.
     if (traced() === 0 && S.sky?.horizon) {
       const off = S.sensor === "drag" ? 0 : S.offset;
       trace = Array.from({ length: 360 }, (_, az) => valueAt(S.sky.horizon, az + off));
@@ -1192,7 +1192,7 @@ $("skylineBtn").onclick = () => setMode(S.mode === "skyline" ? "align" : "skylin
 document.addEventListener("visibilitychange", () => { if (document.hidden) recording = false; });
 
 // ---------------------------------------------------------------------------------------------
-// The remote: tabs for the laptop's telescope panel and its other tabs.
+// The remote: tabs for the server's telescope panel and its other tabs.
 const TABS = ["scope", "find", "tonight", "align", "weather", "settings", "log"];
 const PAGES = {};
 
@@ -1213,10 +1213,10 @@ function showTab(tab) {
 }
 for (const b of document.querySelectorAll("#tabs button")) b.onclick = () => showTab(b.dataset.tab);
 
-const fail = () => toast("Could not reach the laptop");
+const fail = () => toast("Could not reach the server");
 const sel = () => S.server?.selected || null;
 
-/** Selects an object on the laptop from a list here, and makes it the Align chart's target too. */
+/** Selects an object on the server from a list here, and makes it the Align chart's target too. */
 async function selectFromPhone(id) {
   S.targetId = id;
   if (S.step !== "finished") S.step = "pick";
@@ -1264,7 +1264,7 @@ const Scope = {
     $("v-scope").innerHTML = `
       <div class="card warn" id="locCard" style="display:none">
         <h3>Location not set</h3>
-        <p>Positions depend on where you are. Set the laptop's location from this phone's GPS.</p>
+        <p>Positions depend on where you are. Set the observing location from this phone's GPS.</p>
         <div class="row"><button class="primary" id="locGps">Use this phone's location</button></div>
       </div>
       <div class="card">
@@ -1301,7 +1301,7 @@ const Scope = {
     $("scAlign").onclick = () => { const o = sel(); if (o) confirmAlign(o); };
     $("scChart").onclick = () => {
       const o = sel(); if (!o) return;
-      S.targetId = o.id; S.laptopObject = o;
+      S.targetId = o.id; S.serverObject = o;
       if (S.step !== "finished") S.step = "pick";
       showTab("align");
     };
@@ -1333,7 +1333,7 @@ const Scope = {
     track.disabled = !connected;
     if (!track.pending && r) track.checked = r.tracking;
     $("scClock").textContent = r ? `Local ${r.localTime} · sidereal ${r.siderealTime} · ${r.skyCondition}${r.weatherSummary ? " · " + r.weatherSummary : ""}` : "";
-    $("scMsg").textContent = st?.message ? "Laptop: " + st.message : "";
+    $("scMsg").textContent = st?.message ? "Server: " + st.message : "";
     const conn = connected ? "connected" : r?.busy ? "busy" : "off";
     if (conn !== this.conn) { this.conn = conn; this.renderConn(); }
   },
@@ -1364,7 +1364,7 @@ const Scope = {
         <label class="field"><span>Address</span><input type="text" id="cnHost" value="${esc(set.host)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
         <label class="field"><span>Port</span><input type="number" id="cnPort" value="${esc(set.port)}" inputmode="numeric"></label>
       </div>
-      <label class="field" id="cnSerial"><span>Serial port (on the laptop)</span><select id="cnCom">${(set.serialPorts.length ? set.serialPorts : [set.serialPort]).map(p =>
+      <label class="field" id="cnSerial"><span>Serial port (on the server)</span><select id="cnCom">${(set.serialPorts.length ? set.serialPorts : [set.serialPort]).map(p =>
         `<option${p === set.serialPort ? " selected" : ""}>${esc(p)}</option>`).join("")}</select></label>
       <div class="row"><button class="primary" id="cnGo">Connect</button></div>`;
     const kind = $("cnKind");
@@ -1375,7 +1375,7 @@ const Scope = {
       $("cnSerial").style.display = o?.usesSerial ? "block" : "none";
     };
     kind.onchange = () => {
-      // The usual addresses, as on the laptop: swap them in if another type's usual address is showing.
+      // The usual addresses, as in the browser UI: swap them in if another type's usual address is showing.
       const usual = { WifiAux: ["1.2.3.4", "2000"], NexStarTcp: ["1.2.3.4", "4030"], Alpaca: ["localhost", "11111"] };
       const mine = usual[kind.value], host = $("cnHost").value.trim().toLowerCase(), port = $("cnPort").value;
       if (mine && Object.entries(usual).some(([k, [h, p]]) => k !== kind.value && h === host && p === port)) {
@@ -1549,7 +1549,7 @@ function aimNow() {
 function sendAim(track) {
   const a = aimNow();
   hereChain = hereChain.then(() => api("aim", { alt: a.alt, az: a.az, track }))
-    .catch(() => ({ ok: false, message: "Could not reach the laptop" }));
+    .catch(() => ({ ok: false, message: "Could not reach the server" }));
   return hereChain;
 }
 
@@ -1689,7 +1689,7 @@ function satellitesHtml(d, all) {
   if (!d) return "";
   const now = Date.now(), list = d.passes.filter(p => Date.parse(p.visibleToUtc) > now);
   let html = `<h3 class="sats">Satellite passes</h3>`;
-  if (!list.length) return html + `<p class="small">${esc(d.enabled ? d.status || "No visible passes in the next 24 hours." : "Satellite downloads are off on the laptop (Settings).")}</p>`;
+  if (!list.length) return html + `<p class="small">${esc(d.enabled ? d.status || "No visible passes in the next 24 hours." : "Satellite downloads are turned off in the server's settings.")}</p>`;
   html += (all ? list : list.slice(0, 5)).map(p => {
     const from = Date.parse(p.visibleFromUtc), to = Date.parse(p.visibleToUtc);
     const when = from <= now ? `Visible now, until ${clockHM(to)}` : `Visible ${clockHM(from)}–${clockHM(to)} (${inTime(from - now)})`;
@@ -1702,7 +1702,7 @@ function satellitesHtml(d, all) {
       ${mag}</div>`;
   }).join("");
   if (list.length > 5) html += `<div class="row"><button id="tnSatsMore">${all ? "Show fewer" : `Show all ${list.length}`}</button></div>`;
-  return html + `<p class="small">Magnitudes: smaller is brighter; ~ marks a guess from the satellite's size. Tap a pass for which eyepiece to use. Follow a pass from the Satellites page in the laptop's browser.</p><h3 class="sats">Objects</h3>`;
+  return html + `<p class="small">Magnitudes: smaller is brighter; ~ marks a guess from the satellite's size. Tap a pass for which eyepiece to use. Follow a pass from the Satellites page in the browser UI.</p><h3 class="sats">Objects</h3>`;
 }
 
 // --- Weather ------------------------------------------------------------------------------------
@@ -1715,7 +1715,7 @@ PAGES.weather = {
   render(w) {
     const page = $("v-weather");
     if (!w.enabled) {
-      page.innerHTML = `<div class="card"><h3>Weather</h3><p>The forecast download is off on the laptop.</p>
+      page.innerHTML = `<div class="card"><h3>Weather</h3><p>The forecast download is turned off on the server.</p>
         <div class="row"><button class="primary" id="wxOn">Turn it on</button></div>
         <p class="small">Hourly forecasts from open-meteo.com (free, no account). Your location is sent rounded to about 1 km.</p></div>`;
       $("wxOn").onclick = async () => {
@@ -1746,7 +1746,7 @@ PAGES.weather = {
 PAGES.settings = {
   async show() {
     $("v-settings").innerHTML = `<p>Loading…</p>`;
-    if (await loadSettings()) this.render(); else $("v-settings").innerHTML = `<p>Could not reach the laptop.</p>`;
+    if (await loadSettings()) this.render(); else $("v-settings").innerHTML = `<p>Could not reach the server.</p>`;
   },
   render() {
     const s = S.settings;
@@ -1780,9 +1780,9 @@ PAGES.settings = {
         <p class="small">Tonight rates what your telescope will show from how dark your sky is. It starts from a light-pollution atlas; counting stars on a chart of the sky, or measuring with the camera (experimental), measures your own sky (your trees, your neighbours' lights).</p>
       </div>
       <div class="card" style="margin-top:12px">
-        <h3>Laptop</h3>
+        <h3>Server</h3>
         <label class="toggle"><span>Download the weather forecast</span><input type="checkbox" id="stWx"${s.weatherEnabled ? " checked" : ""}></label>
-        <label class="toggle"><span>Night mode on the laptop</span><input type="checkbox" id="stNight"${s.nightMode ? " checked" : ""}></label>
+        <label class="toggle"><span>Night mode in the browser UI</span><input type="checkbox" id="stNight"${s.nightMode ? " checked" : ""}></label>
       </div>
       <div class="card">
         <h3>Help</h3>
@@ -1810,7 +1810,7 @@ PAGES.settings = {
     try {
       const d = await api("darkness");
       if ($("skyText")) { $("skyText").textContent = d.sky; $("stAtlas").style.display = d.setHere ? "" : "none"; }
-    } catch (_) { if ($("skyText")) $("skyText").textContent = "The laptop's app can't measure the sky's darkness."; }
+    } catch (_) { if ($("skyText")) $("skyText").textContent = "The server can't measure the sky's darkness."; }
   },
   async save(update, quiet) {
     for (const k of ["minGotoAltitude", "maxGotoAltitude"]) if (k in update && !Number.isFinite(update[k])) { toast("The GoTo altitudes must be numbers."); return false; }
@@ -1901,7 +1901,7 @@ const darknessTest = {
 
 /**
  * Measures the sky's darkness with the camera (experimental). A few seconds of video are averaged into one
- * picture of linear light (the green channel, with the video's sRGB curve undone) and sent to the laptop, which
+ * picture of linear light (the green channel, with the video's sRGB curve undone) and sent to the server, which
  * recognises the stars in it and measures the sky's glow against them, so the camera needs no calibration.
  * Where the browser allows it (Chrome on Android, mostly) the exposure is set by hand, longer than video's own.
  */
@@ -1910,9 +1910,9 @@ const cameraSky = {
   start() {
     if (!navigator.mediaDevices?.getUserMedia) { toast("This browser can't share the camera."); return; }
     modal(`<h2>Measure with the camera</h2>
-      <p>The camera watches the sky for about 10 seconds, and the laptop measures the sky's glow against the stars it recognises in the picture. This is experimental.</p>
+      <p>The camera watches the sky for about 10 seconds, and the server measures the sky's glow against the stars it recognises in the picture. This is experimental.</p>
       <p>Best: after Start, lay the phone <b>screen down</b> on a car roof, a table or the ground, so the camera looks straight up, away from lights. It waits 5 seconds and buzzes when it's done. Or hold it very still, pointing high.</p>
-      <p class="small">It needs a clear sky with a few bright stars in view and no Moon in the picture. The pictures are kept on the laptop to help tune this.</p>
+      <p class="small">It needs a clear sky with a few bright stars in view and no Moon in the picture. The pictures are kept on the server to help tune this.</p>
       <div class="row"><button class="primary" id="yesBtn">Start</button><button id="noBtn">Cancel</button></div>`);
     $("noBtn").onclick = closeModal;
     $("yesBtn").onclick = () => { closeModal(); this.run(); };
@@ -2034,7 +2034,7 @@ const cameraSky = {
     const head = new Uint8Array(4);
     new DataView(head.buffer).setInt32(0, json.length, true);
     const body = new Blob([head, json, new Uint8Array(shot.mean.buffer), shot.sat]);
-    toast("Measuring the sky on the laptop…");
+    toast("Measuring the sky on the server…");
     let r;
     try {
       const res = await fetch("api/darkness/camera", { method: "POST", headers: { "X-Key": KEY, "Content-Type": "application/octet-stream" }, body, cache: "no-store" });
@@ -2054,7 +2054,7 @@ const cameraSky = {
 };
 
 /**
- * Sets the laptop's location from the phone's GPS. Watches for a few seconds to let the fix settle,
+ * Sets the observing location from the phone's GPS. Watches for a few seconds to let the fix settle,
  * keeps the most accurate reading, then asks before saving it.
  */
 let gpsWatch = null;
@@ -2077,8 +2077,8 @@ function useGps() {
     modal(`<h2>Use this location?</h2>
       <p><b>${lat}, ${lon}</b><br>Accurate to about ${Math.round(c.accuracy)} m${elev != null ? `; elevation about ${elev} m` : ""}.</p>
       ${rough ? `<p class="small">That is rough: the phone may not have a GPS fix yet (location services set to approximate, or indoors). It is still close enough for the sky, but you can wait outdoors and try again.</p>` : ""}
-      <p class="small">The laptop's Tonight list, alignment stars and weather move to this place${elev == null ? "; the elevation is left as it is" : ""}.</p>
-      <div class="row"><button class="primary" id="yesBtn">Save on the laptop</button><button id="noBtn">Cancel</button></div>`);
+      <p class="small">The Tonight list, alignment stars and weather move to this place${elev == null ? "; the elevation is left as it is" : ""}.</p>
+      <div class="row"><button class="primary" id="yesBtn">Save on the server</button><button id="noBtn">Cancel</button></div>`);
     $("noBtn").onclick = closeModal;
     $("yesBtn").onclick = async () => {
       closeModal();
@@ -2131,7 +2131,7 @@ async function showAlignmentDetails() {
   $("alStars").onclick = e => {
     const item = e.target.closest(".item"); if (!item) return;
     closeModal();
-    S.targetId = item.dataset.id; tellLaptop();
+    S.targetId = item.dataset.id; tellServer();
     if (S.step !== "finished") S.step = "pick";
     renderPanel();
   };
@@ -2327,7 +2327,7 @@ function addLandmark() {
       <label class="field"><span>Spot above ground (m)</span><input type="text" id="lmHeight" value="0" inputmode="decimal"></label>
       <label class="field"><span>Ground above sea (m)</span><input type="text" id="lmGround" placeholder="look it up" inputmode="decimal"></label>
     </div>
-    <p class="small">The spot is what you will centre: the top of a 30 m mast is 30 m above the ground; a hilltop is 0. The ground's height is looked up online (${esc(d.attribution)}), which sends the landmark's and your position; type it from a map if the laptop is offline.</p>
+    <p class="small">The spot is what you will centre: the top of a 30 m mast is 30 m above the ground; a hilltop is 0. The ground's height is looked up online (${esc(d.attribution)}), which sends the landmark's and your position; type it from a map if the server is offline.</p>
     <p class="small" id="lmInfo"></p>
     <div class="row"><button class="primary" id="lmSave">Save</button><button id="lmCancel">Cancel</button></div>`);
   const info = t => { $("lmInfo").textContent = t; };
@@ -2373,7 +2373,7 @@ function addLandmark() {
       if (!r.ok) { info(r.message); return; }
       stop(); closeModal(); toast(r.message);
       await loadLandmarks();
-    } catch (_) { info("Could not reach the laptop."); }
+    } catch (_) { info("Could not reach the server."); }
     finally { const b = $("lmSave"); if (b) b.disabled = false; }
   };
 }

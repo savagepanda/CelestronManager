@@ -22,7 +22,7 @@ public sealed record PhoneState(
     PhoneSkyObject? Selected,
     /// Goes up every time the selection on the PC changes, so the phone can follow it.
     int SelectionSeq,
-    /// The rest of the laptop's panel, for the phone remote.
+    /// The rest of the server's telescope panel, for the phone remote.
     PhoneRemoteState? Remote = null,
     /// Questions and messages waiting for an answer in the browser (a headless host has no screen to show them on).
     IReadOnlyList<PhonePrompt>? Prompts = null,
@@ -98,7 +98,7 @@ public interface IPhoneBridge
 
     Task AbortAsync();
 
-    // --- the phone remote: the laptop's other tabs ---------------------------------------------
+    // --- the phone remote: the server's other tabs ---------------------------------------------
 
     /// <summary>Find object: matches for <paramref name="query"/> (planets and the Messier list when empty).</summary>
     Task<IReadOnlyList<PhoneObjectRow>> SearchAsync(string query);

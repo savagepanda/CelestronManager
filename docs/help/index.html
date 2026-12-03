@@ -197,7 +197,7 @@
   <ul>
     <li>If you know better (your own SQM reading, or a dark corner of a bright town), type a Bortle class or an SQM reading under <b>Sky darkness</b> in Settings. <b>Use the atlas</b> goes back. A value set by hand applies within 10 km of where you set it, so a trip to a dark site uses the atlas there.</li>
     <li>On the phone, <b>Settings → Count stars</b> measures your sky. It picks a well-known star field high up (the Big Dipper, Orion, Cygnus...) and shows it as charts with fainter and fainter stars. Pick the chart that matches what you see: the faintest stars you can still make out give the sky's brightness. Do it when it is fully dark, after 15–20 minutes away from lights; if the Moon is up, its light is allowed for.</li>
-    <li><b>Settings → Measure with camera</b> (experimental) measures it with the phone's camera instead. Press Start, then lay the phone screen down on a car roof, a table or the ground so the camera looks straight up (or hold it very still, pointing high). After 5 seconds it averages about 10 seconds of video and buzzes when done. The laptop recognises the stars in the picture and compares the sky's glow with their light, so the camera needs no calibration. It needs a clear sky with a few bright stars in view and no Moon in the picture. <b>Use this reading</b> takes it as your sky. A sky darker than the camera can see gives only "at least" a value; count stars there instead. Phone video is processed in ways a web page can't turn off, so treat the result as a good estimate rather than a meter reading. The last 30 pictures are kept in a <code>sky-captures</code> folder next to the telescope's settings, to help tune this.</li>
+    <li><b>Settings → Measure with camera</b> (experimental) measures it with the phone's camera instead. Press Start, then lay the phone screen down on a car roof, a table or the ground so the camera looks straight up (or hold it very still, pointing high). After 5 seconds it averages about 10 seconds of video and buzzes when done. The server recognises the stars in the picture and compares the sky's glow with their light, so the camera needs no calibration. It needs a clear sky with a few bright stars in view and no Moon in the picture. <b>Use this reading</b> takes it as your sky. A sky darker than the camera can see gives only "at least" a value; count stars there instead. Phone video is processed in ways a web page can't turn off, so treat the result as a good estimate rather than a meter reading. The last 30 pictures are kept in a <code>sky-captures</code> folder next to the telescope's settings, to help tune this.</li>
   </ul>
   <p>The ratings in <a href="#tonight">Tonight</a> add the Moon and twilight to this, at each object's place in the sky.</p>
 </article>
@@ -318,7 +318,7 @@
     <li>Set your location from the phone's GPS while standing at the telescope (Settings tab). Landmark directions are worked out from it, so it must be right to a few metres.</li>
     <li>On the <b>Align</b> tab, tap <i>By day? Align on landmarks</i>, then <b>Add a landmark</b>.</li>
     <li>Find it on the map and tap it. The blue dot is you; hold the phone up towards the landmark and the dashed line shows which way you face, so the landmark is somewhere along it. You can also paste a position copied from a maps app.</li>
-    <li>Give it a name and the height above the ground of the spot you will centre (the top of a 30 m mast: 30; a hilltop: 0). The ground's height is looked up online; if the laptop is offline, type it from a map.</li>
+    <li>Give it a name and the height above the ground of the spot you will centre (the top of a 30 m mast: 30; a hilltop: 0). The ground's height is looked up online; if the server is offline, type it from a map.</li>
     <li>Tap the landmark, move the telescope until that spot is centred in the eyepiece, and tap <b>It's centred: align</b>.</li>
   </ol>
   <h3>Getting it right</h3>
@@ -339,7 +339,7 @@
     <li>On the phone page, tap <b>Skyline</b> and allow the camera. It shows the camera picture with a dashed line across the middle.</li>
     <li>Stand at the telescope with the phone at eyepiece height. A tree 5 m away looks very different from 2 m to one side.</li>
     <li>Put the dashed line on the treetops and roofs, hold <b>Hold and sweep</b> and turn slowly all the way round. Sweep again over any part to redo it; <b>Undo</b> takes back the last sweep.</li>
-    <li>Tap <b>Save on the laptop</b>.</li>
+    <li>Tap <b>Save on the server</b>.</li>
   </ol>
   <p>The sky view then draws your skyline as a silhouette (<b>View → Skyline</b> turns it off), Tonight and the alignment stars leave out what's behind it, and GoTo asks before slewing there.</p>
   <ul>

@@ -115,7 +115,7 @@ public partial class TelescopeSession
         AddLog($"Phone: skyline saved ({profile.KnownDegrees}° of 360° traced, highest {profile.MaxAltitude:0}°).");
         RefreshAfterHorizonChange();
         return new(true, profile.KnownDegrees >= 350
-            ? "Skyline saved on the laptop."
+            ? "Skyline saved on the server."
             : $"Saved. {profile.KnownDegrees}° of 360° traced; the rest counts as a clear horizon.");
     }
 }
