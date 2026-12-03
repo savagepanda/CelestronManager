@@ -6,6 +6,17 @@ using OpenGoTo.Core.Mount;
 
 namespace OpenGoTo.Core.Simulation;
 
+/// <summary>How a simulated motor controller's GoTo gets from one 24-bit position count to another.</summary>
+public enum AuxGotoPath
+{
+    /// <summary>The short way round, across the wrap-around point if need be.</summary>
+    Shortest,
+    /// <summary>Counts are plain numbers 0..2^24: never crosses 0, so it may go nearly a whole turn the other way.</summary>
+    Unsigned,
+    /// <summary>Counts are signed, -2^23..2^23: never crosses half a turn.</summary>
+    Signed,
+}
+
 /// <summary>
 /// Emulates the Evolution's AUX motor controllers behind the WiFi module: a TCP server on localhost
 /// that echoes every packet (as the real WiFi bridge does) and answers motor commands.
@@ -30,6 +41,12 @@ public sealed class AuxSimulator : IAsyncDisposable
     public double GotoFastDegPerSec { get; set; } = 4;
     public double GotoSlowDegPerSec { get; set; } = 0.5;
     public int PacketsReceived { get; private set; }
+
+    /// <summary>How a GoTo gets to its target (it isn't known which the real controllers do).</summary>
+    public AuxGotoPath GotoPath { get; set; } = AuxGotoPath.Shortest;
+
+    /// <summary>The longest turn any GoTo has asked of a motor (degrees), to catch a GoTo that goes the long way round.</summary>
+    public double LongestGotoDeg { get; private set; }
 
     public void Start()
     {
@@ -95,7 +112,7 @@ public sealed class AuxSimulator : IAsyncDisposable
         {
             if (m.GotoTargetDeg is { } target)
             {
-                double diff = AstroMath.Normalize180(target - m.PositionDeg);
+                double diff = GotoDistance(m.PositionDeg, target);
                 double step = m.GotoSpeed * dt;
                 if (Math.Abs(diff) <= step) { m.PositionDeg = target; m.GotoTargetDeg = null; }
                 else m.PositionDeg += Math.Sign(diff) * step;
@@ -111,6 +128,14 @@ public sealed class AuxSimulator : IAsyncDisposable
             m.PositionDeg = AstroMath.Normalize360(m.PositionDeg);
         }
     }
+
+    /// <summary>How far (degrees, sign = direction) a GoTo turns from one position to another.</summary>
+    private double GotoDistance(double fromDeg, double toDeg) => GotoPath switch
+    {
+        AuxGotoPath.Unsigned => AstroMath.Normalize360(toDeg) - AstroMath.Normalize360(fromDeg),
+        AuxGotoPath.Signed => AstroMath.Normalize180(toDeg) - AstroMath.Normalize180(fromDeg),
+        _ => AstroMath.Normalize180(toDeg - fromDeg),
+    };
 
     private async Task AcceptLoopAsync()
     {
@@ -176,6 +201,7 @@ public sealed class AuxSimulator : IAsyncDisposable
                 case AuxCommand.GotoFast:
                 case AuxCommand.GotoSlow:
                     m.GotoTargetDeg = AuxMount.StepsToDegrees(p.DataAsInt());
+                    LongestGotoDeg = Math.Max(LongestGotoDeg, Math.Abs(GotoDistance(m.PositionDeg, m.GotoTargetDeg.Value)));
                     m.GotoSpeed = p.Command == AuxCommand.GotoFast ? GotoFastDegPerSec : GotoSlowDegPerSec;
                     m.MoveRateDegPerSec = 0;
                     m.GuideRateDegPerSec = 0;

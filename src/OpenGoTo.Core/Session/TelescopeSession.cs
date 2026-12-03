@@ -54,8 +54,8 @@ public partial class TelescopeSession : ObservableObject
         _latitudeText = settings.LatitudeDeg.ToString("0.000000", CultureInfo.InvariantCulture);
         _longitudeText = settings.LongitudeDeg.ToString("0.000000", CultureInfo.InvariantCulture);
         _elevationText = settings.ElevationM.ToString("0", CultureInfo.InvariantCulture);
-        _minGotoAltitude = settings.MinGotoAltitudeDeg;
-        _maxGotoAltitude = settings.MaxGotoAltitudeDeg;
+        (_minGotoAltitude, _maxGotoAltitude) = UsableGotoLimits(settings.MinGotoAltitudeDeg, settings.MaxGotoAltitudeDeg);
+        InitSafety();
         _reverseAzimuthButtons = settings.ReverseAzimuthButtons;
         _reverseAltitudeButtons = settings.ReverseAltitudeButtons;
         _nightMode = settings.NightMode;
@@ -240,14 +240,14 @@ public partial class TelescopeSession : ObservableObject
         if (IsConnected) return;
         IsBusy = true;
         ConnectionStatus = "Connecting...";
+        ResetSafetyForConnection();
         try
         {
             _mount = await CreateMountAsync();
             _mount.ConnectionLost += OnConnectionLost;
+            ApplySafetyToMount();
             if (_mount is AuxMount aux)
             {
-                aux.MinGotoAltitudeDeg = MinGotoAltitude;
-                aux.MaxGotoAltitudeDeg = MaxGotoAltitude;
                 aux.Log += (_, msg) => _context.Post(_ => AddLog(msg, msg.Contains("failed")), null);
             }
             if (_mount is AscomMount ascom)
@@ -486,6 +486,7 @@ public partial class TelescopeSession : ObservableObject
             _suppressTrackingSet = false;
             ConnectionStatus = "Connected";
             UpdateFollowState();
+            await WatchSunAsync(s);
         }
         catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or IOException or InvalidOperationException or FormatException)
         {
@@ -526,14 +527,14 @@ public partial class TelescopeSession : ObservableObject
     {
         if (_mount is null || !_movingAxes.Remove(axis)) return;
         if (NudgeFollower(axis, 0)) return;
-        await RunMountActionAsync(m => m.MoveAxisAsync(axis, 0, Timeout(5)), null);
+        await StopReliablyAsync(m => m.MoveAxisAsync(axis, 0, Timeout(5)), null);
     }
 
     [RelayCommand]
     private async Task AbortAsync()
     {
         _movingAxes.Clear();
-        await RunMountActionAsync(m => m.AbortAsync(Timeout(5)), "Stopped.");
+        await StopReliablyAsync(m => m.AbortAsync(Timeout(5)), "Stopped.");
     }
 
     // --- selected object / GoTo / Sync ------------------------------------------------------
@@ -610,43 +611,51 @@ public partial class TelescopeSession : ObservableObject
     }
 
     /// <summary>Why a GoTo to this altitude is not allowed (outside the Settings limits), or null if it is.</summary>
-    public string? GotoAltitudeProblem(double altDeg) => GotoAltitudeLimits.Problem(altDeg, MinGotoAltitude, MaxGotoAltitude);
+    public string? GotoAltitudeProblem(double altDeg) => GotoAltitudeLimits.Problem(altDeg, GotoMinDeg, GotoMaxDeg);
 
     /// <summary>Tells the user and returns false if the target is outside the GoTo altitude limits.</summary>
     private bool CheckGotoAltitude(HorizontalCoordinates hz, string name)
     {
         if (GotoAltitudeProblem(hz.AltDeg) is not { } problem) return true;
-        _prompt.Notify(hz.AltDeg < MinGotoAltitude ? "Too low" : "Too high",
+        _prompt.Notify(hz.AltDeg < GotoMinDeg ? "Too low" : "Too high",
             $"{name} is at altitude {hz.AltDeg:0.0}°, {problem}.\n\nThe limits can be changed in Settings.", PromptStyle.Warning);
         return false;
     }
 
-    private Task<bool> ConfirmSunSafetyAsync(CelestialObject obj, DateTime utc)
+    private async Task<bool> ConfirmSunSafetyAsync(CelestialObject obj, DateTime utc)
     {
         if (obj.Kind == ObjectKind.Sun)
         {
-            return _prompt.ConfirmAsync("Solar safety",
+            bool fitted = await _prompt.ConfirmAsync("Solar safety",
                 "DANGER: Never look at the Sun through the telescope or finder without a certified full-aperture solar filter. " +
                 "Permanent eye damage and damage to the telescope can occur instantly.\n\n" +
                 "Is a proper solar filter securely fitted to the front of the telescope, and the finder covered?",
                 PromptStyle.Warning);
+            if (fitted) TurnSunProtectionOff("a solar filter is fitted");
+            return fitted;
         }
-        return ConfirmNotNearSunAsync(obj.GetHorizontal(utc, Site), obj.DisplayName, utc);
+        return await ConfirmNotNearSunAsync(obj.GetHorizontal(utc, Site), obj.DisplayName, utc);
     }
 
-    /// <summary>Asks before slewing within 20° of the Sun while it is up.</summary>
-    private Task<bool> ConfirmNotNearSunAsync(HorizontalCoordinates target, string name, DateTime utc)
+    /// <summary>
+    /// Asks before slewing within 20° of the Sun while it is up (unless Sun protection is already off,
+    /// a filter confirmed). Yes means a filter is fitted, so it turns Sun protection off.
+    /// </summary>
+    private async Task<bool> ConfirmNotNearSunAsync(HorizontalCoordinates target, string name, DateTime utc)
     {
+        if (!SunProtection) return true;
         var sunHz = new SolarSystemObject(SolarSystemBody.Sun).GetHorizontal(utc, Site);
         double sep = target.SeparationTo(sunHz);
         if (sunHz.AltDeg > -1 && sep < 20)
         {
-            return _prompt.ConfirmAsync("Near the Sun",
+            bool fitted = await _prompt.ConfirmAsync("Near the Sun",
                 $"{name} is only {sep:0}° from the Sun, which is above the horizon. The telescope could swing across " +
                 "or near the Sun on the way.\n\nContinue only if the telescope has a solar filter fitted. Continue?",
                 PromptStyle.Warning);
+            if (fitted) TurnSunProtectionOff("a solar filter is fitted");
+            return fitted;
         }
-        return Task.FromResult(true);
+        return true;
     }
 
     /// <summary>The Align buttons: asks first, since aligning on the wrong object throws GoTo off.</summary>
@@ -974,16 +983,6 @@ public partial class TelescopeSession : ObservableObject
     {
         _settings.MapTilesEnabled = value;
         _settings.Save();
-    }
-
-    partial void OnMinGotoAltitudeChanged(double value)
-    {
-        if (_mount is AuxMount aux) aux.MinGotoAltitudeDeg = value;
-    }
-
-    partial void OnMaxGotoAltitudeChanged(double value)
-    {
-        if (_mount is AuxMount aux) aux.MaxGotoAltitudeDeg = value;
     }
 
     [RelayCommand]

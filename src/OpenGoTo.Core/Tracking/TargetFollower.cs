@@ -144,16 +144,29 @@ public sealed class TargetFollower : IAsyncDisposable
         }
         finally
         {
-            SetStatus(FollowPhase.Ended, endMessage);
             if (begun)
             {
-                try
+                // The axes keep turning at the last speed until told otherwise, so try hard to stop them.
+                for (int attempt = 1; ; attempt++)
                 {
-                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                    await _drive.EndAsync(timeout.Token).ConfigureAwait(false);
+                    try
+                    {
+                        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                        await _drive.EndAsync(timeout.Token).ConfigureAwait(false);
+                        break;
+                    }
+                    catch (Exception) when (attempt < 3)
+                    {
+                        // try again
+                    }
+                    catch (Exception ex)
+                    {
+                        endMessage += $" Stopping the motors failed ({ex.Message}): the telescope may still be moving. Press Stop, or switch the mount off.";
+                        break;
+                    }
                 }
-                catch (Exception) { /* the connection may be gone */ }
             }
+            SetStatus(FollowPhase.Ended, endMessage);
             Log?.Invoke(this, endMessage);
         }
     }
@@ -173,6 +186,7 @@ public sealed class TargetFollower : IAsyncDisposable
         for (var t = now; t < now + LookAheadForStart; t += TimeSpan.FromSeconds(1))
         {
             if (Target.LookAt(t) is not { } look || !InReach(look)) continue;
+            if (Limits.Sun?.TooClose(Aim(look), t) is not null) continue;
             var (az, alt) = _drive.ToAxes(Aim(look));
             double distance = Math.Max(Math.Abs(AstroMath.Normalize180(az - curAz)), Math.Abs(alt - curAlt));
             double slewSeconds = distance < 1 ? 0 : distance / SlewDegPerSec + SlewOverheadSeconds;
@@ -234,6 +248,12 @@ public sealed class TargetFollower : IAsyncDisposable
             if (!followed && now > meetUtc + TimeSpan.FromMinutes(1) && !InReach(current.Value))
                 return $"{Target.Name} did not arrive where it was expected ({Describe(current.Value)}).";
 
+            // Never follow into the Sun: stop before the telescope gets near it.
+            if (Limits.Sun is { } sun && (sun.TooClose(Aim(look.Value), aimTime) ?? sun.TooClose(Aim(current.Value), now)) is { } sunDeg)
+                return $"Stopped following {Target.Name}: the telescope would have come {sunDeg:0}° from the Sun " +
+                       $"(the limit is {sun.AvoidDeg:0}°). Never look at or near the Sun without a solar filter; if one is fitted, " +
+                       "turn Sun protection off under Safety in Settings.";
+
             var (wantAz, wantAlt) = _drive.ToAxes(Aim(look.Value));
             var (curAz, curAlt) = await _drive.ReadAxesAsync(ct).ConfigureAwait(false);
             double seconds = Math.Max((aimTime - _clock()).TotalSeconds, 0.2);
@@ -262,11 +282,11 @@ public sealed class TargetFollower : IAsyncDisposable
         }
     }
 
-    /// <summary>Where to point for a position: inside the altitude limits, plus the nudged offset.</summary>
+    /// <summary>Where to point for a position: plus the nudged offset, kept inside the altitude limits.</summary>
     private HorizontalCoordinates Aim(LookAngles look)
     {
         var (dAz, dAlt) = Offset;
-        double alt = Math.Clamp(look.AltDeg, Limits.MinAltDeg, Limits.MaxAltDeg) + dAlt;
+        double alt = Math.Clamp(look.AltDeg + dAlt, Limits.MinAltDeg, Limits.MaxAltDeg);
         return new HorizontalCoordinates(alt, AstroMath.Normalize360(look.AzDeg + dAz));
     }
 

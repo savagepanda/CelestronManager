@@ -4,14 +4,28 @@ using OpenGoTo.Core.Horizon;
 
 namespace OpenGoTo.Core.Tracking;
 
-/// <summary>What limits following: how fast the mount can turn, the GoTo altitude limits and the skyline.</summary>
+/// <summary>What limits following: how fast the mount can turn, the GoTo altitude limits, the skyline and the Sun.</summary>
 /// <param name="BelowHorizonOk">
 /// Down to <paramref name="MinAltDeg"/> even below the horizon: for something on the ground or the water
 /// that the user is pointing at, seen from higher up.
 /// </param>
-public sealed record FollowLimits(double MaxRateDegPerSec, double MinAltDeg, double MaxAltDeg, HorizonProfile? Skyline = null, bool BelowHorizonOk = false)
+/// <param name="Sun">Keeps the telescope away from the Sun; null when a solar filter is fitted (Sun protection off).</param>
+public sealed record FollowLimits(double MaxRateDegPerSec, double MinAltDeg, double MaxAltDeg, HorizonProfile? Skyline = null, bool BelowHorizonOk = false, SunGuard? Sun = null)
 {
     public const double DefaultMaxRateDegPerSec = 3.0;
+}
+
+/// <summary>Where the Sun is at a time, and how close to it the telescope may be pointed while it is up.</summary>
+public sealed record SunGuard(Func<DateTime, HorizontalCoordinates> SunAt, double AvoidDeg)
+{
+    /// <summary>How far a position is from the Sun if that is too close (the Sun up and within <see cref="AvoidDeg"/>), else null.</summary>
+    public double? TooClose(HorizontalCoordinates position, DateTime utc)
+    {
+        var sun = SunAt(utc);
+        if (sun.AltDeg <= -1) return null;
+        double sep = position.SeparationTo(sun);
+        return sep < AvoidDeg ? sep : null;
+    }
 }
 
 /// <summary>Why the telescope can't follow at a moment, best first.</summary>

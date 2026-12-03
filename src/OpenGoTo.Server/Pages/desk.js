@@ -560,6 +560,9 @@ function renderSettings(fill) {
   }
   setCheck($("sWeather"), s.weatherEnabled);
   setCheck($("sTiles"), s.mapTilesEnabled);
+  setCheck($("sSun"), s.sunProtection);
+  setCheck($("sLimitStops"), s.stopAtAltitudeLimits);
+  setCheck($("sAlignCheck"), s.checkAlignmentStars);
   const m = S.movers;
   setCheck($("sSatellites"), m.satellitesEnabled);
   setCheck($("sAircraft"), m.aircraftEnabled);
@@ -583,6 +586,10 @@ $("saveSettings").onclick = async () => {
   }
 };
 $("sWeather").onchange = e => setValues({ weatherEnabled: e.target.checked });
+// Unticking Sun protection asks for a solar filter first, so the box shows the server's answer, not the click.
+$("sSun").onchange = e => { const on = e.target.checked; e.target.checked = S.settings.sunProtection; setValues({ sunProtection: on }); };
+$("sLimitStops").onchange = e => setValues({ stopAtAltitudeLimits: e.target.checked });
+$("sAlignCheck").onchange = e => setValues({ checkAlignmentStars: e.target.checked });
 $("sTiles").onchange = e => { setValues({ mapTilesEnabled: e.target.checked }); map.refresh(); };
 $("clearHorizon").onclick = () => command("clearHorizon");
 $("sSatellites").onchange = e => setValues({ satellitesEnabled: e.target.checked });

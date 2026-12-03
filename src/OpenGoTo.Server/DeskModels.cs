@@ -49,7 +49,8 @@ public sealed record DeskNameValue(string Name, string Value);
 public sealed record DeskSettings(
     string Latitude, string Longitude, string Elevation, bool LocationConfirmed, double MinGotoAltitude, double MaxGotoAltitude,
     bool ReverseAzimuthButtons, bool ReverseAltitudeButtons, bool NightMode, bool WeatherEnabled, bool MapTilesEnabled, string MapSize,
-    bool ShareActivity);
+    bool ShareActivity,
+    bool SunProtection, bool StopAtAltitudeLimits, bool CheckAlignmentStars);
 
 public sealed record DeskSite(double LatitudeDeg, double LongitudeDeg, double ElevationM);
 

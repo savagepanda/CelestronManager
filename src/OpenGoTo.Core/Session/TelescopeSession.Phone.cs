@@ -247,7 +247,7 @@ public partial class TelescopeSession
         var now = DateTime.UtcNow;
         var apparent = new HorizontalCoordinates(altDeg, AstroMath.Normalize360(azDeg));
         if (apparent.AltDeg < PointedMinAltDeg) return new(false, $"That is {-apparent.AltDeg:0}° below the horizon: too low to point the telescope at.");
-        if (apparent.AltDeg > MaxGotoAltitude) return new(false, $"That is above the GoTo limit of {MaxGotoAltitude:0}° (too close to overhead).");
+        if (apparent.AltDeg > GotoMaxDeg) return new(false, $"That is above the GoTo limit of {GotoMaxDeg:0}° (too close to overhead).");
         bool followingPoint = mount.Follower is { IsRunning: true } f && _pointed is not null && ReferenceEquals(f.Target, _pointed);
         var sun = new SolarSystemObject(SolarSystemBody.Sun).GetHorizontal(now, Site);
         if (sun.AltDeg > -1 && apparent.SeparationTo(sun) < 20)

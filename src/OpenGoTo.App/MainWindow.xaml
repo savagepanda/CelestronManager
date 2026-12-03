@@ -603,7 +603,7 @@
                                                         <Button Content="Clear skyline" HorizontalAlignment="Left" Command="{Binding ClearHorizonCommand}"
                                                                 IsEnabled="{Binding HasHorizon}" Margin="0,0,0,16" />
 
-                                                        <TextBlock Text="TELESCOPE" Style="{StaticResource CardTitle}" />
+                                                        <TextBlock Text="SAFETY" Style="{StaticResource CardTitle}" />
                                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
                                                             <TextBlock Text="Lowest GoTo altitude" Style="{StaticResource Label}" Width="140" />
                                                             <TextBox Width="80" Text="{Binding MinGotoAltitude}" />
@@ -614,6 +614,17 @@
                                                             <TextBox Width="80" Text="{Binding MaxGotoAltitude}" />
                                                             <TextBlock Text="degrees; keeps a diagonal or camera from hitting the mount near overhead" Style="{StaticResource Help}" Margin="10,0" VerticalAlignment="Center" />
                                                         </StackPanel>
+                                                        <CheckBox Content="Keep the telescope away from the Sun" IsChecked="{Binding SunProtection}" Margin="0,4,0,0" />
+                                                        <TextBlock Style="{StaticResource Help}" TextWrapping="Wrap" Margin="22,0,0,4"
+                                                                   Text="Stops the telescope when it comes within 15° of the Sun, and keeps following away from it. Turning this off asks you to confirm a solar filter is fitted; it comes back on each time you connect." />
+                                                        <CheckBox Content="Stop the arrow buttons, tracking and following at the GoTo altitudes" IsChecked="{Binding StopAtAltitudeLimits}" Margin="0,4,0,0" />
+                                                        <TextBlock Style="{StaticResource Help}" TextWrapping="Wrap" Margin="22,0,0,4"
+                                                                   Text="Over WiFi or the AUX port, once aligned. GoTo always keeps to them." />
+                                                        <CheckBox Content="Refuse an alignment star that doesn't fit" IsChecked="{Binding CheckAlignmentStars}" Margin="0,4,0,0" />
+                                                        <TextBlock Style="{StaticResource Help}" TextWrapping="Wrap" Margin="22,0,0,12"
+                                                                   Text="Catches aligning on the wrong star, which can send GoTo below the horizon (WiFi or AUX port)." />
+
+                                                        <TextBlock Text="BUTTONS" Style="{StaticResource CardTitle}" />
                                                         <CheckBox Content="Reverse left/right buttons" IsChecked="{Binding ReverseAzimuthButtons}" Margin="0,4" />
                                                         <CheckBox Content="Reverse up/down buttons" IsChecked="{Binding ReverseAltitudeButtons}" Margin="0,4" />
                                                         <Button Content="Save settings" Style="{StaticResource PrimaryButton}" Command="{Binding SaveSettingsCommand}"

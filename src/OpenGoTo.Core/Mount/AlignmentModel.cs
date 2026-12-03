@@ -84,6 +84,40 @@ public sealed class AlignmentModel
         Solve();
     }
 
+    /// <summary>Tripod tilt beyond which an alignment is taken to include a wrong star.</summary>
+    public const double MaxPlausibleTiltDeg = 10;
+
+    /// <summary>RMS error beyond which an alignment is taken to include a wrong star.</summary>
+    public const double MaxPlausibleRmsArcmin = 60;
+
+    /// <summary>
+    /// Why the model is not believable (an object aligned on was probably not the one centred), or null.
+    /// A wrong star bends the model: the fit needs a tripod tilted further than any real one, or misses
+    /// the points by degrees. GoTo with such a model can send the tube below the horizon.
+    /// </summary>
+    public string? Implausibility()
+    {
+        if (_points.Count < 2) return null;
+        if (TiltDeg > MaxPlausibleTiltDeg)
+            return $"it would mean the tripod is tilted {TiltDeg:0}°";
+        if (RmsArcmin > MaxPlausibleRmsArcmin)
+            return $"the aligned objects would then be missed by {RmsArcmin / 60:0.#}° on average";
+        return null;
+    }
+
+    /// <summary>The points and the manual correction, to put back with <see cref="Restore"/>.</summary>
+    public (IReadOnlyList<Point> Points, double AltCorrectionArcmin, double AzCorrectionArcmin) Snapshot() =>
+        ([.. _points], AltCorrectionArcmin, AzCorrectionArcmin);
+
+    public void Restore((IReadOnlyList<Point> Points, double AltCorrectionArcmin, double AzCorrectionArcmin) snapshot)
+    {
+        _points.Clear();
+        _points.AddRange(snapshot.Points);
+        Solve();
+        AltCorrectionArcmin = snapshot.AltCorrectionArcmin;
+        AzCorrectionArcmin = snapshot.AzCorrectionArcmin;
+    }
+
     /// <summary>Names the most recent point (the object aligned on).</summary>
     public void LabelLastPoint(string label)
     {

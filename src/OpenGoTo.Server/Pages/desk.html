@@ -203,13 +203,21 @@
         <h3>Skyline</h3>
         <p id="horizonStatus" class="small"></p>
         <div class="row"><button id="clearHorizon">Clear skyline</button></div>
-        <h3>GoTo limits and buttons</h3>
+        <h3>Safety</h3>
         <div class="form">
           <label for="sMinGoto">Lowest GoTo altitude</label><input id="sMinGoto" type="number" step="1"><span class="muted small">degrees</span>
           <label for="sMaxGoto">Highest GoTo altitude</label><input id="sMaxGoto" type="number" step="1"><span class="muted small">degrees; keeps a diagonal or camera from hitting the mount near overhead</span>
         </div>
+        <label class="check"><input id="sSun" type="checkbox"> Keep the telescope away from the Sun</label>
+        <p class="muted small">Stops the telescope when it comes within 15° of the Sun, and keeps following away from it. Turning this off asks you to confirm a solar filter is fitted; it comes back on each time you connect.</p>
+        <label class="check"><input id="sLimitStops" type="checkbox"> Stop the arrow buttons, tracking and following at the GoTo altitudes</label>
+        <p class="muted small">Over WiFi or the AUX port, once aligned. GoTo always keeps to them.</p>
+        <label class="check"><input id="sAlignCheck" type="checkbox"> Refuse an alignment star that doesn't fit</label>
+        <p class="muted small">Catches aligning on the wrong star, which can send GoTo below the horizon (WiFi or AUX port).</p>
+        <h3>Buttons</h3>
         <label class="check"><input id="sRevAz" type="checkbox"> Reverse left/right buttons</label>
         <label class="check"><input id="sRevAlt" type="checkbox"> Reverse up/down buttons</label>
+        <p class="muted small">Save settings saves the location, the GoTo altitudes and the buttons; the other boxes take effect at once.</p>
         <div class="row"><button id="saveSettings" class="primary">Save settings</button></div>
         <h3>Weather</h3>
         <label class="check"><input id="sWeather" type="checkbox"> Download the weather forecast</label>

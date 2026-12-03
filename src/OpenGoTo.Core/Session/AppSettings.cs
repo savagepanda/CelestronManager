@@ -107,6 +107,12 @@ public sealed class AppSettings
     public bool ReverseAltitudeButtons { get; set; }
     public double MinGotoAltitudeDeg { get; set; } = GotoAltitudeLimits.DefaultMinDeg;
     public double MaxGotoAltitudeDeg { get; set; } = GotoAltitudeLimits.DefaultMaxDeg;
+
+    /// <summary>Safety: stop the arrow buttons, tracking and following at the GoTo altitude limits (direct motor control).</summary>
+    public bool StopAtAltitudeLimits { get; set; } = true;
+
+    /// <summary>Safety: refuse an alignment that only fits with a wrong star.</summary>
+    public bool CheckAlignmentStars { get; set; } = true;
     public bool NightMode { get; set; }
 
     /// <summary>The main window's left (telescope) panel is hidden.</summary>

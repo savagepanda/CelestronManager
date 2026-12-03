@@ -134,8 +134,8 @@ public partial class TelescopeSession
         }
     }
 
-    /// <summary>What limits following now: the speed setting, the GoTo altitude limits and the skyline.</summary>
-    public FollowLimits FollowLimits => new(FollowMaxRate, MinGotoAltitude, MaxGotoAltitude, HasHorizon ? Horizon : null);
+    /// <summary>What limits following now: the speed setting, the GoTo altitude limits, the skyline and Sun protection.</summary>
+    public FollowLimits FollowLimits => new(FollowMaxRate, GotoMinDeg, GotoMaxDeg, HasHorizon ? Horizon : null, Sun: FollowSunGuard());
 
     /// <summary>Why the connected telescope can't follow satellites and aircraft, or null if it can (or isn't connected).</summary>
     public string? FollowUnsupportedReason => _mount?.FollowUnsupportedReason;
@@ -461,6 +461,7 @@ public partial class TelescopeSession
         }
         if (nearSun is { } near && closest < 20 && !await ConfirmNotNearSunAsync(near, target.Name, now)) return;
         if (_mount is not { } mount) return; // disconnected while the question was up
+        limits = FollowLimits; // a yes to the Sun question turned Sun protection off
 
         await RunMountActionAsync(m => m.StartFollowingAsync(target, limits), $"Following {target.Name}: slewing to meet it...");
         FollowTargetId = mount.Follower?.Target.Id;

@@ -25,6 +25,12 @@ public sealed class AuxMount : IMount
     /// <summary>Fastest guide rate sent: the 24-bit rate (1/1024″/s) tops out at 4.55°/s.</summary>
     private const double MaxGuideRateDegPerSec = 4.4;
     private const double MaxTrackRateArcsecPerSec = MaxGuideRateDegPerSec * 3600;
+    /// <summary>How often the arrow buttons and following are checked against the altitude limits.</summary>
+    private static readonly TimeSpan LimitCheckInterval = TimeSpan.FromMilliseconds(250);
+    /// <summary>An arrow move stops where it would be this far ahead, so it halts before the limit, not after.</summary>
+    private const double LimitLookAheadSeconds = 0.5;
+    /// <summary>How far past its altitude limits following may overshoot before it is stopped.</summary>
+    private const double FollowLimitMarginDeg = 2;
 
     private readonly ITransport _transport;
     private readonly Func<ObserverLocation> _site;
@@ -37,6 +43,7 @@ public sealed class AuxMount : IMount
     private readonly int[] _lastGuideRate = [int.MinValue, int.MinValue];
     private ByteInbox? _inbox;
     private Task? _trackingLoop;
+    private Task? _limitLoop;
     private CancellationTokenSource? _gotoCts;
     private Task _gotoTask = Task.CompletedTask;
     private volatile bool _trackingEnabled = true;
@@ -60,6 +67,15 @@ public sealed class AuxMount : IMount
 
     /// <summary>Highest altitude a GoTo may aim at.</summary>
     public double MaxGotoAltitudeDeg { get; set; } = 90;
+
+    /// <summary>
+    /// Stop the arrow buttons, tracking and following at the GoTo altitude limits (once aligned, when
+    /// the telescope knows where it points). Off, only GoTo keeps to them.
+    /// </summary>
+    public bool StopAtAltitudeLimits { get; set; } = true;
+
+    /// <summary>Refuse an alignment point that makes the model implausible (<see cref="AlignmentModel.Implausibility"/>).</summary>
+    public bool CheckAlignment { get; set; } = true;
 
     /// <summary>Raised (from a background thread) with progress and errors of background GoTo/tracking work.</summary>
     public event EventHandler<string>? Log;
@@ -91,6 +107,7 @@ public sealed class AuxMount : IMount
 
         IsConnected = true;
         _trackingLoop = Task.Run(() => TrackingLoopAsync(_lifetime.Token));
+        _limitLoop = Task.Run(() => LimitLoopAsync(_lifetime.Token));
     }
 
     private static string FormatVersion(byte[] d) => d.Length >= 2 ? $"{d[0]}.{d[1]:00}" : "?";
@@ -133,9 +150,7 @@ public sealed class AuxMount : IMount
             foreach (bool fast in new[] { true, false })
             {
                 var (azSteps, altSteps) = TargetSteps(target);
-                byte cmd = fast ? AuxCommand.GotoFast : AuxCommand.GotoSlow;
-                await RequestAsync(AuxDevice.AzmMotor, cmd, AuxPacket.Int24(azSteps), ct).ConfigureAwait(false);
-                await RequestAsync(AuxDevice.AltMotor, cmd, AuxPacket.Int24(altSteps), ct).ConfigureAwait(false);
+                await GotoStepsAsync(fast ? AuxCommand.GotoFast : AuxCommand.GotoSlow, azSteps, altSteps, ct).ConfigureAwait(false);
                 await WaitForSlewDoneAsync(TimeSpan.FromMinutes(fast ? 4 : 1), ct).ConfigureAwait(false);
             }
             _lastGuideRate[0] = _lastGuideRate[1] = int.MinValue;
@@ -180,7 +195,16 @@ public sealed class AuxMount : IMount
         var (motorAz, motorAlt) = await GetMotorAnglesAsync(ct).ConfigureAwait(false);
         var hz = Transforms.ToHorizontal(actual, _site(), _clock());
         var apparent = AddRefraction(hz);
+        var before = Alignment.Snapshot();
         Alignment.AddPoint(new AlignmentModel.Point(motorAz, motorAlt, apparent.AzDeg, apparent.AltDeg, ""));
+        if (CheckAlignment && Alignment.Implausibility() is { } why)
+        {
+            Alignment.Restore(before);
+            throw new InvalidOperationException(
+                $"Not aligned: {why}. That object is probably not the one centred in the eyepiece, or an earlier alignment " +
+                "was on the wrong star. Check which star is centred, or clear the alignment and start again. " +
+                "(This check can be turned off under Safety in Settings.)");
+        }
         _lastGuideRate[0] = _lastGuideRate[1] = int.MinValue;
         _track = new TrackTarget(actual);
         Log?.Invoke(this, $"Synced. {Alignment.Describe()}");
@@ -191,6 +215,15 @@ public sealed class AuxMount : IMount
         rate = Math.Clamp(rate, -9, 9);
         byte device = axis == MountAxis.Azimuth ? AuxDevice.AzmMotor : AuxDevice.AltMotor;
         if (rate != 0) await StopFollowingAsync().ConfigureAwait(false);
+        if (rate != 0 && StopAtAltitudeLimits && Alignment.IsAligned)
+        {
+            var (motorAz, motorAlt) = await GetMotorAnglesAsync(ct).ConfigureAwait(false);
+            if (MoveLimitProblem(axis, rate, motorAz, motorAlt) is { } problem)
+            {
+                Log?.Invoke(this, $"Not moving: {problem}");
+                return;
+            }
+        }
         if (rate != 0)
         {
             await StopGotoAsync().ConfigureAwait(false);
@@ -246,8 +279,7 @@ public sealed class AuxMount : IMount
         if (_track is not { } target || IsGotoInProgress || _axisRates[0] != 0 || _axisRates[1] != 0) return;
         if (_trackingEnabled) return;
         var (azSteps, altSteps) = TargetSteps(target.Coordinates);
-        await RequestAsync(AuxDevice.AzmMotor, AuxCommand.GotoSlow, AuxPacket.Int24(azSteps), ct).ConfigureAwait(false);
-        await RequestAsync(AuxDevice.AltMotor, AuxCommand.GotoSlow, AuxPacket.Int24(altSteps), ct).ConfigureAwait(false);
+        await GotoStepsAsync(AuxCommand.GotoSlow, azSteps, altSteps, ct).ConfigureAwait(false);
     }
 
     public void ClearAlignment()
@@ -321,8 +353,7 @@ public sealed class AuxMount : IMount
         {
             await m.SetGuideRateAsync(AuxDevice.AzmMotor, 0, ct).ConfigureAwait(false);
             await m.SetGuideRateAsync(AuxDevice.AltMotor, 0, ct).ConfigureAwait(false);
-            await m.RequestAsync(AuxDevice.AzmMotor, AuxCommand.GotoFast, AuxPacket.Int24(DegreesToSteps(az)), ct).ConfigureAwait(false);
-            await m.RequestAsync(AuxDevice.AltMotor, AuxCommand.GotoFast, AuxPacket.Int24(DegreesToSteps(alt)), ct).ConfigureAwait(false);
+            await m.GotoStepsAsync(AuxCommand.GotoFast, DegreesToSteps(az), DegreesToSteps(alt), ct).ConfigureAwait(false);
             m._lastGuideRate[0] = m._lastGuideRate[1] = int.MinValue; // a GoTo resets the guide rates
         }
 
@@ -376,7 +407,7 @@ public sealed class AuxMount : IMount
                 await Task.Delay(1000, ct).ConfigureAwait(false);
                 var target = _track;
                 if (target is null || !ShouldTrack) continue;
-                await UpdateTrackingRatesAsync(target.Coordinates, ct).ConfigureAwait(false);
+                await UpdateTrackingRatesAsync(target, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -393,10 +424,21 @@ public sealed class AuxMount : IMount
     /// Sets each motor's rate so it reaches the target's position <see cref="TrackingLeadSeconds"/> from now.
     /// Repeating this every second both follows the sky and removes any accumulated error.
     /// </summary>
-    private async Task UpdateTrackingRatesAsync(EquatorialCoordinates target, CancellationToken ct)
+    private async Task UpdateTrackingRatesAsync(TrackTarget track, CancellationToken ct)
     {
         var (curAz, curAlt) = await GetMotorAnglesAsync(ct).ConfigureAwait(false);
-        var future = Transforms.ToHorizontal(target, _site(), _clock().AddSeconds(TrackingLeadSeconds));
+        var future = Transforms.ToHorizontal(track.Coordinates, _site(), _clock().AddSeconds(TrackingLeadSeconds));
+
+        // Following the sky down into the ground (or up into the mount) is what the limits are there to stop.
+        if (StopAtAltitudeLimits && GotoAltitudeLimits.Problem(future.AltDeg, MinGotoAltitudeDeg, MaxGotoAltitudeDeg) is { } problem)
+        {
+            if (!ReferenceEquals(_track, track)) return; // a new target meanwhile
+            _track = null;
+            await SetGuideRateAsync(AuxDevice.AzmMotor, 0, ct).ConfigureAwait(false);
+            await SetGuideRateAsync(AuxDevice.AltMotor, 0, ct).ConfigureAwait(false);
+            Log?.Invoke(this, $"Tracking stopped: the telescope would go {problem} (altitude {future.AltDeg:0.0}°).");
+            return;
+        }
         var (wantAz, wantAlt) = Alignment.SkyToMotor(AddRefraction(future));
 
         if (!ShouldTrack) return; // a slew started while we were reading the motors
@@ -416,6 +458,147 @@ public sealed class AuxMount : IMount
         byte cmd = value < 0 ? AuxCommand.SetNegGuideRate : AuxCommand.SetPosGuideRate;
         await RequestAsync(device, cmd, AuxPacket.Int24(Math.Min(Math.Abs(value), 0xFFFFF0)), ct).ConfigureAwait(false);
         _lastGuideRate[index] = value;
+    }
+
+    // --- altitude limits for the arrow buttons and following -------------------------------
+
+    /// <summary>
+    /// Stops an arrow-button move before it takes the telescope past the GoTo altitude limits, and
+    /// following that has gone well past them. Needs the alignment, to know the altitude.
+    /// </summary>
+    private async Task LimitLoopAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await Task.Delay(LimitCheckInterval, ct).ConfigureAwait(false);
+                if (!StopAtAltitudeLimits || !Alignment.IsAligned) continue;
+                var follower = _following ? _follower : null;
+                if (_axisRates[0] == 0 && _axisRates[1] == 0 && follower is null) continue;
+                var (motorAz, motorAlt) = await GetMotorAnglesAsync(ct).ConfigureAwait(false);
+
+                foreach (var axis in new[] { MountAxis.Azimuth, MountAxis.Altitude })
+                {
+                    int rate = _axisRates[(int)axis];
+                    if (rate == 0 || MoveLimitProblem(axis, rate, motorAz, motorAlt) is not { } problem) continue;
+                    if (_axisRates[(int)axis] != rate) continue; // the button was let go or changed meanwhile
+                    byte device = axis == MountAxis.Azimuth ? AuxDevice.AzmMotor : AuxDevice.AltMotor;
+                    await RequestAsync(device, AuxCommand.MovePos, [0], ct).ConfigureAwait(false);
+                    _axisRates[(int)axis] = 0;
+                    Log?.Invoke(this, $"Stopped: {problem}");
+                    if (_axisRates[0] == 0 && _axisRates[1] == 0) await TrackCurrentPositionAsync(ct).ConfigureAwait(false);
+                }
+
+                if (follower is { IsRunning: true } && _following)
+                {
+                    double alt = SkyAltitude(motorAz, motorAlt);
+                    if (alt < follower.Limits.MinAltDeg - FollowLimitMarginDeg || alt > follower.Limits.MaxAltDeg + FollowLimitMarginDeg)
+                    {
+                        Log?.Invoke(this, $"Stopped following {follower.Target.Name}: the telescope went outside the GoTo altitude limits (altitude {alt:0.0}°).");
+                        await StopFollowingAsync().ConfigureAwait(false);
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                Log?.Invoke(this, $"Altitude limit check failed: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Why moving an axis at an arrow-button rate from here would take the telescope past an altitude
+    /// limit (looking a moment ahead, so it stops in time), or null. Moving back towards the allowed
+    /// range is always fine.
+    /// </summary>
+    private string? MoveLimitProblem(MountAxis axis, int rate, double motorAz, double motorAlt)
+    {
+        if (rate == 0) return null;
+        double ahead = Math.Sign(rate) * Math.Max(AscomMount.SpeedDegPerSec[Math.Min(Math.Abs(rate), 9)] * LimitLookAheadSeconds, 0.05);
+        double now = SkyAltitude(motorAz, motorAlt);
+        double next = axis == MountAxis.Azimuth ? SkyAltitude(motorAz + ahead, motorAlt) : SkyAltitude(motorAz, motorAlt + ahead);
+        if (next < MinGotoAltitudeDeg && next < now) return $"the telescope is at the lowest GoTo altitude ({MinGotoAltitudeDeg:0}°).";
+        if (next > MaxGotoAltitudeDeg && next > now) return $"the telescope is at the highest GoTo altitude ({MaxGotoAltitudeDeg:0}°).";
+        return null;
+    }
+
+    /// <summary>The altitude (true, without refraction) the telescope points at for motor angles.</summary>
+    private double SkyAltitude(double motorAz, double motorAlt) => RemoveRefraction(Alignment.MotorToSky(motorAz, motorAlt)).AltDeg;
+
+    // --- GoTo without going the long way round ------------------------------------------------
+
+    private const int HalfTurnSteps = AuxPacket.StepsPerRevolution / 2;
+
+    /// <summary>
+    /// Sends both motors to positions (24-bit counts of a turn). The counts wrap round: 0 and 2^24 are
+    /// the same place. Whether a motor controller's GoTo takes the short way across that point, or
+    /// treats the count as a plain number (or a signed one, wrapping at half a turn) and turns nearly a
+    /// whole turn the other way, isn't documented, and on the altitude axis the long way drives the tube
+    /// into the mount. So a GoTo that crosses either point is first driven across it with a fixed-rate
+    /// move, whose direction is never in doubt.
+    /// </summary>
+    private async Task GotoStepsAsync(byte command, int azSteps, int altSteps, CancellationToken ct)
+    {
+        await CrossWrapPointAsync(AuxDevice.AltMotor, altSteps, ct).ConfigureAwait(false);
+        await CrossWrapPointAsync(AuxDevice.AzmMotor, azSteps, ct).ConfigureAwait(false);
+        await RequestAsync(AuxDevice.AzmMotor, command, AuxPacket.Int24(azSteps), ct).ConfigureAwait(false);
+        await RequestAsync(AuxDevice.AltMotor, command, AuxPacket.Int24(altSteps), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// True if a GoTo from one count to another would go the long way round on a controller that
+    /// reads counts as plain numbers (wrapping at 0) or as signed ones (wrapping at half a turn).
+    /// </summary>
+    public static bool MightGoTheLongWay(int fromSteps, int toSteps)
+    {
+        static int Signed(int s) => s >= HalfTurnSteps ? s - AuxPacket.StepsPerRevolution : s;
+        return Math.Abs(toSteps - fromSteps) > HalfTurnSteps || Math.Abs(Signed(toSteps) - Signed(fromSteps)) > HalfTurnSteps;
+    }
+
+    /// <summary>The short way from one count to another, in counts (sign = direction).</summary>
+    private static int ShortSteps(int fromSteps, int toSteps)
+    {
+        int d = (toSteps - fromSteps) & (AuxPacket.StepsPerRevolution - 1);
+        return d >= HalfTurnSteps ? d - AuxPacket.StepsPerRevolution : d;
+    }
+
+    private async Task<int> GetStepsAsync(byte device, CancellationToken ct) =>
+        (await RequestAsync(device, AuxCommand.GetPosition, [], ct).ConfigureAwait(false)).DataAsInt() & (AuxPacket.StepsPerRevolution - 1);
+
+    /// <summary>Turns a motor the short way past the wrap-around points between it and <paramref name="target"/>, if any.</summary>
+    private async Task CrossWrapPointAsync(byte device, int target, CancellationToken ct)
+    {
+        for (int attempt = 0; attempt < 4; attempt++)
+        {
+            int pos = await GetStepsAsync(device, ct).ConfigureAwait(false);
+            if (!MightGoTheLongWay(pos, target)) return;
+            int delta = ShortSteps(pos, target);
+            double remainingDeg = Math.Abs(delta) * DegPerStep;
+            int rate = remainingDeg > 10 ? 9 : remainingDeg > 3 ? 8 : 7;
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(2 * remainingDeg / AscomMount.SpeedDegPerSec[rate] + 10);
+            await RequestAsync(device, delta > 0 ? AuxCommand.MovePos : AuxCommand.MoveNeg, [(byte)rate], ct).ConfigureAwait(false);
+            try
+            {
+                while (true)
+                {
+                    await Task.Delay(100, ct).ConfigureAwait(false);
+                    pos = await GetStepsAsync(device, ct).ConfigureAwait(false);
+                    if (!MightGoTheLongWay(pos, target) || Math.Sign(ShortSteps(pos, target)) != Math.Sign(delta)) break;
+                    if (DateTime.UtcNow > deadline) throw new TimeoutException("the motor did not turn past its wrap-around point in time.");
+                }
+            }
+            finally
+            {
+                using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await RequestAsync(device, AuxCommand.MovePos, [0], stop.Token).ConfigureAwait(false);
+            }
+        }
+        throw new InvalidOperationException("GoTo stopped: could not turn the motor the short way to the target.");
     }
 
     // --- motor angles -----------------------------------------------------------------------
@@ -501,6 +684,7 @@ public sealed class AuxMount : IMount
         await _lifetime.CancelAsync().ConfigureAwait(false);
         if (IsGotoInProgress) { try { await _gotoTask.ConfigureAwait(false); } catch (Exception) { } }
         if (_trackingLoop is not null) { try { await _trackingLoop.ConfigureAwait(false); } catch (Exception) { } }
+        if (_limitLoop is not null) { try { await _limitLoop.ConfigureAwait(false); } catch (Exception) { } }
         if (_inbox is not null) await _inbox.DisposeAsync().ConfigureAwait(false);
         await _transport.DisposeAsync().ConfigureAwait(false);
         _lifetime.Dispose();
