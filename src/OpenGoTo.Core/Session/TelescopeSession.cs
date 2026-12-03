@@ -66,10 +66,8 @@ public partial class TelescopeSession : ObservableObject
         _weatherEnabled = settings.WeatherEnabled;
         _mapTilesEnabled = settings.MapTilesEnabled;
         _mapSize = settings.MapSize;
-        _phoneEnabled = settings.PhoneEnabled;
         RefreshSerialPorts();
         RefreshAscomDrivers();
-        InitPhone();
 
         _statusTimer = new SessionTimer(_context, TimeSpan.FromSeconds(1), PollStatusAsync);
         _clockTimer = new SessionTimer(_context, TimeSpan.FromSeconds(1), UpdateClock);
@@ -413,7 +411,6 @@ public partial class TelescopeSession : ObservableObject
         _statusTimer.Stop();
         _weatherFetch?.Cancel();
         StopMovers();
-        await StopPhoneServerAsync();
         await CleanupMountAsync();
     }
 

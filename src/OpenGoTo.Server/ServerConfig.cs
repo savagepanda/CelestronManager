@@ -38,7 +38,7 @@ public sealed class ServerConfig
         }
         if (string.IsNullOrEmpty(config.AdminKey))
         {
-            config.AdminKey = PhoneServer.NewKey();
+            config.AdminKey = PhoneApi.NewKey();
             Directory.CreateDirectory(folder);
             File.WriteAllText(path, JsonSerializer.Serialize(config, JsonOptions));
         }

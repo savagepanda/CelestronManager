@@ -13,7 +13,7 @@ public sealed class SessionApiTests : IAsyncLifetime
     private readonly WebPrompt _prompt = new();
     private TelescopeSession _session = null!;
     private SessionPhoneBridge _bridge = null!;
-    private PhoneServer _server = null!;
+    private PhoneApiHost _server = null!;
     private HttpClient _http = null!;
 
     public async Task InitializeAsync()
@@ -26,9 +26,9 @@ public sealed class SessionApiTests : IAsyncLifetime
         };
         _session = await _context.InvokeAsync(() => new TelescopeSession(settings, _prompt, _context));
         _bridge = new SessionPhoneBridge(_session, _context);
-        _server = new PhoneServer(_bridge, Key, null, null, 0, 0);
+        _server = new PhoneApiHost(_bridge, Key);
         await _server.StartAsync();
-        _http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{_server.HttpPort}/") };
+        _http = new HttpClient { BaseAddress = _server.BaseAddress };
         _http.DefaultRequestHeaders.Add("X-Key", Key);
     }
 
@@ -45,7 +45,7 @@ public sealed class SessionApiTests : IAsyncLifetime
     public async Task Event_stream_needs_the_key_and_pushes_the_state()
     {
         using var plain = new HttpClient();
-        var r = await plain.GetAsync($"http://127.0.0.1:{_server.HttpPort}/api/events", HttpCompletionOption.ResponseHeadersRead);
+        var r = await plain.GetAsync(new Uri(_server.BaseAddress, "api/events"), HttpCompletionOption.ResponseHeadersRead);
         Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
 
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));

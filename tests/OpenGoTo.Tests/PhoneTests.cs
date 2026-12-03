@@ -215,18 +215,19 @@ public class PhoneCertificateTests
     }
 }
 
-public sealed class PhoneServerTests : IAsyncLifetime
+public sealed class PhoneApiTests : IAsyncLifetime
 {
     private const string Key = "test-key";
     private readonly FakeBridge _bridge = new();
-    private PhoneServer _server = null!;
+    private PhoneApiHost _server = null!;
     private HttpClient _http = null!;
 
     public async Task InitializeAsync()
     {
-        _server = new PhoneServer(_bridge, Key, null, null, 0, 0) { MoveTimeout = TimeSpan.FromMilliseconds(300) };
+        _server = new PhoneApiHost(_bridge, Key);
+        _server.Api.MoveTimeout = TimeSpan.FromMilliseconds(300);
         await _server.StartAsync();
-        _http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{_server.HttpPort}/") };
+        _http = new HttpClient { BaseAddress = _server.BaseAddress };
         _http.DefaultRequestHeaders.Add("X-Key", Key);
     }
 
@@ -240,7 +241,7 @@ public sealed class PhoneServerTests : IAsyncLifetime
     public async Task Serves_the_page_without_a_key()
     {
         using var plain = new HttpClient();
-        var html = await plain.GetStringAsync($"http://127.0.0.1:{_server.HttpPort}/");
+        var html = await plain.GetStringAsync(_server.BaseAddress);
         Assert.Contains("OpenGoTo remote", html);
     }
 
@@ -248,11 +249,11 @@ public sealed class PhoneServerTests : IAsyncLifetime
     public async Task Api_needs_the_key()
     {
         using var plain = new HttpClient();
-        var r = await plain.GetAsync($"http://127.0.0.1:{_server.HttpPort}/api/state");
+        var r = await plain.GetAsync(new Uri(_server.BaseAddress, "api/state"));
         Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
-        r = await plain.GetAsync($"http://127.0.0.1:{_server.HttpPort}/api/state?k=wrong");
+        r = await plain.GetAsync(new Uri(_server.BaseAddress, "api/state?k=wrong"));
         Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
-        r = await plain.PostAsJsonAsync($"http://127.0.0.1:{_server.HttpPort}/api/move", new { axis = "az", dir = 1 });
+        r = await plain.PostAsJsonAsync(new Uri(_server.BaseAddress, "api/move"), new { axis = "az", dir = 1 });
         Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
         Assert.Empty(_bridge.Calls);
 
@@ -319,8 +320,9 @@ public sealed class PhoneServerTests : IAsyncLifetime
     {
         using var ca = PhoneCertificates.CreateAuthority();
         using var cert = PhoneCertificates.CreateServerCertificate(ca, ["localhost"], [IPAddress.Loopback]);
-        await using var server = new PhoneServer(_bridge, Key, cert, ca, 0, null);
+        await using var server = new PhoneApiHost(_bridge, Key, cert);
         await server.StartAsync();
+        Assert.Equal("https", server.BaseAddress.Scheme);
 
         bool trusted = false;
         using var handler = new HttpClientHandler
@@ -335,12 +337,9 @@ public sealed class PhoneServerTests : IAsyncLifetime
             },
         };
         using var https = new HttpClient(handler);
-        var page = await https.GetStringAsync($"https://127.0.0.1:{server.HttpsPort}/");
+        var page = await https.GetStringAsync(server.BaseAddress);
         Assert.Contains("OpenGoTo remote", page);
         Assert.True(trusted);
-
-        var der = await https.GetByteArrayAsync($"https://127.0.0.1:{server.HttpsPort}/ca.cer");
-        Assert.Equal(ca.Thumbprint, X509CertificateLoader.LoadCertificate(der).Thumbprint);
     }
 
     [Fact]

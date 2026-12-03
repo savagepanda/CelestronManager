@@ -14,7 +14,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Kestrel, for the phone alignment assistant's web server. -->
+    <!-- ASP.NET Core, for the phone and browser API (PhoneApi) and the help pages the server maps. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

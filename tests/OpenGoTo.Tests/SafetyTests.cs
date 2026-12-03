@@ -288,7 +288,6 @@ public class SafetyTests
     {
         ReadOnly = true,
         WeatherEnabled = false,
-        PhoneEnabled = false,
         LocationConfirmed = true,
         LatitudeDeg = 45,
         LongitudeDeg = -75,

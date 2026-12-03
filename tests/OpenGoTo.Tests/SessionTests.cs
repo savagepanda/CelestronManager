@@ -10,7 +10,6 @@ public class SessionTests
         ReadOnly = true,
         FolderPath = Path.Combine(Path.GetTempPath(), "opengoto-tests"),
         WeatherEnabled = false,
-        PhoneEnabled = false,
         LocationConfirmed = true,
         LatitudeDeg = 45,
         LongitudeDeg = -75,

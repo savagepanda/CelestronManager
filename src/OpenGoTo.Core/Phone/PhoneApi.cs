@@ -48,6 +48,10 @@ public sealed class PhoneApi : IAsyncDisposable
     /// <summary>Starts the watchdog that stops moves the page stopped repeating.</summary>
     public void Start() => _watchdog ??= WatchdogAsync(_stop.Token);
 
+    /// <summary>Makes a random key (URL-safe), for a telescope or the server page.</summary>
+    public static string NewKey() =>
+        Convert.ToBase64String(RandomNumberGenerator.GetBytes(18)).Replace('+', '-').Replace('/', '_').TrimEnd('=');
+
     public bool HasKey(HttpRequest request)
     {
         string? given = request.Headers["X-Key"].FirstOrDefault() ?? request.Query["k"].FirstOrDefault();

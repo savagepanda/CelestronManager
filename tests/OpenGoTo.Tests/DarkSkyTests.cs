@@ -196,7 +196,6 @@ public class DarkSkyTests
         FolderPath = Path.Combine(Path.GetTempPath(), "opengoto-tests"),
         WeatherEnabled = false,
         SatellitesEnabled = false,
-        PhoneEnabled = false,
         LocationConfirmed = true,
         LatitudeDeg = 40.758, // Times Square: a Bortle 9 sky in the atlas
         LongitudeDeg = -73.985,

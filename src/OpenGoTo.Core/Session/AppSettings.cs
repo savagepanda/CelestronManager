@@ -176,13 +176,7 @@ public sealed class AppSettings
     /// <summary>The fastest the mount is asked to turn while following a satellite or aircraft (°/s, per axis).</summary>
     public double FollowMaxRateDegPerSec { get; set; } = FollowLimits.DefaultMaxRateDegPerSec;
 
-    /// <summary>Run the web server for the phone alignment assistant.</summary>
-    public bool PhoneEnabled { get; set; }
-
-    /// <summary>HTTPS port for the phone page; the next port up serves it to this PC only, without HTTPS.</summary>
-    public int PhonePort { get; set; } = 8743;
-
-    /// <summary>Pairing key in the phone page's address (the QR code), so only phones given it can move the telescope.</summary>
+    /// <summary>The telescope's key, in its link and QR code: only browsers and phones given it can use the telescope.</summary>
     public string PhoneKey { get; set; } = "";
 
     /// <summary>When set (screenshot/demo runs), nothing is written to disk.</summary>
@@ -190,8 +184,8 @@ public sealed class AppSettings
     public bool ReadOnly { get; set; }
 
     /// <summary>
-    /// Where the desktop app keeps its settings (and the phone page's certificates): the user's
-    /// application data folder (%APPDATA% on Windows, ~/.config on Linux).
+    /// OpenGoTo's folder in the user's application data (%APPDATA%\OpenGoTo on Windows, ~/.config/OpenGoTo
+    /// on Linux). The server keeps its data in a folder inside it; the old desktop app kept its settings here.
     /// </summary>
     public static string Folder =>
         AppFolders.Roaming;
@@ -213,7 +207,7 @@ public sealed class AppSettings
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    /// <param name="folder">The folder holding settings.json; the desktop app's (<see cref="Folder"/>) when null.</param>
+    /// <param name="folder">The folder holding settings.json; <see cref="Folder"/> when null.</param>
     public static AppSettings Load(string? folder = null)
     {
         folder ??= Folder;

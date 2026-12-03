@@ -51,8 +51,7 @@ public sealed class Rig : IAsyncDisposable
         Directory.CreateDirectory(folder);
         var settings = AppSettings.Load(folder);
         if (name is not null) settings.Name = name;
-        if (string.IsNullOrEmpty(settings.PhoneKey)) settings.PhoneKey = PhoneServer.NewKey();
-        settings.PhoneEnabled = false; // the server serves the phone page itself
+        if (string.IsNullOrEmpty(settings.PhoneKey)) settings.PhoneKey = PhoneApi.NewKey();
         settings.Save();
 
         var context = new SessionContext($"Telescope {id}");
