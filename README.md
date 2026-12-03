@@ -6,7 +6,9 @@
 
 Free, open-source GoTo control for pointing a telescope at objects in the night sky: a **Celestron Evolution** (and other NexStar / AUX-bus Celestron mounts), or any mount with an **ASCOM** or **Alpaca** driver (Meade, Sky-Watcher, iOptron and others). Run the server next to the telescope (a Raspberry Pi works) and use it from a browser on any computer or tablet, or from your phone at the eyepiece.
 
-**[Project page](https://savagepanda.github.io/OpenGoTo/) · [Help](https://savagepanda.github.io/OpenGoTo/help/) · [Download](#download)**
+**[Project page](https://savagepanda.github.io/OpenGoTo/) · [Try it in the browser](https://savagepanda.github.io/OpenGoTo/demo/) · [Help](https://savagepanda.github.io/OpenGoTo/help/) · [Download](#download)**
+
+The [demo](https://savagepanda.github.io/OpenGoTo/demo/) is the browser page with a simulated telescope and a recorded sky (the real thing needs the server): GoTo, aligning, search, Tonight, the satellite passes, the weather and Info work; following, aircraft, the phone remote and changing the location don't.
 
 ![The OpenGoTo sky view: a model telescope shining its beam at Saturn, the telescope panel and slew pad, and a map in the corner](docs/screenshots/sky.webp)
 
@@ -283,6 +285,7 @@ deploy/                       systemd unit and install scripts (Linux), Windows 
 tools/publish-server.ps1      Builds the server for each platform into artifacts/server
 docs/                         The project page (GitHub Pages) and its screenshots
 docs/help/                    The help: one page of articles, its clips (media/) and pictures (img/)
+docs/demo/                    The demo: the browser page on a recorded sky (built by tools/demo)
 .github/workflows/            CI (build and test on Windows and Linux) and the release build
 tests/OpenGoTo.Tests  xUnit tests
 tools/build_catalog.py        Rebuilds Data/catalog.csv from the raw catalogues
@@ -290,6 +293,7 @@ tools/build_constellations.py Rebuilds Data/constellations.txt from d3-celestial
 tools/build_skyglow.py        Rebuilds Data/skyglow.bin from the World Atlas of light pollution
 tools/build_starfield.py      Rebuilds Data/starfield.txt from the Bright Star Catalogue
 tools/helpvideos/             Films the help clips on the simulator (see its README)
+tools/demo/                   Records a server's answers for the demo (record.py) and builds docs/demo (build.py, demo.js)
 ```
 
 ### Rebuilding the catalogue
@@ -349,6 +353,30 @@ curl.exe -g -L -o data/raw/bsc_full/bsc5_full.tsv "https://vizier.cfa.harvard.ed
 ```powershell
 python -I tools/build_starfield.py
 ```
+
+### Rebuilding the demo
+
+The demo on the project site (`docs/demo`) is the browser page with `tools/demo/demo.js` standing in for the server: it plays back answers recorded from a real server and runs a simulated telescope itself. After changing the page (`src/OpenGoTo.Server/Pages`), copy it into the demo:
+
+```powershell
+python tools/demo/build.py
+```
+
+To record a new sky, run `tools/demo/record.py` while it is dark at the demo site (Mitzpe Ramon, Israel: about 16:00-02:00 UTC in winter). The server words times in its own time zone, so on Windows publish it for Linux and record in WSL, then build:
+
+```powershell
+dotnet publish src/OpenGoTo.Server -c Release -r linux-x64 --self-contained -o artifacts/demo-server
+```
+
+```powershell
+wsl python3 tools/demo/record.py --server artifacts/demo-server/opengoto-server
+```
+
+```powershell
+python tools/demo/build.py
+```
+
+It uses an empty data folder, so none of your own settings or location are recorded. Pillow (`pip install pillow`) makes the Info cards' pictures smaller; without it in WSL, run `python tools/demo/record.py --shrink` afterwards.
 
 ## Data credits
 

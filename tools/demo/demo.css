@@ -1,0 +1,14 @@
+/* The demo's note at the foot of the sky (the page's own styles are desk.css). */
+#demoBanner {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50;
+  display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(900px, calc(100vw - 24px));
+  padding: 8px 8px 8px 14px; border: 1px solid var(--line2); border-radius: var(--radius);
+  background: #121923e8; box-shadow: 0 4px 18px #0008; font-size: 13px; color: var(--dim);
+}
+#demoBanner b { color: var(--text); font-weight: 600; }
+#demoBanner a { white-space: nowrap; font-weight: 600; }
+#demoBanner .phone { display: none; }
+@media (max-width: 700px) {
+  #demoBanner { left: 6px; right: 6px; bottom: 6px; transform: none; width: auto; max-width: none; font-size: 12px; }
+  #demoBanner .phone { display: inline; }
+}
