@@ -1,0 +1,53 @@
+name: Bug report
+description: Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what happened, and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: mount
+    attributes:
+      label: Mount
+      placeholder: e.g. NexStar Evolution 8, SE 6, Sky-Watcher EQ6-R via ASCOM, or a simulator
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options:
+        - Evolution WiFi
+        - AUX port
+        - Hand controller (USB / serial)
+        - ASCOM driver
+        - ASCOM Alpaca
+        - Simulator
+        - Not connected / not relevant
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: Which part?
+      multiple: true
+      options:
+        - Desktop app (Windows)
+        - Server, browser UI
+        - Phone remote
+        - Server install (Linux / Pi / macOS / Windows service)
+  - type: input
+    id: version
+    attributes:
+      label: OpenGoTo version and OS
+      placeholder: e.g. v0.1.0 on Windows 11; server v0.1.0 on Raspberry Pi OS 64-bit
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The lines around the problem from the Log page (☰ → Log). Remove your location and any keys.
+      render: text

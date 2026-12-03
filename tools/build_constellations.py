@@ -1,4 +1,4 @@
-"""Builds src/CelestronManager.Core/Data/constellations.txt from the d3-celestial downloads.
+"""Builds src/OpenGoTo.Core/Data/constellations.txt from the d3-celestial downloads.
 
 Inputs (data/raw):
   constellations.lines.json - stick figures (GeoJSON MultiLineString, RA/Dec in degrees)
@@ -18,7 +18,7 @@ import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
-OUT = ROOT / "src" / "CelestronManager.Core" / "Data" / "constellations.txt"
+OUT = ROOT / "src" / "OpenGoTo.Core" / "Data" / "constellations.txt"
 
 
 def ra_hours(lon_deg: float) -> float:

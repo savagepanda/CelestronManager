@@ -1,5 +1,5 @@
 """Draws the app icon (a telescope on a tripod pointing at a star) and writes
-src/CelestronManager.App/Assets/app.ico (16-256 px).
+src/OpenGoTo.App/Assets/app.ico (16-256 px).
 
     python tools/make_icon.py
 
@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
-OUT = Path(__file__).resolve().parent.parent / "src" / "CelestronManager.App" / "Assets"
+OUT = Path(__file__).resolve().parent.parent / "src" / "OpenGoTo.App" / "Assets"
 
 NAVY_TOP = (12, 22, 48)
 NAVY_BOTTOM = (30, 52, 100)

@@ -1,0 +1,35 @@
+name: Field report (it worked, or it didn't, on a real telescope)
+description: Tell us how a night with a real mount went. Successes help as much as failures.
+labels: [field report]
+body:
+  - type: input
+    id: mount
+    attributes:
+      label: Mount and firmware
+      placeholder: e.g. NexStar Evolution 9.25, WiFi firmware 2.x
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options: [Evolution WiFi, AUX port, Hand controller (USB / serial), ASCOM driver, ASCOM Alpaca]
+    validations:
+      required: true
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked?
+      options:
+        - label: Connecting
+        - label: Arrow buttons moved the right way
+        - label: Aligning on stars
+        - label: GoTo landed in the eyepiece field
+        - label: Tracking kept objects in view
+        - label: Phone remote
+        - label: Following a satellite or aircraft
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: How close GoTos landed, anything odd, and the Log lines around any problem (remove your location and keys).

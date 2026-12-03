@@ -1,4 +1,4 @@
-"""Builds src/CelestronManager.Core/Data/catalog.csv from the raw catalog downloads.
+"""Builds src/OpenGoTo.Core/Data/catalog.csv from the raw catalog downloads.
 
 Inputs (data/raw):
   NGC.csv, addendum.csv  - OpenNGC (https://github.com/mattiaverga/OpenNGC), CC-BY-SA-4.0
@@ -19,7 +19,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
-OUT = ROOT / "src" / "CelestronManager.Core" / "Data" / "catalog.csv"
+OUT = ROOT / "src" / "OpenGoTo.Core" / "Data" / "catalog.csv"
 
 STAR_MAG_LIMIT = 3.5
 

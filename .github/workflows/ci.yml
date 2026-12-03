@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Build and test (Windows, everything)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build OpenGoTo.slnx -c Release
+      - run: dotnet test tests/OpenGoTo.Tests -c Release --no-build
+
+  linux:
+    name: Build and test (Linux, server)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build src/OpenGoTo.Server -c Release
+      - run: dotnet test tests/OpenGoTo.Tests -c Release

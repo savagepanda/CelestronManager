@@ -1,0 +1,23 @@
+# OpenGoTo server as a systemd service. Installed by install.sh; see the README.
+[Unit]
+Description=OpenGoTo (telescope control server)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=opengoto
+Group=opengoto
+# USB serial adapters and the Pi's UART belong to dialout.
+SupplementaryGroups=dialout
+ExecStart=/opt/opengoto/opengoto-server --data /var/lib/opengoto
+WorkingDirectory=/opt/opengoto
+Environment=HOME=/var/lib/opengoto
+Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/lib/opengoto/.net
+Restart=on-failure
+RestartSec=5
+# Give open telescopes time to stop their motors when the service stops.
+TimeoutStopSec=20
+
+[Install]
+WantedBy=multi-user.target

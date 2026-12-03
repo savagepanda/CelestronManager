@@ -1,6 +1,52 @@
-# Celestron Manager
+# OpenGoTo
 
-An app for pointing a **Celestron Evolution** telescope (and other NexStar / AUX-bus Celestron mounts) at objects in the night sky. Other mounts (Meade, Sky-Watcher, iOptron and others) connect through **ASCOM**.
+[![CI](https://github.com/savagepanda/OpenGoTo/actions/workflows/ci.yml/badge.svg)](https://github.com/savagepanda/OpenGoTo/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/savagepanda/OpenGoTo?include_prereleases)](https://github.com/savagepanda/OpenGoTo/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+Free, open-source GoTo control for pointing a telescope at objects in the night sky: a **Celestron Evolution** (and other NexStar / AUX-bus Celestron mounts), or any mount with an **ASCOM** or **Alpaca** driver (Meade, Sky-Watcher, iOptron and others). Use it from a Windows desktop app, from a browser, or from your phone at the eyepiece.
+
+**[Project page](https://savagepanda.github.io/OpenGoTo/) · [Download](#download)**
+
+![The OpenGoTo sky view: a model telescope shining its beam at Saturn, the telescope panel and slew pad, and a map in the corner](docs/screenshots/sky.webp)
+
+> [!WARNING]
+> **Not yet tested on a real telescope.** Everything has been run against the built-in simulators (see [Status](#status-what-has-been-verified)). On your first night, try a GoTo at low speed with a hand near the power switch. **Never point at the Sun without a proper full-aperture solar filter.**
+
+*OpenGoTo was called Celestron Manager until December 2026. It is an independent project, not affiliated with or endorsed by Celestron or any other telescope maker. Upgrading keeps your settings: see [Renamed from Celestron Manager](#renamed-from-celestron-manager).*
+
+## Download
+
+Get the files from the **[latest release](https://github.com/savagepanda/OpenGoTo/releases/latest)**. Each one is self-contained, so nothing else (no .NET) needs installing.
+
+| For | File | Then |
+|---|---|---|
+| Windows desktop app | `opengoto-desktop-win-x64.zip` | Unzip and run `OpenGoTo.exe`. |
+| Raspberry Pi 4/5 (64-bit OS) | `opengoto-server-linux-arm64.tar.gz` | Unpack, then `sudo ./install.sh` ([details](#installing-on-linux-or-a-raspberry-pi)). |
+| Linux PC | `opengoto-server-linux-x64.tar.gz` | Same as the Pi. |
+| Mac (Apple silicon) | `opengoto-server-osx-arm64.tar.gz` | Unpack and run `./opengoto-server` ([details](#windows-and-macos)). |
+| Windows server | `opengoto-server-win-x64.zip` | Run `opengoto-server.exe`, or install it as a service ([details](#windows-and-macos)). |
+
+The downloads aren't code-signed yet, so Windows SmartScreen ("Windows protected your PC" → **More info** → **Run anyway**) and macOS Gatekeeper warn the first time. To build from source instead, see [Running the desktop app](#running-the-desktop-app) and [Building it](#building-it).
+
+<table>
+  <tr>
+    <td><img src="docs/screenshots/tonight.webp" alt="The Tonight list"></td>
+    <td><img src="docs/screenshots/satellites.webp" alt="Satellite passes that the mount can follow"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/weather.webp" alt="The hourly weather forecast"></td>
+    <td><img src="docs/screenshots/night.webp" alt="Red night mode"></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshots/phone-scope.webp" width="230" alt="Phone remote: Scope">
+  <img src="docs/screenshots/phone-tonight.webp" width="230" alt="Phone remote: Tonight">
+  <img src="docs/screenshots/phone-find.webp" width="230" alt="Phone remote: Find">
+</p>
+
+## What it does
 
 It comes in two forms that do the same things:
 
@@ -26,14 +72,14 @@ The window is the Sky view, always visible. A header bar holds the connection (i
 
 Requires the .NET 10 SDK on Windows.
 
-Double-click **Launch Celestron Manager.bat** in the project folder. It builds the app if anything has changed, then starts it. Close the app before launching it again so the new build can replace it.
+Double-click **Launch OpenGoTo.bat** in the project folder. It builds the app if anything has changed, then starts it. Close the app before launching it again so the new build can replace it.
 
-To run [the server](#the-server-linux-raspberry-pi-macos-and-the-browser) from the source on Windows instead, double-click **Launch Celestron Manager Server.bat**. It stops the server if it is already running, builds it and runs it in its window, which shows the server page's address with the admin key, and opens the server page in the browser; close the window to stop it. The desktop app and the server can't run at the same time, because their phone remotes use the same port.
+To run [the server](#the-server-linux-raspberry-pi-macos-and-the-browser) from the source on Windows instead, double-click **Launch OpenGoTo Server.bat**. It stops the server if it is already running, builds it and runs it in its window, which shows the server page's address with the admin key, and opens the server page in the browser; close the window to stop it. The desktop app and the server can't run at the same time, because their phone remotes use the same port.
 
 Or from a terminal:
 
 ```powershell
-dotnet run --project src/CelestronManager.App
+dotnet run --project src/OpenGoTo.App
 ```
 
 ```powershell
@@ -44,7 +90,7 @@ On first start, open **Settings**, enter your latitude and longitude (longitude 
 
 ## The server: Linux, Raspberry Pi, macOS and the browser
 
-The server (`celestron-manager-server`) runs the same code as the desktop app without a window. It drives the telescope and serves:
+The server (`opengoto-server`) runs the same code as the desktop app without a window. It drives the telescope and serves:
 
 - **The browser UI** at `/r/<telescope>/`: the desktop window in a browser, with the 3D Sky view, map, telescope panel, slew pad (arrow keys and Esc too), Tonight, Alignment with fine-tuning, Weather, Settings and Log. Questions the desktop asks in a message box (GoTo to the Sun, aligning, clearing the skyline) appear as a dialog in the browser; one nobody answers within two minutes counts as *No*.
 - **The phone remote** at `/r/<telescope>/phone`, with the star chart, skyline tracing and GPS location described below. Phones that open the browser UI's address are sent there.
@@ -63,7 +109,7 @@ One self-contained file per platform; nothing else (no .NET) is needed where it 
 This makes `artifacts/server/<platform>/` for `linux-arm64` (Raspberry Pi 4 or 5 with a 64-bit OS), `linux-x64`, `osx-arm64` and `win-x64`, each with the install scripts. Build one with `-Runtime linux-arm64`. To try it from the source instead:
 
 ```powershell
-dotnet run --project src/CelestronManager.Server
+dotnet run --project src/OpenGoTo.Server
 ```
 
 ### Installing on Linux or a Raspberry Pi
@@ -74,14 +120,14 @@ Copy the `linux-arm64` (Pi) or `linux-x64` folder to the machine, then in that f
 sudo ./install.sh
 ```
 
-It installs a systemd service (`celestron-manager`) that starts at boot, runs as its own user (in the `dialout` group, for USB serial cables) and keeps its files in `/var/lib/celestron-manager`. At the end it prints the server page's address with the admin key. `journalctl -u celestron-manager -f` shows the log; `sudo ./uninstall.sh` removes the service but keeps the settings. Running `install.sh` from a newer build updates it.
+It installs a systemd service (`opengoto`) that starts at boot, runs as its own user (in the `dialout` group, for USB serial cables) and keeps its files in `/var/lib/opengoto`. At the end it prints the server page's address with the admin key. `journalctl -u opengoto -f` shows the log; `sudo ./uninstall.sh` removes the service but keeps the settings. Running `install.sh` from a newer build updates it.
 
-Or run it in a terminal: `./celestron-manager-server --data ~/celestron-manager`. The server prints the server page's address (with the admin key) when it starts.
+Or run it in a terminal: `./opengoto-server --data ~/opengoto`. The server prints the server page's address (with the admin key) when it starts.
 
 ### Windows and macOS
 
-- **Windows service:** in an elevated PowerShell, in the `win-x64` folder, run `.\install-service.ps1`. It installs the service, keeps its files in `%ProgramData%\CelestronManager`, opens the port in Windows Firewall for private networks and prints the addresses. You can also simply run `celestron-manager-server.exe`.
-- **macOS:** run `./celestron-manager-server` in Terminal. The file is not signed, so the first time macOS may refuse it: run `xattr -d com.apple.quarantine celestron-manager-server` once.
+- **Windows service:** in an elevated PowerShell, in the `win-x64` folder, run `.\install-service.ps1`. It installs the service, keeps its files in `%ProgramData%\OpenGoTo`, opens the port in Windows Firewall for private networks and prints the addresses. You can also simply run `opengoto-server.exe`.
+- **macOS:** run `./opengoto-server` in Terminal. The file is not signed, so the first time macOS may refuse it: run `xattr -d com.apple.quarantine opengoto-server` once.
 
 ### Using it
 
@@ -94,7 +140,7 @@ Notes:
 - Every telescope has its own key, which is in its link and QR code. Anyone with the link can move that telescope, and only that one; the admin key is needed to add or remove telescopes. Removing one moves its folder to `deleted/` in the data folder.
 - Phones and other computers use HTTPS on port 8743. The server makes its own certificate, so browsers warn about it the first time: continue to the page, or install the server's certificate from `/ca.cer`. Port 8744 serves plain HTTP to the server computer itself.
 - `server.json` in the data folder holds the ports, the admin key, and `HttpOnAllInterfaces`: set it to `true` to serve plain HTTP to other computers too. That avoids the certificate warning, but the keys then cross the network unencrypted, and phones need HTTPS for the compass, camera and GPS anyway.
-- The data folder is `--data <folder>`, or `$CELESTRON_MANAGER_DATA`, or by default `server` in the desktop app's folder (`%AppData%\CelestronManager` on Windows, `~/.config/CelestronManager` on Linux). Each telescope has its own folder under `rigs/` with its `settings.json` and `horizon.json`.
+- The data folder is `--data <folder>`, or `$OPENGOTO_DATA`, or by default `server` in the desktop app's folder (`%AppData%\OpenGoTo` on Windows, `~/.config/OpenGoTo` on Linux). Each telescope has its own folder under `rigs/` with its `settings.json` and `horizon.json`.
 - **Serial ports on Linux** are listed by their stable names (`/dev/serial/by-id/...`, which survive replugging) and as `/dev/ttyUSB0`, `/dev/ttyACM0` and so on. The user running the server must be in the `dialout` group (the service already is).
 - **ASCOM drivers** are Windows programs, so that connection is only offered on Windows. **ASCOM Alpaca** works everywhere.
 - Map tiles are kept by the server (in the same folder as the desktop app's), so the map works in the field once an area has been seen.
@@ -168,7 +214,7 @@ The phone never makes the laptop ask a question, since nobody may be at the lapt
 The Align tab lets you align from the eyepiece. Your phone shows the sky where you point it, so you can tell which star is which, and the laptop does the syncing.
 
 1. Open the connection drop-down (the status button at the left of the header) and tick **Use my phone as a remote**. A QR code appears.
-2. Scan it with the phone's camera. The phone must be on the same network as the PC. The first time, the phone warns that the connection is not private, because the app makes its own certificate: tap *Advanced* (*Show details* on iPhone) and continue to the page. If the page does not load at all, allow Celestron Manager through Windows Firewall for that network.
+2. Scan it with the phone's camera. The phone must be on the same network as the PC. The first time, the phone warns that the connection is not private, because the app makes its own certificate: tap *Advanced* (*Show details* on iPhone) and continue to the page. If the page does not load at all, allow OpenGoTo through Windows Firewall for that network.
 3. Tap **Start** (an iPhone then asks for motion access) and open the **Align** tab. Hold the phone up: the chart follows it. The assistant suggests a bright star that is easy to recognise. Turn until its ring is in the middle of the screen, then look past the phone to find it.
 4. Tap **I can see it**. Move the telescope with the phone's arrows until the star is centred in the eyepiece, then tap **It's centred: align**.
 5. Add a 2nd and 3rd star if you like. The assistant suggests stars far apart in azimuth, and once the telescope is aligned on one star it offers **GoTo** for the next.
@@ -181,7 +227,8 @@ Notes:
 - The page needs the pairing key in the QR code, so other people on the same network cannot move the telescope. The page is served over HTTPS on port 8743. Port 8744 serves it to this PC only (**Open on this PC**), where you drag to look around.
 - In Evolution Direct Connect, the phone joins the telescope's `CELESTRON-xx` WiFi too. Whether the telescope's WiFi lets the phone reach the PC has not been tested; a home network or the PC's mobile hotspot also works.
 - With a hand controller connection, the assistant syncs the hand controller, which refines its own alignment.
-- The certificates are kept in `%AppData%\CelestronManager`. If the PC joins another network, press **Refresh** under the QR code.
+- The certificates are kept in `%AppData%\OpenGoTo`. If the PC joins another network, press **Refresh** under the QR code.
+- If you install the app's certificate on the phone (to skip the warning), it can only vouch for local network addresses (`192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, Tailscale's `100.64–127.x.x`) and names ending in `.local`, `.lan` or `.home.arpa`, never for a site on the internet, even if someone copied it off your PC. Versions before December 2026 made one without that limit: when you update, the phone asks you to accept the new one once, and you can remove the old *Celestron Manager local certificate* from the phone's settings.
 
 ### Tracing your skyline
 
@@ -194,7 +241,7 @@ Trees and roofs hide part of the sky. Trace them once per observing location and
 
 It is easiest in daylight or twilight, when the skyline stands out. The compass error matters here too: before or after tracing, drag the picture sideways until the Sun or Moon marker sits on the real one, or aim the middle of the screen at it and tap *Compass off?*. The trace moves with the correction. If the traced line slides off the skyline as you turn, change **Picture width** to match your phone's camera.
 
-The skyline is kept per location (within 300 m) in `%AppData%\CelestronManager\horizon.json`. Directions you did not trace count as a clear horizon. Settings shows how much is traced and has **Clear skyline**.
+The skyline is kept per location (within 300 m) in `%AppData%\OpenGoTo\horizon.json`. Directions you did not trace count as a clear horizon. Settings shows how much is traced and has **Clear skyline**.
 
 ## Safety
 
@@ -215,7 +262,7 @@ The skyline is kept per location (within 300 m) in `%AppData%\CelestronManager\h
 ## Project layout
 
 ```
-src/CelestronManager.Core     Astronomy, catalogue, mount protocols, simulators, the app's logic (no UI)
+src/OpenGoTo.Core     Astronomy, catalogue, mount protocols, simulators, the app's logic (no UI)
   Session/                    TelescopeSession: everything the app does, without a UI; settings; prompts
   Astronomy/                  Time, precession, alt-az transforms, Sun/Moon/planets
   Catalog/                    Object catalogue, search, Tonight planner
@@ -229,12 +276,14 @@ src/CelestronManager.Core     Astronomy, catalogue, mount protocols, simulators,
   Simulation/                 AuxSimulator, NexStarSimulator (TCP on localhost)
   Data/catalog.csv            Generated catalogue (embedded resource)
   Data/constellations.txt     Generated constellation figures and names (embedded resource)
-src/CelestronManager.App      WPF UI (MVVM, Fluent dark theme, night-vision shader) on top of TelescopeSession
-src/CelestronManager.Server   The server: telescopes (rigs), the browser UI's API (DeskApi), sharing between telescopes (StarParty), map tiles
+src/OpenGoTo.App      WPF UI (MVVM, Fluent dark theme, night-vision shader) on top of TelescopeSession
+src/OpenGoTo.Server   The server: telescopes (rigs), the browser UI's API (DeskApi), sharing between telescopes (StarParty), map tiles
   Pages/                      server.html, desk.html/.css/.js, sky.js (sky view), map.js (embedded)
 deploy/                       systemd unit and install scripts (Linux), Windows service installer
 tools/publish-server.ps1      Builds the server for each platform into artifacts/server
-tests/CelestronManager.Tests  xUnit tests
+docs/                         The project page (GitHub Pages) and its screenshots
+.github/workflows/            CI (build and test on Windows and Linux) and the release build
+tests/OpenGoTo.Tests  xUnit tests
 tools/build_catalog.py        Rebuilds Data/catalog.csv from the raw catalogues
 tools/build_constellations.py Rebuilds Data/constellations.txt from d3-celestial
 ```
@@ -277,7 +326,7 @@ python -I tools/build_constellations.py
 
 ### Developer aid
 
-`CelestronManager.App.exe --screenshot out.png [--tab N] [--select M42] [--sim] [--night]` renders the window to a PNG and exits. In this mode settings are never saved.
+`OpenGoTo.exe --screenshot out.png [--tab N] [--select M42] [--sim] [--night]` renders the window to a PNG and exits. In this mode settings are never saved.
 
 ## Data credits
 
@@ -288,3 +337,25 @@ python -I tools/build_constellations.py
 - AUX protocol details: the INDI `celestronaux` driver.
 - Satellite orbits: [CelesTrak](https://celestrak.org). SGP4 after Vallado, Crawford, Hujsak & Kelso, *Revisiting Spacetrack Report #3* (2006).
 - Aircraft positions: [adsb.lol](https://adsb.lol), ODbL. Aircraft models and flight routes: [adsbdb.com](https://www.adsbdb.com).
+
+Full licences and attributions are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Renamed from Celestron Manager
+
+The project was called Celestron Manager until December 2026. Updating keeps everything:
+
+- **Desktop app and server on Windows, Linux or macOS:** the first time OpenGoTo starts, it moves the old `CelestronManager` settings folder (`%AppData%` / `~/.config`) and cache folder (`%LocalAppData%` / `~/.local/share`) to `OpenGoTo`. Close the old version first. If an `OpenGoTo` folder with older settings is already there, it is renamed to `OpenGoTo.old-<date>` rather than deleted.
+- **Linux service:** `sudo ./install.sh` from the new download removes the old `celestron-manager` service and moves `/var/lib/celestron-manager` to `/var/lib/opengoto`.
+- **Windows service:** `install-service.ps1` removes the old *Celestron Manager* service and firewall rule and moves `%ProgramData%\CelestronManager` to `%ProgramData%\OpenGoTo`.
+- `$CELESTRON_MANAGER_DATA` still works; the new name is `$OPENGOTO_DATA`.
+- The phone has to accept the server's certificate once more (see [Using your phone as a remote](#using-your-phone-as-a-remote)).
+
+## Contributing
+
+Bug reports, especially from a night with a real mount, are very welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Please report security problems privately, as described in [SECURITY.md](SECURITY.md).
+
+## License
+
+OpenGoTo is under the [MIT License](LICENSE). The deep-sky data in `catalog.csv` comes from OpenNGC and stays under CC BY-SA 4.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Celestron, NexStar, SkyPortal and StarSense are trademarks of Celestron, LLC. Other names belong to their owners.

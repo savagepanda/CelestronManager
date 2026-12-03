@@ -1,4 +1,4 @@
-# Builds the Celestron Manager server as one self-contained file per platform (no .NET install
+# Builds the OpenGoTo server as one self-contained file per platform (no .NET install
 # needed where it runs), with the install scripts next to it:
 #   artifacts/server/<runtime>/
 # Runtimes: linux-arm64 (Raspberry Pi 4/5 with a 64-bit OS), linux-x64, osx-arm64, osx-x64, win-x64.
@@ -10,7 +10,7 @@ $root = Split-Path $PSScriptRoot -Parent
 foreach ($rid in $Runtime) {
     $out = Join-Path $root "artifacts/server/$rid"
     if (Test-Path $out) { Remove-Item $out -Recurse -Force }
-    dotnet publish (Join-Path $root "src/CelestronManager.Server") -c Release -r $rid --self-contained `
+    dotnet publish (Join-Path $root "src/OpenGoTo.Server") -c Release -r $rid --self-contained `
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o $out
     if ($LASTEXITCODE -ne 0) { throw "Publishing for $rid failed." }
     if ($rid -like "linux-*") { Copy-Item (Join-Path $root "deploy/linux/*") $out }

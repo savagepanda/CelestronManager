@@ -1,0 +1,83 @@
+name: Release
+
+# Push a version tag to build everything and publish a GitHub release with the downloads:
+#   git tag v0.1.0
+#   git push origin v0.1.0
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  server:
+    name: Server (Linux, Raspberry Pi, macOS, Windows)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish
+        shell: pwsh
+        run: ./tools/publish-server.ps1
+      - name: Package
+        run: |
+          set -e
+          mkdir -p dist
+          cd artifacts/server
+          for rid in linux-arm64 linux-x64 osx-arm64; do
+            cp ../../LICENSE ../../THIRD_PARTY_NOTICES.md "$rid/"
+            # tar keeps the files executable, which a zip made here would not
+            tar -czf "../../dist/opengoto-server-$rid.tar.gz" -C "$rid" .
+          done
+          cp ../../LICENSE ../../THIRD_PARTY_NOTICES.md win-x64/
+          (cd win-x64 && zip -qr "../../../dist/opengoto-server-win-x64.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server
+          path: dist/*
+
+  desktop:
+    name: Desktop app (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish
+        run: >
+          dotnet publish src/OpenGoTo.App -c Release -r win-x64 --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -p:DebugType=none -o out/desktop
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md out/desktop
+          Compress-Archive -Path out/desktop/* -DestinationPath dist/opengoto-desktop-win-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop
+          path: dist/*
+
+  release:
+    name: GitHub release
+    needs: [server, desktop]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --title "OpenGoTo $GITHUB_REF_NAME" --generate-notes \
+            --notes "Not yet tested on a real telescope: see Status in the README. Downloads are not code-signed, so Windows SmartScreen and macOS Gatekeeper warn the first time."
