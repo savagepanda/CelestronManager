@@ -6,7 +6,7 @@
 
 Free, open-source GoTo control for pointing a telescope at objects in the night sky: a **Celestron Evolution** (and other NexStar / AUX-bus Celestron mounts), or any mount with an **ASCOM** or **Alpaca** driver (Meade, Sky-Watcher, iOptron and others). Use it from a Windows desktop app, from a browser, or from your phone at the eyepiece.
 
-**[Project page](https://savagepanda.github.io/OpenGoTo/) · [Download](#download)**
+**[Project page](https://savagepanda.github.io/OpenGoTo/) · [Help](https://savagepanda.github.io/OpenGoTo/help/) · [Download](#download)**
 
 ![The OpenGoTo sky view: a model telescope shining its beam at Saturn, the telescope panel and slew pad, and a map in the corner](docs/screenshots/sky.webp)
 
@@ -272,6 +272,7 @@ src/OpenGoTo.Core     Astronomy, catalogue, mount protocols, simulators, the app
   Aircraft/                   ADS-B feeds (adsb.lol, a local receiver) and aircraft as moving targets
   Tracking/                   Whether the mount can follow a moving target, and the loop that follows it
   Phone/                      Phone remote: its API (PhoneApi), web server, certificates, phone.html
+  Help/                       Serves the help (docs/help, embedded) at /help/ on the server and the phone remote
   Mount/                      IMount, NexStarMount (hand controller), AuxMount (motors), AlignmentModel, transports
   Simulation/                 AuxSimulator, NexStarSimulator (TCP on localhost)
   Data/catalog.csv            Generated catalogue (embedded resource)
@@ -282,10 +283,12 @@ src/OpenGoTo.Server   The server: telescopes (rigs), the browser UI's API (DeskA
 deploy/                       systemd unit and install scripts (Linux), Windows service installer
 tools/publish-server.ps1      Builds the server for each platform into artifacts/server
 docs/                         The project page (GitHub Pages) and its screenshots
+docs/help/                    The help: one page of articles, its clips (media/) and pictures (img/)
 .github/workflows/            CI (build and test on Windows and Linux) and the release build
 tests/OpenGoTo.Tests  xUnit tests
 tools/build_catalog.py        Rebuilds Data/catalog.csv from the raw catalogues
 tools/build_constellations.py Rebuilds Data/constellations.txt from d3-celestial
+tools/helpvideos/             Films the help clips on the simulator (see its README)
 ```
 
 ### Rebuilding the catalogue

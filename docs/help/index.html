@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1017">
+<title>OpenGoTo help</title>
+<meta name="description" content="How to use OpenGoTo: connect your telescope, align it, find objects and GoTo them, use your phone as a remote, follow satellites, and run a server for a star party.">
+<link rel="stylesheet" href="help.css">
+<script>
+  // Opened from the app in night mode (or left red last time): red from the first paint.
+  if (/[?&]night=1/.test(location.search) || localStorage.getItem("ogHelpNight") === "1") document.documentElement.classList.add("night");
+</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./">Open<span>GoTo</span> help</a>
+  <div class="search"><input id="q" type="search" placeholder="Search the help: align, phone, satellite…" autocomplete="off" spellcheck="false" aria-label="Search the help"></div>
+  <button id="nightBtn" title="Night mode: red, to keep your eyes dark-adapted">Night</button>
+</header>
+
+<div class="layout">
+<nav class="toc" id="toc" aria-label="Contents">
+  <h3>Getting started</h3>
+  <a href="#getting-started">Getting started</a>
+  <a href="#connecting">Connecting your telescope</a>
+  <a href="#aligning">Aligning</a>
+  <h3>Observing</h3>
+  <a href="#goto">Finding objects and GoTo</a>
+  <a href="#tonight">Tonight</a>
+  <a href="#sky-view">The sky view</a>
+  <a href="#weather">Weather</a>
+  <a href="#satellites">Satellites</a>
+  <a href="#aircraft">Aircraft</a>
+  <h3>Your phone</h3>
+  <a href="#phone-remote">Phone remote</a>
+  <a href="#phone-align">Aligning with your phone</a>
+  <a href="#skyline">Tracing your skyline</a>
+  <h3>The server</h3>
+  <a href="#server">Running the server</a>
+  <a href="#star-party">Star parties</a>
+  <h3>Reference</h3>
+  <a href="#settings">Settings, night mode and safety</a>
+  <a href="#troubleshooting">Troubleshooting</a>
+  <a href="#about">About OpenGoTo</a>
+</nav>
+
+<main id="articles">
+<p id="noMatch" class="muted" hidden>Nothing in the help matches that. Try fewer words, or <a href="https://github.com/savagepanda/OpenGoTo/issues">ask on GitHub</a>.</p>
+
+<!-- ============================================================================================ -->
+<article id="getting-started" data-keywords="start first install download setup location latitude longitude simulator begin new welcome tour">
+  <h2>Getting started</h2>
+  <p class="summary">Install OpenGoTo, set where you observe from, and try everything on the built-in simulator before your first night out.</p>
+
+  <h3>Two ways to run it</h3>
+  <ul>
+    <li><b>The desktop app</b> (Windows): one window on the laptop next to the telescope.</li>
+    <li><b>The server</b> (Raspberry Pi, Linux, Mac or Windows): it runs without a screen near the telescope, and you use it from a browser on any laptop, tablet or phone on the same network. One server can drive several telescopes. See <a href="#server">Running the server</a>.</li>
+  </ul>
+  <p>Both do the same things and look almost the same, so this help covers both. Satellites and aircraft are only in the browser so far.</p>
+
+  <h3>1. Install</h3>
+  <p>Download from the <a href="https://github.com/savagepanda/OpenGoTo/releases/latest">latest release</a>. Nothing else needs installing.</p>
+  <ul>
+    <li><b>Desktop app:</b> unzip <code>opengoto-desktop-win-x64.zip</code> and run <code>OpenGoTo.exe</code>. The file isn't code-signed yet, so Windows may say "Windows protected your PC": choose <b>More info</b>, then <b>Run anyway</b>.</li>
+    <li><b>Server:</b> see <a href="#server">Running the server</a>.</li>
+  </ul>
+
+  <h3>2. Set your location</h3>
+  <p>Everything depends on where you are: what's up, where it is, and how the telescope points. Open <b>☰ → Settings</b>, enter your latitude and longitude, and press <b>Save settings</b>.</p>
+  <ul>
+    <li>Longitude is <b>east-positive</b>, so places in the Americas have a negative longitude.</li>
+    <li>Decimal degrees (<code>34.1184</code>) or degrees, minutes and seconds (<code>34 07 06</code>) both work.</li>
+    <li>On the map in the corner of the sky, drag the blue dot to the exact spot (make the map large first with its size button), then press <b>Set location</b>.</li>
+    <li>With the phone remote, <b>Use this phone's location</b> reads the phone's GPS. See <a href="#phone-remote">Phone remote</a>.</li>
+  </ul>
+  <p>The time comes from the computer's clock and time zone, so check they're right.</p>
+  <figure class="clip" data-clip="location"><figcaption>Setting the observing location</figcaption></figure>
+
+  <h3>3. Try the simulator</h3>
+  <p>Open the connection drop-down (the status button at the far left of the header), choose <b>Simulator – Evolution WiFi</b> and press <b>Connect</b>. The model telescope in the sky view now moves like a real one. Everything in this help works on the simulator, so it's a good way to learn on a cloudy night.</p>
+
+  <h3>4. The window at a glance</h3>
+  <ul>
+    <li><b>The header</b>: the connection drop-down, search, <b>Tonight</b>, <b>Alignment</b>, <b>Satellites</b> and <b>Aircraft</b>, the <b>View</b> menu, the time slider, <b>Night</b>, and <b>☰</b> for Weather, Settings, Log and this help.</li>
+    <li><b>The sky view</b> fills the window. See <a href="#sky-view">The sky view</a>.</li>
+    <li><b>The telescope panel</b> on the left shows where the telescope points, tracking, alignment and the arrow pad. Fold it away with its arrow.</li>
+    <li><b>Pages</b> (Tonight, Alignment, Weather…) open in a panel on the right. Drag its edge to resize it; press ✕ or the same button again to close it.</li>
+  </ul>
+  <p class="note">In the browser, the <b>?</b> button in the header opens the help for whichever page is open.</p>
+
+  <h3>Your first night</h3>
+  <ol>
+    <li>Set up and level the tripod, and power on the mount.</li>
+    <li><a href="#connecting">Connect</a>.</li>
+    <li><a href="#aligning">Align</a> on one bright star, then a second one far from it.</li>
+    <li><a href="#goto">GoTo</a> something bright, such as a planet or the Moon, and check that it lands in the eyepiece.</li>
+  </ol>
+  <p class="warn"><b>OpenGoTo hasn't been tested on a real telescope yet.</b> Try your first GoTo at low speed, keep a hand near the power switch, and if the arrow buttons move the wrong way, use the <i>Reverse</i> options in Settings. Never point at the Sun without a proper solar filter.</p>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="connecting" data-keywords="connect connection wifi evolution aux serial usb hand controller nexstar ascom alpaca simulator port host 1.2.3.4 skyportal skyfi disconnect">
+  <h2>Connecting your telescope</h2>
+  <p class="summary">Choose how the computer talks to the mount: the Evolution's WiFi, a cable, or an ASCOM driver for other brands.</p>
+  <p>Open the connection drop-down (the status button at the far left of the header), choose the connection, fill in what it asks for, and press <b>Connect</b>. The dot turns green once connected. The <b>Connect</b> button next to the drop-down connects again with the last settings.</p>
+  <figure class="clip" data-clip="connect"><figcaption>Connecting (here to the simulator)</figcaption></figure>
+  <table>
+    <tr><th>Connection</th><th>When to use it</th></tr>
+    <tr><td><b>Evolution WiFi</b></td><td>Join the mount's own <code>CELESTRON-xx</code> WiFi network, then use host <code>1.2.3.4</code>, port <code>2000</code>. If the mount is on your router instead, use the address the router gave it. <b>Close SkyPortal first</b>: the mount talks to only one app at a time.</td></tr>
+    <tr><td><b>Hand controller (USB / serial)</b></td><td>A USB cable to the NexStar+ hand controller. Align with the hand controller as usual (SkyAlign and so on); OpenGoTo then uses its alignment.</td></tr>
+    <tr><td><b>AUX / PC port</b></td><td>A serial cable to the mount's AUX or PC port. Align in OpenGoTo, as with WiFi.</td></tr>
+    <tr><td><b>NexStar over TCP</b></td><td>A WiFi bridge on the hand controller, such as SkyFi (port 4030).</td></tr>
+    <tr><td><b>ASCOM driver</b> (Windows)</td><td>Meade, Sky-Watcher, iOptron, Losmandy, OnStep and others. Install the free <a href="https://ascom-standards.org">ASCOM Platform</a> and your mount's driver, pick the driver, and press <b>Settings</b> for the driver's own options (serial port, mount model).</td></tr>
+    <tr><td><b>ASCOM Alpaca</b> (network)</td><td>A mount or program serving Alpaca on the network. <b>Find</b> looks for one; otherwise enter its address, port (usually 11111) and device number.</td></tr>
+    <tr><td><b>Simulator</b></td><td>An Evolution, a hand controller or an equatorial ASCOM mount, for trying things without a telescope.</td></tr>
+  </table>
+  <h3>Who does the alignment?</h3>
+  <ul>
+    <li><b>Evolution WiFi and the AUX port:</b> OpenGoTo talks straight to the motors and builds its own pointing model when you <a href="#aligning">align</a>.</li>
+    <li><b>Hand controller, ASCOM and Alpaca:</b> the hand controller or the mount's driver keeps the alignment. <b>Align</b> in OpenGoTo syncs it, but the Alignment page's model numbers and fine-tuning aren't available.</li>
+  </ul>
+  <h3>Good to know</h3>
+  <ul>
+    <li>Disconnecting, or closing the app, stops the motors.</li>
+    <li>On Linux, serial ports are listed by their stable names (<code>/dev/serial/by-id/…</code>), and the user running the server must be in the <code>dialout</code> group. The service installer sets that up.</li>
+    <li>With an ASCOM mount, a parked mount is unparked when you first move it. On an equatorial mount the arrow pad turns the RA and Dec axes.</li>
+    <li>Several Evolutions at a star party need a shared network: see <a href="#star-party">Star parties</a>.</li>
+  </ul>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="aligning" data-keywords="align alignment sync star stars model tilt rms fine-tune fine tune pointing correction calibrate level tripod off centre center">
+  <h2>Aligning</h2>
+  <p class="summary">Teach OpenGoTo where the telescope really points by centring bright stars. One star starts GoTo; two or three make it accurate.</p>
+  <p>Over WiFi or the AUX port, the motors only know their own angles. Aligning tells OpenGoTo how those angles match the sky.</p>
+  <ol>
+    <li>Open <b>Alignment</b> in the header. It lists bright stars that are well placed now.</li>
+    <li>Pick one. The sky view turns to it.</li>
+    <li>Centre it in the eyepiece with the arrow pad: a high speed to get close, then speed 2–3 to centre it. The arrow keys work too.</li>
+    <li>Press <b>Align on selected</b> and confirm.</li>
+  </ol>
+  <figure class="clip" data-clip="align"><figcaption>Aligning on a star</figcaption></figure>
+  <p>One star is enough to start GoTo, but it assumes the tripod is level. Align on a <b>second and third star</b>, ideally 90° or more apart around the horizon:</p>
+  <ul>
+    <li>With 2 stars, the model also corrects for a tilted tripod.</li>
+    <li>With 3 or more, it fits all of them, works out which way the azimuth motor turns, and shows how far the model misses each star (the RMS error).</li>
+  </ul>
+  <p>Aligning again within 3° of a star you already used replaces that point. <b>Clear</b> on the Alignment page starts over.</p>
+  <h3>Fine-tune pointing</h3>
+  <p>If a star is still a little off after aligning (say you aligned on the Moon, which is too big to centre exactly), go to a star and use the ▲▼◀▶ buttons under <b>Fine-tune pointing</b>. Each press moves the alignment, and the telescope with it, by one step (1′, 5′, 15′ or 1°; hold to repeat). Nudge until the star is centred; later GoTos keep the correction. Aligning on another star resets it, and <b>Reset</b> removes it.</p>
+  <p class="note">Prefer to align from the eyepiece? Your phone can show which star is which and do the syncing: see <a href="#phone-align">Aligning with your phone</a>.</p>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="goto" data-keywords="goto go to find search slew object messier ngc ic planet moon star right-click arrow pad speed stop escape esc track tracking select card">
+  <h2>Finding objects and GoTo</h2>
+  <p class="summary">Search about 13,700 objects, pick one, and send the telescope there. Or right-click anything on the sky.</p>
+  <h3>Search</h3>
+  <p>Type in the search box in the header: a catalogue number (<code>M 31</code>, <code>NGC 7000</code>), a star (<code>Vega</code>), a planet (<code>Saturn</code>) or a name (<code>Ring Nebula</code>). With the box empty, it lists the planets and all the Messier objects. Pick a result to select it: the sky turns to it, and a card at the top right shows its details with <b>GoTo</b> and <b>Align</b>.</p>
+  <figure class="clip" data-clip="goto"><figcaption>Searching for an object and sending the telescope there</figcaption></figure>
+  <h3>GoTo</h3>
+  <p>Press <b>GoTo</b> on the card. The telescope slews there and then tracks the object. The model telescope in the sky view turns with it, and a dashed line leads from the telescope to the selected object.</p>
+  <ul>
+    <li><b>Right-click</b> an object on the sky to GoTo it or align on it. Right-click empty sky to slew there.</li>
+    <li>GoTo won't go below the <b>Lowest GoTo altitude</b> or above the <b>Highest GoTo altitude</b> (Settings).</li>
+    <li>GoTo to the Sun, or to anything near it in daylight, asks first. See <a href="#settings">Safety</a>.</li>
+  </ul>
+  <h3>Moving by hand</h3>
+  <p>Hold the arrow buttons on the telescope panel, or the arrow keys, to move. The speed slider goes from 1 (slow, for centring) to 9 (fast). <b>Esc</b> or <b>STOP</b> stops everything.</p>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="tonight" data-keywords="tonight list plan planner what to see up visible best galaxies clusters nebulae filter magnitude altitude rising setting">
+  <h2>Tonight</h2>
+  <p class="summary">A list of what's well placed right now: how bright, which direction, when it's highest, and how long it stays up.</p>
+  <p>Open <b>Tonight</b> in the header. It lists objects above your altitude limit and brighter than your magnitude limit, highest first.</p>
+  <ul>
+    <li><b>Min altitude</b> and <b>Magnitude limit</b> narrow the list. 20° keeps you clear of low haze; magnitude 10 suits a small telescope under a suburban sky.</li>
+    <li>The tick boxes choose what's listed: planets and the Moon, stars, galaxies, clusters, nebulae, or Messier objects only.</li>
+    <li>If you have <a href="#skyline">traced your skyline</a>, objects hidden behind trees and roofs are left out.</li>
+    <li>Click a row to select the object, then press <b>GoTo</b> on its card.</li>
+  </ul>
+  <figure class="clip" data-clip="tonight"><figcaption>Picking an object from Tonight</figcaption></figure>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="sky-view" data-keywords="sky view planetarium 3d look around drag zoom wheel time slider future past view menu grid constellations labels map follow reset zoom">
+  <h2>The sky view</h2>
+  <p class="summary">A 3D planetarium: you stand behind a model of your telescope, which turns as the mount does and shines a beam where it points.</p>
+  <ul>
+    <li><b>Drag</b> to look around, and use the <b>wheel</b> to zoom.</li>
+    <li><b>Click</b> an object to select it. <b>Right-click</b> to GoTo or align (see <a href="#goto">Finding objects and GoTo</a>).</li>
+    <li>The <b>time slider</b> in the header shows the sky up to 12 hours ahead or back. <b>Now</b> brings it back. Handy for "when does Saturn clear the trees?"</li>
+    <li>The <b>View</b> menu chooses what's drawn: constellations, labels, deep-sky objects, the alt/az and RA/Dec grids, forecast clouds, your skyline, the map, satellites and aircraft. <b>Follow the telescope</b> keeps the view on where it points, and <b>Reset zoom</b> goes back to the wide view.</li>
+    <li>The text at the top left shows the date and time, sidereal time, field of view, and the weather now.</li>
+  </ul>
+  <figure class="clip" data-clip="sky-view"><figcaption>Looking around, zooming, and moving through the night with the time slider</figcaption></figure>
+  <h3>The map</h3>
+  <p>The small map in the corner shows where you are, with a cone in the direction the telescope points and a line towards the selected object. Drag it to move around and use the wheel to zoom. Its size button steps through small, large and very small. To correct your location, drag the blue dot (or double-click) to the exact spot and press <b>Set location</b>.</p>
+  <p>Map tiles come from OpenStreetMap and are kept for 30 days, so the map works in the field without internet once you've looked at the area at home.</p>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="weather" data-keywords="weather forecast cloud clouds rain dew wind humidity visibility clear dark window observing rating open-meteo">
+  <h2>Weather</h2>
+  <p class="summary">An hourly forecast for your location, with an observing rating for each hour and the best dark window in the next 24 hours.</p>
+  <p>Open <b>☰ → Weather</b>. Each hour shows cloud cover by layer (low, mid and high), rain or snow, temperature and dew point, humidity, wind and visibility, and an <b>Observing</b> rating that weighs them all (high cloud counts less than low cloud). The line at the top gives the best dark window.</p>
+  <p>The sky view draws the forecast clouds, rain, snow and fog for the time on its slider, and dims the stars for haze. The clouds show how much of the sky is covered, not where real clouds are.</p>
+  <figure class="still"><img src="img/weather.webp" width="1120" height="630" loading="lazy" alt="The Weather page: an hourly table with an observing rating per hour"></figure>
+  <p class="muted">Forecasts come from <a href="https://open-meteo.com">Open-Meteo</a> (free, no account), every 30 minutes. Your location is sent rounded to about 1 km. Turn it off in Settings.</p>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="satellites" data-keywords="satellite satellites iss space station starlink pass passes follow track celestrak bright visible magnitude rocket">
+  <h2>Satellites</h2>
+  <p class="summary">See when the ISS and about 160 other bright satellites pass over, which passes your mount can keep up with, and follow one.</p>
+  <p>Open <b>Satellites</b> in the header (in the browser). It lists the passes in the next 24 hours: when each starts, how high it gets, when it's sunlit against a dark sky (the only time you can see it) and how bright it gets, and whether the telescope can follow it.</p>
+  <ul>
+    <li><b>Visible to the eye</b> keeps only the passes you can actually see. <b>Can follow</b> keeps the ones the mount can turn fast enough for.</li>
+    <li>The sky view draws satellites that are up now, coloured green if the telescope can follow and red if too fast, with where they go next.</li>
+    <li>Pick one to see what it is (a space station, a spent rocket stage…), when it was launched, how high it orbits, and its next pass.</li>
+  </ul>
+  <h3>Following</h3>
+  <p>Press <b>Follow</b>. OpenGoTo points the telescope where the satellite will appear, waits for it, then turns with it. If it isn't quite centred, the arrow buttons move the aim while it follows.</p>
+  <figure class="clip" data-clip="satellites"><figcaption>Choosing a satellite pass and following it</figcaption></figure>
+  <ul>
+    <li>Following needs an Evolution WiFi or AUX connection and at least one alignment star.</li>
+    <li>Passes near overhead make an alt-az mount swing fast. The fastest it's asked to turn is set in Settings (default 3°/s).</li>
+    <li>Following asks first if the path comes within 20° of the Sun.</li>
+  </ul>
+  <p class="muted">Orbits come from <a href="https://celestrak.org">CelesTrak</a> every 12 hours. No location is sent.</p>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="aircraft" data-keywords="aircraft plane planes airplane airliner ads-b adsb dump1090 readsb tar1090 flight route follow adsb.lol adsbdb">
+  <h2>Aircraft</h2>
+  <p class="summary">Show the aircraft around you, see which ones the telescope could follow, and follow one.</p>
+  <p>Open <b>Aircraft</b> in the header (in the browser) and press <b>Turn on aircraft</b>. Aircraft come from <a href="https://adsb.lol">adsb.lol</a> over the internet (your location is sent, rounded to about 1 km) or from your own ADS-B receiver (dump1090, readsb or tar1090): choose in Settings.</p>
+  <ul>
+    <li>The list says which aircraft the telescope can follow now, which are too close and fast, and which are too low or behind your skyline.</li>
+    <li>Picking one shows its model, airline and flight, and where it flies from and to, looked up at adsbdb.com (only its address and callsign are sent). Routes go by callsign, which airlines reuse, so one that doesn't fit is marked as possibly out of date.</li>
+    <li><b>Follow</b> works as for <a href="#satellites">satellites</a>.</li>
+  </ul>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="phone-remote" data-keywords="phone remote mobile iphone android qr code scan eyepiece certificate not private warning pairing gps location tabs scope find goto here point follow hold">
+  <h2>Phone remote</h2>
+  <p class="summary">Run the telescope from your phone while you stand at the eyepiece. The computer still talks to the telescope; the phone tells it what to do.</p>
+  <h3>Pairing the phone</h3>
+  <ol>
+    <li>Open the connection drop-down. In the desktop app, tick <b>Use my phone as a remote</b>. A QR code appears.</li>
+    <li>Scan it with the phone's camera. The phone must be on the same network as the computer.</li>
+    <li>The first time, the phone warns that the connection isn't private, because OpenGoTo makes its own certificate. Tap <i>Advanced</i> (<i>Show details</i> on an iPhone) and continue to the page.</li>
+    <li>Tap <b>Start</b>. An iPhone then asks for motion access, for the sky chart.</li>
+  </ol>
+  <figure class="still"><img src="img/phone-pairing.webp" width="1120" height="630" loading="lazy" alt="The connection drop-down with the phone remote's QR code"></figure>
+  <p class="muted">If the page doesn't load at all, allow OpenGoTo through Windows Firewall for that network. If the computer moves to another network, press <b>Refresh</b> under the QR code. To skip the warning, you can install the certificate on the phone: it only vouches for addresses on your local network.</p>
+  <h3>The tabs</h3>
+  <ul>
+    <li><b>Scope</b>: the selected object with <b>GoTo</b>, <b>Align</b> and <b>Chart</b>; the hold-to-move arrow pad and speed; tracking; where the telescope points; and Connect / Disconnect.</li>
+    <li><b>Find</b>: search the catalogue and tap a result to select it. <b>Point</b> labels whatever the phone points at. <b>GoTo here</b> sends the telescope to the middle of the phone's screen, even where nothing is catalogued (a hilltop, a boat, down to 10° below the horizon). <b>Hold</b> it and the telescope follows wherever you keep pointing.</li>
+    <li><b>Tonight</b>: the computer's Tonight list, with the same filters.</li>
+    <li><b>Align</b>: the star chart and step-by-step alignment (see <a href="#phone-align">Aligning with your phone</a>), and the skyline tracer.</li>
+    <li><b>Weather</b>, <b>Settings</b> (location, GoTo limits, arrow directions, night mode, and <b>Use this phone's location</b> to read the phone's GPS) and <b>Log</b>.</li>
+  </ul>
+  <figure class="clip tall" data-clip="phone-goto"><figcaption>Finding Saturn on the phone and sending the telescope there</figcaption></figure>
+  <h3>Safety on the phone</h3>
+  <ul>
+    <li>The arrows are hold-to-move. If the phone stops talking to the computer while you hold one (the screen locks, the WiFi drops), that axis stops within a second. <b>STOP</b> stops everything.</li>
+    <li>GoTo from the phone keeps to the altitude limits and refuses the Sun and anything near it in daylight. Use the computer for those.</li>
+    <li>The page needs the pairing key in the QR code, so other people on the same network can't move the telescope.</li>
+  </ul>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="phone-align" data-keywords="phone align alignment star chart compass which star identify i can see it centred sync point magnetic">
+  <h2>Aligning with your phone</h2>
+  <p class="summary">Hold your phone up to the sky to see which star is which, then align from the eyepiece.</p>
+  <ol>
+    <li>Pair the phone (see <a href="#phone-remote">Phone remote</a>) and open the <b>Align</b> tab.</li>
+    <li>Hold the phone up: the chart follows it. The assistant suggests a bright star that's easy to recognise. Turn until its ring is in the middle of the screen, then look past the phone to find the star.</li>
+    <li>Tap <b>I can see it</b>. Move the telescope with the phone's arrows until the star is centred in the eyepiece, then tap <b>It's centred: align</b>.</li>
+    <li>Add a second and third star if you like. The assistant suggests stars far apart, and once the telescope is aligned on one it offers <b>GoTo</b> for the next.</li>
+  </ol>
+  <figure class="still tall"><img src="img/phone-align.webp" width="390" height="780" loading="lazy" alt="The phone's Align tab with the star chart"></figure>
+  <h3>When the chart is off</h3>
+  <p>Phone compasses are often 10–20° off, more near a metal mount, and they point to magnetic north. Drag the chart sideways to line it up with the real sky, or aim the middle of the screen at the suggested star and tap <i>Chart off?</i>. The correction is remembered.</p>
+  <p class="muted">With a hand controller connection, the assistant syncs the hand controller, which refines its own alignment.</p>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="skyline" data-keywords="skyline horizon trees roof obstruction blocked hidden trace sweep camera clear skyline picture width">
+  <h2>Tracing your skyline</h2>
+  <p class="summary">Sweep your phone's camera along the trees and roofs around you once, and OpenGoTo knows what you can really see from there.</p>
+  <ol>
+    <li>On the phone page, tap <b>Skyline</b> and allow the camera. It shows the camera picture with a dashed line across the middle.</li>
+    <li>Stand at the telescope with the phone at eyepiece height. A tree 5 m away looks very different from 2 m to one side.</li>
+    <li>Put the dashed line on the treetops and roofs, hold <b>Hold and sweep</b> and turn slowly all the way round. Sweep again over any part to redo it; <b>Undo</b> takes back the last sweep.</li>
+    <li>Tap <b>Save on the laptop</b>.</li>
+  </ol>
+  <p>The sky view then draws your skyline as a silhouette (<b>View → Skyline</b> turns it off), Tonight and the alignment stars leave out what's behind it, and GoTo asks before slewing there.</p>
+  <ul>
+    <li>It's easiest in daylight or twilight, when the skyline stands out.</li>
+    <li>Correct the compass first: drag the picture until the Sun or Moon marker sits on the real one, or aim at it and tap <i>Compass off?</i>.</li>
+    <li>If the traced line slides off the skyline as you turn, change <b>Picture width</b> to match your phone's camera.</li>
+    <li>Each observing location (within 300 m) keeps its own skyline. Directions you didn't trace count as clear. <b>Clear skyline</b> is in Settings.</li>
+  </ul>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="server" data-keywords="server raspberry pi linux mac macos install service systemd browser headless admin key port 8743 8744 data folder certificate ca.cer">
+  <h2>Running the server</h2>
+  <p class="summary">Run OpenGoTo without a screen next to the telescope (a Raspberry Pi works), and use it from any browser on the network.</p>
+  <h3>Install</h3>
+  <ul>
+    <li><b>Raspberry Pi 4/5 (64-bit OS) or Linux:</b> unpack <code>opengoto-server-linux-arm64.tar.gz</code> (Pi) or <code>…-linux-x64.tar.gz</code>, then run <code>sudo ./install.sh</code> in that folder. It installs a service that starts at boot and prints the address to open.</li>
+    <li><b>Mac:</b> unpack <code>opengoto-server-osx-arm64.tar.gz</code> and run <code>./opengoto-server</code> in Terminal. The first time, macOS may refuse it because it isn't signed: run <code>xattr -d com.apple.quarantine opengoto-server</code> once.</li>
+    <li><b>Windows:</b> run <code>opengoto-server.exe</code>, or <code>install-service.ps1</code> in an elevated PowerShell to install it as a service.</li>
+  </ul>
+  <h3>First use</h3>
+  <ol>
+    <li>Open the address the server printed. It ends in <code>#admin=…</code>, the admin key. That's the <b>server page</b>, where telescopes are added and removed.</li>
+    <li>The first telescope, <b>main</b>, already exists. Open its link, or scan its QR code with a phone. The page remembers the key.</li>
+    <li>Set the location in Settings, <a href="#connecting">connect</a>, and go.</li>
+  </ol>
+  <figure class="clip" data-clip="server-add"><figcaption>Adding a telescope on the server page</figcaption></figure>
+  <h3>Good to know</h3>
+  <ul>
+    <li>Phones and other computers use HTTPS on port 8743. The server makes its own certificate, so browsers warn the first time: continue to the page, or install the certificate from <code>/ca.cer</code>.</li>
+    <li>Each telescope has its own key, in its link and QR code. Anyone with the link can move that telescope, and only that one; adding and removing telescopes needs the admin key.</li>
+    <li>Settings, skylines and certificates are in the data folder: <code>/var/lib/opengoto</code> for the Linux service, <code>%ProgramData%\OpenGoTo</code> for the Windows service, or <code>--data &lt;folder&gt;</code>.</li>
+    <li>The browser does the drawing, so a Pi only has to talk to the telescope.</li>
+    <li>Keep the server on your own network. For remote access, use a VPN such as Tailscale rather than opening its ports to the internet.</li>
+  </ul>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="star-party" data-keywords="star party several multiple telescopes club share activity router access point wifi direct connect celestron-xx travel router">
+  <h2>Star parties</h2>
+  <p class="summary">One server can drive several telescopes, each with its own page, key, alignment and phone remote, and they can see what the others are on.</p>
+  <ol>
+    <li>On the server page, add one telescope per mount and give each owner their link or QR code.</li>
+    <li>Each owner connects and aligns their own telescope as usual.</li>
+    <li>To see each other, each owner turns on <b>View → Share activity</b>.</li>
+  </ol>
+  <p>Telescopes that share stand beside yours in the sky view, each with its tube and beam in its own colour, and a ring in that colour marks where each one points, with its name and what it's on (<i>On M 31</i>, <i>Slewing to Saturn</i>, <i>Following ISS</i>). A dashed ring means that telescope isn't aligned yet. Click a ring to select what it's on, or right-click it to GoTo the same object. Only where a telescope points is shared, never its key.</p>
+  <h3>The network</h3>
+  <p>The server has to reach every mount.</p>
+  <ul>
+    <li><b>Evolutions:</b> out of the box each one makes its own WiFi network at the same address, and a computer can only join one. Put every mount on one travel router instead. Follow the step-by-step guide: <a href="wifi.html"><b>Put several Evolution mounts on one WiFi</b></a>.</li>
+    <li><b>USB or serial:</b> every cable goes to the server, which only suits telescopes close together.</li>
+    <li>Otherwise, run one server (a Pi, say) per telescope.</li>
+  </ul>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="settings" data-keywords="settings night mode red dark adaptation safety sun solar filter limits altitude lowest highest reverse buttons arrows name save">
+  <h2>Settings, night mode and safety</h2>
+  <p class="summary">The observing location, GoTo limits and button directions, red night mode, and how OpenGoTo keeps the telescope and your eyes safe.</p>
+  <h3>Settings (☰ → Settings)</h3>
+  <ul>
+    <li><b>Observing location</b>: see <a href="#getting-started">Getting started</a>. Press <b>Save settings</b> after changing it.</li>
+    <li><b>Lowest / Highest GoTo altitude</b> (defaults 5° and 85°): GoTo won't go outside these. The upper limit stops a diagonal or camera hitting the mount near overhead.</li>
+    <li><b>Reverse left/right</b> and <b>up/down buttons</b>, if the arrow pad moves the wrong way.</li>
+    <li>Downloads for the weather, map tiles, satellite orbits and aircraft, each of which can be turned off, and the fastest the mount turns while following.</li>
+  </ul>
+  <h3>Night mode</h3>
+  <p>Press <b>Night</b> in the header. Everything turns dim red, which keeps your eyes dark-adapted. The phone remote has its own night setting, and this help turns red with its <b>Night</b> button too.</p>
+  <figure class="clip" data-clip="night"><figcaption>Night mode</figcaption></figure>
+  <h3>Safety</h3>
+  <ul>
+    <li><b>Never look at the Sun without a proper full-aperture solar filter.</b> GoTo to the Sun asks you to confirm one is fitted, and GoTo to anything within 20° of the Sun in daytime asks first.</li>
+    <li>The altitude limits don't stop an object that's already being tracked from rising past them, and the arrow buttons aren't limited.</li>
+    <li><b>Esc</b> or <b>STOP</b> stops everything. Disconnecting or closing the app stops the motors.</li>
+    <li>In the desktop app, night mode doesn't reach Windows' own message boxes, which still appear in normal colours.</li>
+  </ul>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="troubleshooting" data-keywords="troubleshooting problem help can't won't doesn't not working error log connect fails wrong way off missed goto lands phone page certificate firewall bug report">
+  <h2>Troubleshooting</h2>
+  <p class="summary">What to check when something doesn't work, and how to report a problem.</p>
+  <dl>
+    <dt>It won't connect over WiFi</dt>
+    <dd>Check the computer is on the mount's <code>CELESTRON-xx</code> network (or that both are on the same router), and that SkyPortal is closed on every phone: the mount talks to one app at a time. The address is <code>1.2.3.4</code>, port <code>2000</code>, unless the mount is on a router.</dd>
+    <dt>The arrow buttons move the wrong way</dt>
+    <dd>Tick <b>Reverse left/right buttons</b> or <b>Reverse up/down buttons</b> in Settings.</dd>
+    <dt>GoTo lands off target</dt>
+    <dd>Check the location and the computer's clock and time zone, then align on a second star far from the first. For a small, steady offset, use <a href="#aligning">Fine-tune pointing</a>.</dd>
+    <dt>GoTo says the object is too low or too high</dt>
+    <dd>It's outside the GoTo altitude limits in Settings. Wait for it to rise, or change the limits if your setup allows.</dd>
+    <dt>The phone page won't open</dt>
+    <dd>The phone must be on the same network as the computer. On Windows, allow OpenGoTo through the firewall for that network. If the computer changed networks, press <b>Refresh</b> under the QR code.</dd>
+    <dt>The phone's chart doesn't match the sky</dt>
+    <dd>The phone's compass is off. Drag the chart sideways to line it up, or tap <i>Chart off?</i> (see <a href="#phone-align">Aligning with your phone</a>).</dd>
+    <dt>The map or weather is empty</dt>
+    <dd>They need internet the first time. Look at your area at home before you go: map tiles are kept for 30 days.</dd>
+  </dl>
+  <h3>The log</h3>
+  <p><b>☰ → Log</b> lists what OpenGoTo did and any errors. It's the most useful thing to include in a report.</p>
+  <h3>Reporting a problem</h3>
+  <p>Open an issue on <a href="https://github.com/savagepanda/OpenGoTo/issues/new/choose">GitHub</a>. Say which mount and connection you used, what happened, and paste the log lines around it, without your location or any keys (the <code>#k=</code> or <code>#admin=</code> parts of page addresses). Reports from nights with a real telescope, good or bad, help most.</p>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="about" data-keywords="about version license open source github credits data trademark celestron renamed celestron manager">
+  <h2>About OpenGoTo</h2>
+  <p class="summary">Free, open-source software under the MIT License.</p>
+  <p>The source, releases and issue tracker are on <a href="https://github.com/savagepanda/OpenGoTo">GitHub</a>, and the project page is at <a href="https://savagepanda.github.io/OpenGoTo/">savagepanda.github.io/OpenGoTo</a>. OpenGoTo was called Celestron Manager until December 2026; updating keeps your settings.</p>
+  <p class="muted">Deep-sky objects from OpenNGC (CC BY-SA 4.0), stars from the Yale Bright Star Catalogue, constellation figures from d3-celestial, map data © OpenStreetMap contributors, weather from Open-Meteo, satellite orbits from CelesTrak, aircraft from adsb.lol. Celestron, NexStar and SkyPortal are trademarks of Celestron, LLC. OpenGoTo is an independent project, not affiliated with or endorsed by Celestron or any other telescope maker.</p>
+</article>
+</main>
+</div>
+<script src="help.js"></script>
+</body>
+</html>

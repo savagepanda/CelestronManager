@@ -9,3 +9,7 @@ artifacts/
 
 # Claude Code session data (worktrees, local launch configs)
 .claude/
+
+# help clip takes that went wrong, and contact sheets for checking them
+tools/helpvideos/failed-*.png
+tools/helpvideos/sheet-*.png

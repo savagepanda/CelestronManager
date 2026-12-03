@@ -66,6 +66,7 @@ public sealed class PhoneServer : IAsyncDisposable
             ? Results.NotFound()
             : Results.File(_authority.Export(X509ContentType.Cert), "application/x-x509-ca-cert", "OpenGoTo.cer"));
         PhoneApi.Map(app, _ => _api);
+        Help.HelpSite.Map(app); // so the phone's Help link works in the field, without internet
         await app.StartAsync();
         _app = app;
 

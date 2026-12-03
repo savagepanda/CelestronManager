@@ -440,6 +440,18 @@ function showPage(name) {
   sky.resize();
 }
 document.querySelectorAll(".page-btn").forEach(b => b.onclick = () => showPage(b.dataset.page));
+
+// Help: the article for the open page (or for getting started), in a new tab, red at night. The server
+// serves the help itself, so it works in the field without internet.
+const helpArticles = { tonight: "tonight", alignment: "aligning", satellites: "satellites", aircraft: "aircraft",
+  weather: "weather", settings: "settings", log: "troubleshooting" };
+function openHelp() {
+  closeFlyouts();
+  const night = document.documentElement.classList.contains("night") ? "?night=1" : "";
+  window.open(`/help/${night}#${helpArticles[openPage] || "getting-started"}`, "opengoto-help");
+}
+$("helpBtn").onclick = openHelp;
+$("helpMenu").onclick = openHelp;
 $("drawerClose").onclick = () => showPage(null);
 
 // Drag the drawer's edge to resize it.

@@ -128,6 +128,22 @@ public partial class MainWindow : Window
     private void MenuPage_Click(object sender, RoutedEventArgs e) => OpenPage((TabItem)((FrameworkElement)sender).Tag);
     private void CloseDrawer_Click(object sender, RoutedEventArgs e) => CloseDrawer();
 
+    /// <summary>Opens the online help at the article for the page that is open, in the default browser.</summary>
+    private void Help_Click(object sender, RoutedEventArgs e)
+    {
+        CloseFlyouts();
+        object? page = DrawerOpen ? Tabs.SelectedItem : null;
+        string article = page == TonightPage ? "tonight"
+            : page == AlignmentPage ? "aligning"
+            : page == WeatherTab ? "weather"
+            : page == SettingsPage ? "settings"
+            : page == LogPage ? "troubleshooting"
+            : "getting-started";
+        string night = DataContext is MainViewModel { NightMode: true } ? "?night=1" : "";
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo($"{OpenGoTo.Core.Help.HelpSite.OnlineUrl}{night}#{article}") { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception) { MessageBox.Show(this, $"Couldn't open a browser. The help is at {OpenGoTo.Core.Help.HelpSite.OnlineUrl}", "Help"); }
+    }
+
     // --- flyouts: drop-downs under the header buttons, drawn inside the window --------------------
 
     private Border? _openFlyout;

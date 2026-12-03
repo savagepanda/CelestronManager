@@ -106,6 +106,8 @@
   button:disabled { opacity: .35; }
   button.primary { background: #3a0b07; border-color: var(--text); color: var(--bright); font-weight: 600; }
   button.link { border: none; padding: 4px 0; color: var(--dim); text-decoration: underline; font-size: 13px; }
+  a { color: var(--text); }
+  .small a { color: var(--dim); }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
   .row > button { flex: 1 1 auto; }
   .control { display: flex; gap: 14px; align-items: center; margin: 6px 0; }
@@ -178,6 +180,7 @@
   <p class="small">The phone's compass can be 10–20° off, more near the metal mount. You can drag the chart sideways to line it up with the real sky.</p>
   <button class="primary" id="startBtn">Start</button>
   <p class="small" id="startNote"></p>
+  <p class="small"><a href="/help/?night=1#phone-remote" target="_blank">Help with the phone remote</a></p>
 </div>
 
 <div id="modal"><div class="box" id="modalBox"></div></div>
@@ -1660,6 +1663,13 @@ PAGES.settings = {
         <h3>Laptop</h3>
         <label class="toggle"><span>Download the weather forecast</span><input type="checkbox" id="stWx"${s.weatherEnabled ? " checked" : ""}></label>
         <label class="toggle"><span>Night mode on the laptop</span><input type="checkbox" id="stNight"${s.nightMode ? " checked" : ""}></label>
+      </div>
+      <div class="card">
+        <h3>Help</h3>
+        <p><a href="/help/?night=1#phone-remote" target="_blank">Using the phone remote</a><br>
+           <a href="/help/?night=1#phone-align" target="_blank">Aligning with your phone</a><br>
+           <a href="/help/?night=1#skyline" target="_blank">Tracing your skyline</a><br>
+           <a href="/help/?night=1" target="_blank">All the help</a></p>
       </div>`;
     $("stGps").onclick = useGps;
     $("stSave").onclick = () => this.save({

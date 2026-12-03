@@ -805,6 +805,7 @@
                 <Button Content="Weather" Style="{StaticResource MenuButton}" Click="MenuPage_Click" Tag="{Binding ElementName=WeatherTab}" />
                 <Button Content="Settings" Style="{StaticResource MenuButton}" Click="MenuPage_Click" Tag="{Binding ElementName=SettingsPage}" />
                 <Button Content="Log" Style="{StaticResource MenuButton}" Click="MenuPage_Click" Tag="{Binding ElementName=LogPage}" />
+                <Button Content="Help" Style="{StaticResource MenuButton}" Click="Help_Click" ToolTip="Opens the online help in your browser" />
             </StackPanel>
         </Border>
 
