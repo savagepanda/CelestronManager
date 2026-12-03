@@ -65,6 +65,18 @@ public partial class TelescopeSession
             Tonight.Select(ToPhoneRow).ToList());
     }
 
+    // --- Satellites -----------------------------------------------------------------------------
+
+    /// <summary>The visible passes (at most 100), soonest first, with how bright each gets and which eyepiece to use.</summary>
+    internal PhoneSatellites PhoneSatellites() => new(
+        SatellitesEnabled,
+        SatelliteStatus,
+        SatellitePassRows().Where(p => p.Visible).Take(100).Select(p => new PhoneSatellitePass(
+            p.Id, p.Name, p.Info.What, p.StartUtc, p.PeakUtc, p.EndUtc,
+            Math.Round(p.StartAzDeg, 1), Math.Round(p.PeakAltDeg, 1), Math.Round(p.PeakAzDeg, 1), Math.Round(p.EndAzDeg, 1),
+            p.VisibleFromUtc!.Value, p.VisibleToUtc!.Value,
+            p.PeakMagnitude is { } m ? Math.Round(m, 1) : null, p.MagnitudeEstimated, p.Eyepiece)).ToList());
+
     // --- Weather --------------------------------------------------------------------------------
 
     internal async Task<PhoneWeather> PhoneWeatherAsync(bool refresh)

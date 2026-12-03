@@ -373,6 +373,8 @@ public sealed class PhoneServerTests : IAsyncLifetime
 
         Assert.Single((await _http.GetFromJsonAsync<PhoneWeather>("api/weather"))!.Hours);
         (await _http.PostAsJsonAsync("api/weather/refresh", new { })).EnsureSuccessStatusCode();
+        var sats = (await _http.GetFromJsonAsync<PhoneSatellites>("api/satellites"))!;
+        Assert.Equal(-3.4, Assert.Single(sats.Passes).PeakMagnitude);
         Assert.Equal("1-star", (await _http.GetFromJsonAsync<PhoneAlignment>("api/alignment"))!.Info);
         (await _http.PostAsJsonAsync("api/alignment/clear", new { })).EnsureSuccessStatusCode();
         (await _http.PostAsJsonAsync("api/horizon/clear", new { })).EnsureSuccessStatusCode();
@@ -383,7 +385,7 @@ public sealed class PhoneServerTests : IAsyncLifetime
         Assert.Equal("Hello", (await _http.GetFromJsonAsync<PhoneLogEntry[]>("api/log"))![0].Message);
 
         Assert.Equal(["search andromeda", "tonight False", "tonight True 89", "tonight True none", "weather False", "weather True",
-            "alignment", "clear alignment", "clear horizon", "settings", "tracking True", "connect SimulatorAux", "disconnect", "log"],
+            "satellites", "alignment", "clear alignment", "clear horizon", "settings", "tracking True", "connect SimulatorAux", "disconnect", "log"],
             _bridge.Calls.ToArray());
     }
 
@@ -442,6 +444,13 @@ public sealed class PhoneServerTests : IAsyncLifetime
 
         public Task<PhoneWeather> GetWeatherAsync(bool refresh) => Task.FromResult(Call($"weather {refresh}",
             new PhoneWeather(true, false, "Clear", "Best dark window", "Forecast", [new("Tue 22:00", true, "Clear sky", 95, "Excellent", "2%", "0 / 0 / 2", "-", "8° / 2°", "60%", "Calm")])));
+
+        public Task<PhoneSatellites> GetSatellitesAsync()
+        {
+            var t = new DateTime(2026, 12, 3, 23, 0, 0, DateTimeKind.Utc);
+            return Task.FromResult(Call("satellites", new PhoneSatellites(true, "1 pass", [new PhoneSatellitePass("sat:25544", "ISS (ZARYA)",
+                "Space station", t, t.AddMinutes(3), t.AddMinutes(6), 300, 60, 210, 120, t.AddMinutes(1), t.AddMinutes(5), -3.4, false, "25 mm")])));
+        }
 
         public Task<PhoneAlignment> GetAlignmentAsync() =>
             Task.FromResult(Call("alignment", new PhoneAlignment(true, true, "1-star", ["1. Alt 40"], [M31], "No skyline", false)));

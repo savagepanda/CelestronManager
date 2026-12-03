@@ -129,6 +129,7 @@ public sealed class PhoneApi : IAsyncDisposable
             return Results.Ok(await Of(c).Bridge.GetTonightAsync(true, filters));
         });
         api.MapGet("/weather", Handler(c => Of(c).Bridge.GetWeatherAsync(false)));
+        api.MapGet("/satellites", Handler(c => Of(c).Bridge.GetSatellitesAsync()));
         api.MapPost("/weather/refresh", Handler(c => Of(c).Bridge.GetWeatherAsync(true)));
         api.MapGet("/alignment", Handler(c => Of(c).Bridge.GetAlignmentAsync()));
         api.MapPost("/alignment/clear", Handler(c => Of(c).Bridge.ClearAlignmentAsync()));

@@ -59,6 +59,7 @@ public sealed class SessionPhoneBridge : IPhoneBridge, IPhoneEvents, IDisposable
     public Task<IReadOnlyList<PhoneObjectRow>> SearchAsync(string query) => OnUi(() => vm.PhoneSearch(query));
     public Task<PhoneTonight> GetTonightAsync(bool refresh, PhoneTonightFilters? filters) => OnUi(() => vm.PhoneTonight(refresh, filters));
     public Task<PhoneWeather> GetWeatherAsync(bool refresh) => OnUi(() => vm.PhoneWeatherAsync(refresh));
+    public Task<PhoneSatellites> GetSatellitesAsync() => OnUi(() => vm.PhoneSatellites());
     public Task<PhoneAlignment> GetAlignmentAsync() => OnUi(vm.PhoneAlignment);
     public Task<PhoneResult> ClearAlignmentAsync() => OnUi(vm.PhoneClearAlignment);
     public Task<PhoneResult> ClearHorizonAsync() => OnUi(vm.PhoneClearHorizon);

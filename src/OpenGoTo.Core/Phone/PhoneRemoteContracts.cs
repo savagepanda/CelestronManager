@@ -52,6 +52,17 @@ public sealed record PhoneTonightFilters(
 
 public sealed record PhoneTonight(PhoneTonightFilters Filters, string Summary, IReadOnlyList<PhoneObjectRow> Rows);
 
+/// <summary>A satellite pass that can be seen (sunlit against a dark sky), for the Tonight tab. Times are UTC.</summary>
+public sealed record PhoneSatellitePass(
+    string Id, string Name, string What,
+    DateTime StartUtc, DateTime PeakUtc, DateTime EndUtc,
+    double StartAzDeg, double PeakAltDeg, double PeakAzDeg, double EndAzDeg,
+    DateTime VisibleFromUtc, DateTime VisibleToUtc,
+    double? PeakMagnitude, bool MagnitudeEstimated, string? Eyepiece);
+
+/// <summary>The visible satellite passes of the next 24 hours, soonest first, and the status line.</summary>
+public sealed record PhoneSatellites(bool Enabled, string Status, IReadOnlyList<PhoneSatellitePass> Passes);
+
 public sealed record PhoneWeatherHour(
     string Time,
     bool Dark,

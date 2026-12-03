@@ -92,6 +92,9 @@ public interface IPhoneBridge
     /// <summary>The forecast; <paramref name="refresh"/> downloads it again first.</summary>
     Task<PhoneWeather> GetWeatherAsync(bool refresh);
 
+    /// <summary>The satellite passes that can be seen in the next 24 hours.</summary>
+    Task<PhoneSatellites> GetSatellitesAsync();
+
     Task<PhoneAlignment> GetAlignmentAsync();
     Task<PhoneResult> ClearAlignmentAsync();
 

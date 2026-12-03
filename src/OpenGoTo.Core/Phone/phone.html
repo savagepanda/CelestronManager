@@ -102,6 +102,12 @@
   h2 { margin: 0 0 4px; font-size: 17px; font-weight: 600; color: var(--bright); }
   p { margin: 4px 0 8px; color: var(--text); }
   .small { font-size: 12px; color: var(--dim); }
+  h3.sats { margin: 14px 0 4px; font-size: 11px; letter-spacing: .8px; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .item.sat { align-items: flex-start; }
+  .item.sat .sub { white-space: normal; }
+  .item.sat .pos .sub { max-width: 96px; margin-left: auto; }
+  .item.sat .more { display: none; margin-top: 4px; }
+  .item.sat.open .more { display: block; }
   button { background: transparent; color: var(--text); border: 1px solid var(--dim); border-radius: 8px; padding: 10px 14px; font: inherit; }
   button:disabled { opacity: .35; }
   button.primary { background: #3a0b07; border-color: var(--text); color: var(--bright); font-weight: 600; }
@@ -1178,7 +1184,7 @@ function bindRows(list) {
 }
 function markSelected() {
   const id = sel()?.id;
-  for (const it of document.querySelectorAll(".page .item")) it.classList.toggle("sel", it.dataset.id === id);
+  for (const it of document.querySelectorAll(".page .item")) it.classList.toggle("sel", !!id && it.dataset.id === id);
 }
 
 async function loadSettings() {
@@ -1557,7 +1563,7 @@ function lineUpOnTelescope() {
 // --- Tonight ------------------------------------------------------------------------------------
 const TONIGHT_CHIPS = [["solarSystem", "Planets & Moon"], ["stars", "Stars"], ["galaxies", "Galaxies"], ["clusters", "Clusters"], ["nebulae", "Nebulae"], ["messierOnly", "Messier only"]];
 PAGES.tonight = {
-  data: null, loadedAt: 0,
+  data: null, loadedAt: 0, sats: null, allSats: false,
   show() { if (!this.data || Date.now() - this.loadedAt > 120000) this.load(); },
   async load(filters) {
     try {
@@ -1565,6 +1571,17 @@ PAGES.tonight = {
       this.loadedAt = Date.now();
       this.render();
     } catch (_) { fail(); }
+    this.loadSats();
+  },
+  async loadSats() {
+    try { this.sats = await api("satellites"); this.renderSats(); } catch (_) { /* the list simply stays as it was */ }
+  },
+  renderSats() {
+    const box = $("tnSats"); if (!box) return;
+    box.innerHTML = satellitesHtml(this.sats, this.allSats);
+    const more = $("tnSatsMore");
+    if (more) more.onclick = () => { this.allSats = !this.allSats; this.renderSats(); };
+    box.onclick = e => e.target.closest(".item.sat")?.classList.toggle("open");
   },
   render() {
     const d = this.data, f = d.filters;
@@ -1576,6 +1593,7 @@ PAGES.tonight = {
       </div>
       <p class="small">${esc(d.summary)}</p>
       <div class="row"><button id="tnRefresh">Refresh</button></div>
+      <div id="tnSats">${satellitesHtml(this.sats, this.allSats)}</div>
       <div id="tnList">${d.rows.map(o => rowHtml(o, `Highest ${o.highest} · ${o.timeLeft === "All night" ? "up all night" : o.timeLeft === "-" ? "too low now" : o.timeLeft + " left"}`)).join("")}</div>`;
     const current = () => {
       const g = { ...this.data.filters };
@@ -1589,8 +1607,40 @@ PAGES.tonight = {
     $("tnAlt").onchange = $("tnMag").onchange = () => this.load(current());
     $("tnRefresh").onclick = () => this.load(current());
     bindRows($("tnList"));
+    this.renderSats();
   },
 };
+
+/** "−3.4" or "~2.1" (a guess from the satellite's size or kind). */
+const fmtMag = (m, estimated) => (estimated ? "~" : "") + m.toFixed(1).replace("-", "−");
+/** How a satellite of this magnitude looks to the eye under a reasonably dark sky. */
+const magHint = m => m <= 1 ? "bright, easy to see" : m <= 3.5 ? "easy to see by eye" : m <= 5 ? "faint: needs a dark sky" : m <= 7 ? "binoculars" : "telescope only";
+const clockHM = ms => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function inTime(ms) {
+  const min = Math.round(ms / 60000);
+  return min < 60 ? `in ${min} min` : `in ${Math.floor(min / 60)} h ${min % 60} min`;
+}
+
+/** The satellite passes that can be seen, soonest first: the next five, or all of them. */
+function satellitesHtml(d, all) {
+  if (!d) return "";
+  const now = Date.now(), list = d.passes.filter(p => Date.parse(p.visibleToUtc) > now);
+  let html = `<h3 class="sats">Satellite passes</h3>`;
+  if (!list.length) return html + `<p class="small">${esc(d.enabled ? d.status || "No visible passes in the next 24 hours." : "Satellite downloads are off on the laptop (Settings).")}</p>`;
+  html += (all ? list : list.slice(0, 5)).map(p => {
+    const from = Date.parse(p.visibleFromUtc), to = Date.parse(p.visibleToUtc);
+    const when = from <= now ? `Visible now, until ${clockHM(to)}` : `Visible ${clockHM(from)}–${clockHM(to)} (${inTime(from - now)})`;
+    const path = `highest ${Math.round(p.peakAltDeg)}° in the ${compass(p.peakAzDeg)}, from the ${compass(p.startAzDeg)} to the ${compass(p.endAzDeg)}`;
+    const mag = p.peakMagnitude != null
+      ? `<div class="pos">mag ${esc(fmtMag(p.peakMagnitude, p.magnitudeEstimated))}<div class="sub">${esc(magHint(p.peakMagnitude))}</div></div>` : "";
+    return `<div class="item sat${from <= now ? " now" : ""}">
+      <div class="main"><div class="name">${esc(p.name)}</div><div class="sub">${esc(p.what)}<br>${esc(when)}<br>${esc(path)}</div>
+        ${p.eyepiece ? `<div class="sub more">Eyepiece: ${esc(p.eyepiece)}</div>` : ""}</div>
+      ${mag}</div>`;
+  }).join("");
+  if (list.length > 5) html += `<div class="row"><button id="tnSatsMore">${all ? "Show fewer" : `Show all ${list.length}`}</button></div>`;
+  return html + `<p class="small">Magnitudes: smaller is brighter; ~ marks a guess from the satellite's size. Tap a pass for which eyepiece to use. Follow a pass from the Satellites page in the laptop's browser.</p><h3 class="sats">Objects</h3>`;
+}
 
 // --- Weather ------------------------------------------------------------------------------------
 PAGES.weather = {
