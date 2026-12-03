@@ -25,7 +25,8 @@ namespace OpenGoTo.Core.Mount;
 /// </summary>
 public sealed class AlignmentModel
 {
-    public sealed record Point(double MotorAzDeg, double MotorAltDeg, double SkyAzDeg, double SkyAltDeg, string Label);
+    /// <param name="IsLandmark">Something on the ground (its direction from a map) rather than a star.</param>
+    public sealed record Point(double MotorAzDeg, double MotorAltDeg, double SkyAzDeg, double SkyAltDeg, string Label, bool IsLandmark = false);
 
     private const int MaxPoints = 12;
     private readonly List<Point> _points = [];
@@ -55,12 +56,16 @@ public sealed class AlignmentModel
 
     public string Describe()
     {
-        string text = _points.Count switch
+        // Stars, landmarks, or some of each.
+        string kind = _points.All(p => p.IsLandmark) ? "landmark" : _points.Any(p => p.IsLandmark) ? "point" : "star";
+        string text = (_points.Count, kind) switch
         {
-            0 => "Not aligned - centre a bright star and press Align on selected",
-            1 => "Aligned on 1 star (assumes a level mount) - align on a 2nd star far from the first to improve",
-            2 => $"2-star model, mount tilt {TiltDeg:0.0}° - a 3rd star adds a fit check",
-            _ => $"{_points.Count}-star model, tilt {TiltDeg:0.0}°, RMS {RmsArcmin:0.0}'",
+            (0, _) => "Not aligned - centre a bright star and press Align on selected",
+            (1, "star") => "Aligned on 1 star (assumes a level mount) - align on a 2nd star far from the first to improve",
+            (1, _) => "Aligned on 1 landmark (assumes a level mount) - a 2nd landmark or a star far from the first improves it",
+            (2, "star") => $"2-star model, mount tilt {TiltDeg:0.0}° - a 3rd star adds a fit check",
+            (2, _) => $"2-{kind} model, mount tilt {TiltDeg:0.0}° - a 3rd landmark or star adds a fit check",
+            _ => $"{_points.Count}-{kind} model, tilt {TiltDeg:0.0}°, RMS {RmsArcmin:0.0}'",
         };
         return HasCorrection && _points.Count > 0
             ? $"{text}; fine-tuned by alt {AltCorrectionArcmin:+0.#;-0.#;0}', az {AzCorrectionArcmin:+0.#;-0.#;0}'"

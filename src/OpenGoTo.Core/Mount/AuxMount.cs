@@ -210,6 +210,41 @@ public sealed class AuxMount : IMount
         Log?.Invoke(this, $"Synced. {Alignment.Describe()}");
     }
 
+    /// <summary>
+    /// Syncs on something on the ground centred in the eyepiece, seen in direction <paramref name="apparent"/>
+    /// (as it appears: no starlight refraction is added). The telescope then stays still instead of
+    /// tracking the sky, which would carry it off the landmark.
+    /// </summary>
+    public async Task SyncOnLandmarkAsync(HorizontalCoordinates apparent, string label, CancellationToken ct)
+    {
+        await StopFollowingAsync().ConfigureAwait(false);
+        var (motorAz, motorAlt) = await GetMotorAnglesAsync(ct).ConfigureAwait(false);
+        var before = Alignment.Snapshot();
+        Alignment.AddPoint(new AlignmentModel.Point(motorAz, motorAlt, apparent.AzDeg, apparent.AltDeg, label, IsLandmark: true));
+        if (CheckAlignment && Alignment.Implausibility() is { } why)
+        {
+            Alignment.Restore(before);
+            throw new InvalidOperationException(
+                $"Not aligned: {why}. That landmark is probably not the one centred in the eyepiece, its position on the map is off, " +
+                "or an earlier alignment was on the wrong object. Check which one is centred, or clear the alignment and start again. " +
+                "(This check can be turned off under Safety in Settings.)");
+        }
+        _lastGuideRate[0] = _lastGuideRate[1] = int.MinValue;
+        _track = null;
+        await SetGuideRateAsync(AuxDevice.AzmMotor, 0, ct).ConfigureAwait(false);
+        await SetGuideRateAsync(AuxDevice.AltMotor, 0, ct).ConfigureAwait(false);
+        Log?.Invoke(this, $"Synced on {label}. {Alignment.Describe()}");
+    }
+
+    /// <summary>
+    /// The lowest saved landmark's altitude, or +infinity. The arrow buttons may take the telescope down
+    /// to just below it, though it is below the lowest GoTo altitude, so a landmark low on the horizon can
+    /// still be centred once aligned.
+    /// </summary>
+    public double LowestLandmarkAltDeg { get; set; } = double.PositiveInfinity;
+
+    private double ArrowMinAltitudeDeg => Math.Min(MinGotoAltitudeDeg, LowestLandmarkAltDeg - 1);
+
     public async Task MoveAxisAsync(MountAxis axis, int rate, CancellationToken ct)
     {
         rate = Math.Clamp(rate, -9, 9);
@@ -522,7 +557,7 @@ public sealed class AuxMount : IMount
         double ahead = Math.Sign(rate) * Math.Max(AscomMount.SpeedDegPerSec[Math.Min(Math.Abs(rate), 9)] * LimitLookAheadSeconds, 0.05);
         double now = SkyAltitude(motorAz, motorAlt);
         double next = axis == MountAxis.Azimuth ? SkyAltitude(motorAz + ahead, motorAlt) : SkyAltitude(motorAz, motorAlt + ahead);
-        if (next < MinGotoAltitudeDeg && next < now) return $"the telescope is at the lowest GoTo altitude ({MinGotoAltitudeDeg:0}°).";
+        if (next < ArrowMinAltitudeDeg && next < now) return $"the telescope is at the lowest GoTo altitude ({ArrowMinAltitudeDeg:0}°).";
         if (next > MaxGotoAltitudeDeg && next > now) return $"the telescope is at the highest GoTo altitude ({MaxGotoAltitudeDeg:0}°).";
         return null;
     }

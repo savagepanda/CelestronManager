@@ -87,6 +87,11 @@ public sealed class SessionPhoneBridge : IPhoneBridge, IPhoneEvents, IDisposable
     public Task<PhoneAlignment> GetAlignmentAsync() => OnUi(vm.PhoneAlignment);
     public Task<PhoneResult> ClearAlignmentAsync() => OnUi(vm.PhoneClearAlignment);
     public Task<PhoneResult> ClearHorizonAsync() => OnUi(vm.PhoneClearHorizon);
+    public Task<PhoneLandmarks> GetLandmarksAsync() => OnUi(vm.PhoneLandmarks);
+    public Task<PhoneResult> AddLandmarkAsync(PhoneLandmarkRequest request) => OnUi(() => vm.PhoneAddLandmarkAsync(request));
+    public Task<PhoneResult> RemoveLandmarkAsync(string id) => OnUi(() => vm.PhoneRemoveLandmark(id));
+    public Task<PhoneResult> AlignOnLandmarkAsync(string id) => OnUi(() => vm.PhoneAlignOnLandmarkAsync(id));
+    public Task<PhoneResult> GotoLandmarkAsync(string id) => OnUi(() => vm.PhoneGotoLandmarkAsync(id));
     public Task<PhoneSettings> GetSettingsAsync() => OnUi(vm.PhoneSettings);
     public Task<PhoneResult> SaveSettingsAsync(PhoneSettingsUpdate update) => OnUi(() => vm.PhoneSaveSettings(update));
     public Task<PhoneResult> SetTrackingAsync(bool on) => OnUi(() => vm.PhoneSetTrackingAsync(on));

@@ -142,6 +142,11 @@
   #camsky { position: fixed; inset: 0; background: #000; z-index: 25; display: flex; flex-direction: column; padding: 12px 12px calc(env(safe-area-inset-bottom) + 12px); gap: 8px; }
   #camsky video { flex: 1; min-height: 0; width: 100%; object-fit: contain; opacity: .55; }
   #camsky .lvl { text-align: center; font-size: 15px; color: var(--bright); font-variant-numeric: tabular-nums; }
+  .lmmap { position: relative; margin: 6px 0; border-radius: 8px; overflow: hidden; }
+  .lmmap canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  html:not(.day) .lmmap canvas { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(3) brightness(.55); }
+  .item.lm { align-items: flex-start; }
+  .item.lm .sub { white-space: normal; }
   #toast { position: fixed; left: 50%; bottom: 40%; transform: translateX(-50%); background: var(--sel-bg); border: 1px solid var(--dim); border-radius: 8px; padding: 8px 14px; font-size: 14px; display: none; z-index: 30; max-width: 85vw; text-align: center; }
 </style>
 </head>
@@ -207,6 +212,7 @@
 <div id="modal"><div class="box" id="modalBox"></div></div>
 <div id="toast"></div>
 
+<script src="assets/map.js"></script>
 <script>
 "use strict";
 // ---------------------------------------------------------------------------------------------
@@ -410,6 +416,7 @@ function renderPanel() {
   if (S.tab !== "align") return; // also keeps a held arrow on another tab going
   stopAllHolds();
   if (S.mode === "skyline") { renderSkylinePanel(); return; }
+  if (S.mode === "landmark") { renderLandmarkPanel(); return; }
   const p = $("panel");
   const t = target();
   const n = (S.server?.syncCount || 0) + 1;
@@ -420,7 +427,9 @@ function renderPanel() {
       return;
     }
     if (!t) {
-      p.innerHTML = `<h2>No alignment star available</h2><p>No bright star is between 20° and 75° up right now. Check the time and location on the laptop.</p>`;
+      p.innerHTML = `<h2>No alignment star available</h2><p>No bright star is between 20° and 75° up right now. Check the time and location on the laptop.</p>
+        <div class="row"><button class="primary" id="lmModeBtn">Align on landmarks instead</button></div>`;
+      $("lmModeBtn").onclick = () => setMode("landmark");
       return;
     }
     const starLike = t.kind === "star" || t.kind === "planet";
@@ -489,8 +498,10 @@ function renderPanel() {
     bindPad($("panel"));
   }
   if (S.step !== "point") {
-    p.insertAdjacentHTML("beforeend", `<div class="row"><button class="link" id="alignInfoBtn">Alignment points, star list and skyline</button></div>`);
+    p.insertAdjacentHTML("beforeend", `<div class="row"><button class="link" id="alignInfoBtn">Alignment points, star list and skyline</button></div>
+      <div class="row"><button class="link" id="lmModeBtn">By day? Align on landmarks (a mast, a spire, a peak) instead</button></div>`);
     $("alignInfoBtn").onclick = showAlignmentDetails;
+    $("lmModeBtn").onclick = () => setMode("landmark");
   }
   updateStatus();
 }
@@ -808,6 +819,10 @@ function draw() {
   if (ar) {
     if (aimed) drawPointer(aimed, view, S.arLock === aimed.id);
     renderArPanel(aimed);
+  } else if (S.mode === "landmark") {
+    drawLandmarks(view, off);
+    const lm = selectedLandmark();
+    if (lm) drawPointer(lm, view, true);
   } else if (t) drawPointer(t, view, true);
   updateHint();
 }
@@ -1169,6 +1184,7 @@ function setMode(mode) {
       trace = Array.from({ length: 360 }, (_, az) => valueAt(S.sky.horizon, az + off));
     }
   }
+  if (mode === "landmark") { LM.step = "list"; LM.data = null; }
   syncCamera();
   renderPanel();
 }
@@ -2130,6 +2146,236 @@ async function showAlignmentDetails() {
   if ($("clrAlign")) $("clrAlign").onclick = () => ask("Clear the alignment?", "GoTo needs at least one star again afterwards.", "alignment/clear",
     async () => { S.syncedIds = []; await pollState(); await pollSky(); S.step = "pick"; chooseDefaultTarget(); renderPanel(); });
   if ($("clrSkyline")) $("clrSkyline").onclick = () => ask("Clear the skyline?", "Forget the skyline traced for this location.", "horizon/clear", pollSky);
+}
+
+// --- Landmarks (Align tab, by day) ------------------------------------------------------------
+// Things on the ground picked on a map. Their direction comes from the two map positions, so the
+// telescope can be aligned on them with no stars and no compass. The phone's compass only helps
+// find them: on the map, a dashed line shows which way the phone faces.
+const LM = { data: null, selId: null, step: "list", loading: false, trackingOff: false }; // trackingOff: turned off from here
+const selectedLandmark = () => LM.data?.landmarks.find(l => l.id === LM.selId) || null;
+
+async function loadLandmarks() {
+  if (LM.loading) return;
+  LM.loading = true;
+  try { LM.data = await api("landmarks"); }
+  catch (_) { fail(); }
+  finally { LM.loading = false; }
+  if (S.mode === "landmark") renderPanel();
+}
+
+function drawLandmarks(view, off) {
+  const sel = selectedLandmark();
+  ctx.font = "12px sans-serif"; ctx.textAlign = "left";
+  for (const l of LM.data?.landmarks || []) {
+    if (l === sel) continue;
+    const p = project(enu(l.alt, l.az - off), view);
+    if (!p.on || !inView(p, 10)) continue;
+    ctx.strokeStyle = INK.label; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(p.x, p.y - 6); ctx.lineTo(p.x + 5, p.y); ctx.lineTo(p.x, p.y + 6); ctx.lineTo(p.x - 5, p.y); ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = INK.label; ctx.fillText(l.name, p.x + 8, p.y - 6);
+  }
+}
+
+/** Which way the phone faces (true compass direction), or null without a compass. */
+function phoneHeading() {
+  if (!raw || S.sensor === "drag") return null;
+  const look = currentView().look;
+  if (Math.hypot(look[0], look[1]) < 0.2) return null; // pointing straight up or down
+  return norm360(Math.atan2(look[0], look[1]) / deg + S.offset);
+}
+
+/** Tracking turns the telescope with the stars, off a landmark: offer to turn it off, and on again afterwards. */
+function trackingHtml() {
+  const st = S.server || {};
+  if (!st.connected || !st.aligned || !st.remote) return "";
+  if (st.remote.tracking)
+    return `<p class="small">Tracking is on, so the telescope slowly turns with the stars and drifts off a landmark. <button class="link" id="lmTrack" data-on="0">Turn tracking off</button></p>`;
+  return LM.trackingOff
+    ? `<p class="small">Tracking is off. Turn it on again before observing the sky. <button class="link" id="lmTrack" data-on="1">Turn tracking on</button></p>`
+    : "";
+}
+function bindTracking() {
+  const b = $("lmTrack"); if (!b) return;
+  b.onclick = async () => {
+    const on = b.dataset.on === "1";
+    try {
+      const r = await api("tracking", { on });
+      toast(r.message);
+      if (r.ok) LM.trackingOff = !on;
+      await pollState(); renderPanel();
+    } catch (_) { fail(); }
+  };
+}
+
+function renderLandmarkPanel() {
+  const p = $("panel");
+  if (!LM.data) { p.innerHTML = `<h2>Loading landmarks…</h2>`; loadLandmarks(); return; }
+  const d = LM.data, st = S.server || {};
+  const lm = selectedLandmark();
+  if (LM.step === "point" && lm) {
+    const canGoto = st.connected && st.aligned;
+    p.innerHTML = `
+      <h2>Point the telescope at ${esc(lm.name)}</h2>
+      <p>${esc(lm.detail)}.</p>
+      ${lm.warning ? `<p class="small">${esc(lm.warning)}</p>` : ""}
+      <p>${canGoto ? `GoTo ${esc(lm.name)}, then` : "Move the telescope with the arrows until it is in the finder, then"} centre the exact spot you picked on the map${lm.detail.includes("above ground") ? " (at the height you gave)" : ""} in the eyepiece.</p>
+      ${canGoto ? `<div class="row"><button id="lmGoto">GoTo ${esc(lm.name)}</button></div>` : ""}
+      ${padHtml()}
+      ${trackingHtml()}
+      <div class="row">
+        <button class="primary" id="lmAlign" ${d.canAlign ? "" : "disabled"}>It's centred: align</button>
+        <button id="lmBack">Back</button>
+      </div>
+      <div class="row" id="fixRow"><button class="link" id="lmFix">Chart off? Aim the middle of the screen at ${esc(lm.name)} and tap here</button></div>
+      <div class="row"><button class="link" id="lmRemove">Remove this landmark</button></div>`;
+    if (canGoto) $("lmGoto").onclick = async () => {
+      try { const r = await api("landmarks/goto", { id: lm.id }); toast(r.message); } catch (_) { fail(); }
+    };
+    $("lmAlign").onclick = () => confirmLandmarkAlign(lm);
+    $("lmBack").onclick = () => { LM.step = "list"; renderPanel(); };
+    $("lmFix").onclick = () => fixCompassOn(lm);
+    $("lmRemove").onclick = () => {
+      modal(`<h2>Remove ${esc(lm.name)}?</h2><p>It is forgotten for this location. Alignment points already made on it stay.</p>
+        <div class="row"><button class="primary" id="yesBtn">Remove</button><button id="noBtn">Cancel</button></div>`);
+      $("noBtn").onclick = closeModal;
+      $("yesBtn").onclick = async () => {
+        closeModal();
+        try { const r = await api("landmarks/remove", { id: lm.id }); toast(r.message); LM.selId = null; LM.step = "list"; await loadLandmarks(); }
+        catch (_) { fail(); }
+      };
+    };
+    bindPad($("panel"));
+    bindTracking();
+    updateStatus();
+    return;
+  }
+  LM.step = "list";
+  const count = st.syncCount || 0;
+  p.innerHTML = `
+    <h2>Align on landmarks</h2>
+    <p>By day, centre something far away in the eyepiece (a mast, a chimney, a spire, a peak). Its direction comes from where it and you are on the map, so no stars or compass are needed.</p>
+    ${d.note ? `<p class="small">${esc(d.note)}</p>` : ""}
+    ${count ? `<p class="small">${esc(st.alignmentInfo || "")}</p>` : ""}
+    <div id="lmList">${d.landmarks.map(l => `
+      <div class="item lm" data-id="${esc(l.id)}">
+        <div class="main"><div class="name">${esc(l.name)}</div><div class="sub">${esc(l.detail)}${l.warning ? `<br>${esc(l.warning)}` : ""}</div></div>
+      </div>`).join("") || `<p class="small">No landmarks for this location yet.</p>`}</div>
+    <div class="row"><button class="${d.landmarks.length ? "" : "primary"}" id="lmAdd">Add a landmark</button></div>
+    <p class="small">${d.landmarks.length < 2
+      ? "Pick things at least 1 km away. Two or three spread around the horizon also measure the tilt of the tripod; a star after dark makes it better still."
+      : "Tap a landmark to align on it. Two or three spread around the horizon are best; a star after dark makes it better still."}</p>
+    ${trackingHtml()}
+    <div class="row"><button id="lmStars">Back to stars</button></div>
+    <p class="small"><a href="/help/#landmarks" target="_blank">Help: aligning on landmarks</a></p>`;
+  $("lmList").onclick = e => {
+    const item = e.target.closest(".item"); if (!item) return;
+    LM.selId = item.dataset.id; LM.step = "point"; renderPanel();
+  };
+  $("lmAdd").onclick = addLandmark;
+  $("lmStars").onclick = () => setMode("align");
+  bindTracking();
+  updateStatus();
+}
+
+function confirmLandmarkAlign(lm) {
+  const st = S.server || {};
+  let warn = "";
+  if (st.aligned && st.scope) {
+    const sep = separation(st.scope.alt, st.scope.az, lm.alt, lm.az);
+    if (sep > 3) warn = `<p class="small">The telescope thinks it is pointing ${sep.toFixed(0)}° from ${esc(lm.name)}. If you are not sure, check it is the right one.</p>`;
+  }
+  modal(`
+    <h2>Is ${esc(lm.name)} centred in the eyepiece?</h2>
+    <p>The telescope's pointing will be corrected to match. Aligning on the wrong thing throws GoTo off.</p>
+    ${warn}
+    <div class="row"><button class="primary" id="yesBtn">Yes, align</button><button id="noBtn">Not yet</button></div>`);
+  $("noBtn").onclick = closeModal;
+  $("yesBtn").onclick = async () => {
+    closeModal();
+    try {
+      const r = await api("landmarks/align", { id: lm.id });
+      toast(r.message);
+      if (!r.ok) return;
+      navigator.vibrate?.([30, 60, 30]);
+      await pollState(); await pollSky();
+      LM.step = "list"; renderPanel();
+    } catch (_) { fail(); }
+  };
+}
+
+/** Lat, lon typed or pasted (from a maps app): two numbers, or null. */
+function parseLatLon(text) {
+  const m = String(text).match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
+  if (!m) return null;
+  const lat = +m[1], lon = +m[2];
+  return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
+}
+
+let lmMap = null, lmHeadingTimer = null;
+function addLandmark() {
+  const d = LM.data; if (!d) return;
+  const haveMap = typeof MiniMap !== "undefined";
+  modal(`
+    <h2>Add a landmark</h2>
+    ${haveMap ? `<p class="small">Tap the landmark on the map (+ and − zoom, drag to pan). The blue dot is the telescope: check it is where you stand. The dashed line is where the phone points: hold it up towards the landmark to find it along the line.</p>
+      <div class="lmmap" id="lmMap"><canvas id="lmCanvas"></canvas></div>` : ""}
+    <label class="field"><span>Position (latitude, longitude)${haveMap ? ": tap the map, or paste from a maps app" : ", pasted from a maps app"}</span>
+      <input type="text" id="lmPos" placeholder="51.50135, -0.14189" autocomplete="off" inputmode="decimal"></label>
+    <label class="field"><span>Name</span><input type="text" id="lmName" maxlength="40" placeholder="Water tower" autocomplete="off"></label>
+    <div class="two">
+      <label class="field"><span>Spot above ground (m)</span><input type="text" id="lmHeight" value="0" inputmode="decimal"></label>
+      <label class="field"><span>Ground above sea (m)</span><input type="text" id="lmGround" placeholder="look it up" inputmode="decimal"></label>
+    </div>
+    <p class="small">The spot is what you will centre: the top of a 30 m mast is 30 m above the ground; a hilltop is 0. The ground's height is looked up online (${esc(d.attribution)}), which sends the landmark's and your position; type it from a map if the laptop is offline.</p>
+    <p class="small" id="lmInfo"></p>
+    <div class="row"><button class="primary" id="lmSave">Save</button><button id="lmCancel">Cancel</button></div>`);
+  const info = t => { $("lmInfo").textContent = t; };
+  const stop = () => { clearInterval(lmHeadingTimer); lmHeadingTimer = null; lmMap = null; };
+  $("lmCancel").onclick = () => { stop(); closeModal(); };
+  if (haveMap) {
+    lmMap = new MiniMap($("lmMap"), $("lmCanvas"), {
+      tileUrl: (z, x, y) => `api/desk/tiles/${z}/${x}/${y}?k=${encodeURIComponent(KEY)}`,
+      onSize: () => {}, onPick: () => {}, fill: true, fromText: "from you",
+      onTap: (lat, lon) => { $("lmPos").value = `${lat.toFixed(6)}, ${lon.toFixed(6)}`; info(""); },
+    });
+    lmMap.zoom = 14;
+    lmMap.layout();
+    lmMap.setState({ lat: d.siteLat, lon: d.siteLon, size: "Small", heading: phoneHeading(),
+      landmarks: d.landmarks.map(l => ({ lat: l.lat, lon: l.lon, name: l.name })) });
+    lmHeadingTimer = setInterval(() => {
+      if (!lmMap || $("modal").style.display === "none") { stop(); return; }
+      const h = phoneHeading();
+      if (h === lmMap.state.heading || (h != null && lmMap.state.heading != null && Math.abs(((h - lmMap.state.heading + 540) % 360) - 180) < 0.5)) return;
+      lmMap.state.heading = h; lmMap.draw();
+    }, 200);
+  }
+  $("lmPos").addEventListener("change", () => {
+    const p = parseLatLon($("lmPos").value);
+    if (!p) { info("Type the position as two numbers: latitude, longitude."); return; }
+    info("");
+    if (lmMap) { lmMap.mark(p.lat, p.lon); lmMap.pan = MiniMap.toPixel(p.lat, p.lon, lmMap.zoom); lmMap.draw(); }
+  });
+  $("lmSave").onclick = async () => {
+    const pos = parseLatLon($("lmPos").value);
+    if (!pos) { info("Tap the landmark on the map, or paste its position."); return; }
+    const name = $("lmName").value.trim();
+    if (!name) { info("Give it a name."); $("lmName").focus(); return; }
+    const height = parseFloat($("lmHeight").value.replace(",", ".") || "0");
+    if (!(height >= 0 && height <= 1000)) { info("The height above the ground must be between 0 and 1000 m."); return; }
+    const groundText = $("lmGround").value.trim().replace(",", ".");
+    const ground = groundText ? parseFloat(groundText) : null;
+    if (groundText && !Number.isFinite(ground)) { info("The ground's height must be a number of metres."); return; }
+    $("lmSave").disabled = true;
+    info(ground == null ? "Looking up the ground's height…" : "Saving…");
+    try {
+      const r = await api("landmarks", { name, lat: pos.lat, lon: pos.lon, heightAboveGround: height, groundElevation: ground });
+      if (!r.ok) { info(r.message); return; }
+      stop(); closeModal(); toast(r.message);
+      await loadLandmarks();
+    } catch (_) { info("Could not reach the laptop."); }
+    finally { const b = $("lmSave"); if (b) b.disabled = false; }
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

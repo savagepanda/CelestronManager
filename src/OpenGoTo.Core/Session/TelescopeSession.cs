@@ -1050,6 +1050,7 @@ public partial class TelescopeSession : ObservableObject
         OnPropertyChanged(nameof(SkyQualityText));
         OnPropertyChanged(nameof(SkyInputText));
         OnHorizonChanged(); // each location has its own skyline
+        ApplySafetyToMount(); // ...and its own landmarks
         RefreshTonight();
         RefreshAlignmentStars();
         UpdateSearchResults();

@@ -37,6 +37,7 @@
   <h3>Your phone</h3>
   <a href="#phone-remote">Phone remote</a>
   <a href="#phone-align">Aligning with your phone</a>
+  <a href="#landmarks">Aligning on landmarks by day</a>
   <a href="#skyline">Tracing your skyline</a>
   <h3>The server</h3>
   <a href="#server">Running the server</a>
@@ -306,6 +307,28 @@
   <h3>When the chart is off</h3>
   <p>Phone compasses are often 10–20° off, more near a metal mount, and they point to magnetic north. Drag the chart sideways to line it up with the real sky, or aim the middle of the screen at the suggested star and tap <i>Chart off?</i>. The correction is remembered.</p>
   <p class="muted">With a hand controller connection, the assistant syncs the hand controller, which refines its own alignment.</p>
+  <p class="note">No stars out yet? Align on things on the ground instead: see <a href="#landmarks">Aligning on landmarks by day</a>.</p>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="landmarks" data-keywords="landmark day daytime align alignment mast tower chimney spire church peak hill map tap ground height elevation no stars moon planets">
+  <h2>Aligning on landmarks by day</h2>
+  <p class="summary">Before dark, align on something far away (a mast, a chimney, a church spire, a mountain top) instead of stars. Its direction comes from the map, so it is far more exact than the phone's compass.</p>
+  <ol>
+    <li>Set your location from the phone's GPS while standing at the telescope (Settings tab). Landmark directions are worked out from it, so it must be right to a few metres.</li>
+    <li>On the <b>Align</b> tab, tap <i>By day? Align on landmarks</i>, then <b>Add a landmark</b>.</li>
+    <li>Find it on the map and tap it. The blue dot is you; hold the phone up towards the landmark and the dashed line shows which way you face, so the landmark is somewhere along it. You can also paste a position copied from a maps app.</li>
+    <li>Give it a name and the height above the ground of the spot you will centre (the top of a 30 m mast: 30; a hilltop: 0). The ground's height is looked up online; if the laptop is offline, type it from a map.</li>
+    <li>Tap the landmark, move the telescope until that spot is centred in the eyepiece, and tap <b>It's centred: align</b>.</li>
+  </ol>
+  <h3>Getting it right</h3>
+  <ul>
+    <li>Pick things at least 1 km away. A few metres' error in where you stand is 0.3° at 1 km but only 0.06° at 5 km. Under 200 m is refused.</li>
+    <li>Two or three landmarks spread around the horizon also measure how the tripod is tilted. A star after dark makes the alignment better still: landmarks and stars mix.</li>
+    <li>Tracking turns the telescope with the stars, so it drifts off a landmark while you centre it. The landmark panel offers to turn tracking off; turn it on again before observing the sky.</li>
+    <li>Once aligned, <b>GoTo</b> on a landmark shows how well it fits. The landmarks are kept for this location, so next time just centre them again.</li>
+  </ul>
+  <p class="muted">Needs the WiFi (AUX) connection, where OpenGoTo keeps the alignment; a hand controller keeps its own. Heights come from Open-Meteo's elevation service (Copernicus terrain model), which is sent the landmark's position and yours when you add one. Never point the telescope near the Sun without a proper solar filter: Sun protection stays on by day.</p>
 </article>
 
 <!-- ============================================================================================ -->

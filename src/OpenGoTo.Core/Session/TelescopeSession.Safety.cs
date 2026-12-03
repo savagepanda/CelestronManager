@@ -56,6 +56,7 @@ public partial class TelescopeSession
         aux.MaxGotoAltitudeDeg = _gotoMax;
         aux.StopAtAltitudeLimits = StopAtAltitudeLimits;
         aux.CheckAlignment = CheckAlignmentStars;
+        aux.LowestLandmarkAltDeg = LowestLandmarkAltDeg();
     }
 
     /// <summary>Called when connecting: the limits go to the mount, and Sun protection comes back on.</summary>

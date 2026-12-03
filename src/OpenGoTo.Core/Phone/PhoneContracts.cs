@@ -49,6 +49,21 @@ public sealed record PhoneSky(DateTime Utc, IReadOnlyList<PhoneSkyObject> Object
 
 public sealed record PhoneResult(bool Ok, string Message);
 
+/// <summary>A landmark saved for the observing location, with where it is seen from the telescope.</summary>
+/// <param name="Alt">Apparent altitude, degrees.</param>
+/// <param name="Detail">Distance, direction and height, in words.</param>
+/// <param name="Warning">Why it may align less well (too close, say), or null.</param>
+public sealed record PhoneLandmark(string Id, string Name, double Lat, double Lon, double Alt, double Az, double DistanceKm, string Detail, string? Warning);
+
+/// <summary>The landmarks for the observing location, and whether the telescope can be aligned on them.</summary>
+/// <param name="CanAlign">True with the WiFi (AUX) connection, where this app keeps the alignment.</param>
+/// <param name="Note">What stands in the way of aligning on a landmark (not connected, a hand controller, the location not set), or "".</param>
+public sealed record PhoneLandmarks(bool CanAlign, string Note, double SiteLat, double SiteLon, IReadOnlyList<PhoneLandmark> Landmarks, string Attribution);
+
+/// <summary>A landmark picked on the map.</summary>
+/// <param name="GroundElevation">Height of the ground there above sea level, metres; null to look it up.</param>
+public sealed record PhoneLandmarkRequest(string? Name, double Lat, double Lon, double HeightAboveGround, double? GroundElevation);
+
 /// <summary>The app side of the phone page: everything the page can see and do.</summary>
 public interface IPhoneBridge
 {
@@ -119,6 +134,26 @@ public interface IPhoneBridge
 
     /// <summary>Forgets the skyline for the observing location (the phone has asked).</summary>
     Task<PhoneResult> ClearHorizonAsync();
+
+    // --- landmarks: aligning by day on things on the ground -------------------------------------
+
+    Task<PhoneLandmarks> GetLandmarksAsync() =>
+        Task.FromResult(new PhoneLandmarks(false, "This app can't align on landmarks.", 0, 0, [], ""));
+
+    /// <summary>Saves a landmark picked on the map for the observing location (looking up the ground's height if not given).</summary>
+    Task<PhoneResult> AddLandmarkAsync(PhoneLandmarkRequest request) =>
+        Task.FromResult(new PhoneResult(false, "This app can't align on landmarks."));
+
+    Task<PhoneResult> RemoveLandmarkAsync(string id) =>
+        Task.FromResult(new PhoneResult(false, "This app can't align on landmarks."));
+
+    /// <summary>The landmark is centred in the eyepiece: sync the telescope on it.</summary>
+    Task<PhoneResult> AlignOnLandmarkAsync(string id) =>
+        Task.FromResult(new PhoneResult(false, "This app can't align on landmarks."));
+
+    /// <summary>Points the (aligned) telescope at the landmark and keeps it there, to check the alignment.</summary>
+    Task<PhoneResult> GotoLandmarkAsync(string id) =>
+        Task.FromResult(new PhoneResult(false, "This app can't align on landmarks."));
 
     Task<PhoneSettings> GetSettingsAsync();
     Task<PhoneResult> SaveSettingsAsync(PhoneSettingsUpdate update);

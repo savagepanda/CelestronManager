@@ -2,14 +2,17 @@
 // The Sky view's map: where you are, a cone where the telescope points, and a line towards the
 // selected object. Drag to pan, wheel or +/- to zoom. Drag the blue dot (or double-click) to move the
 // location marker, then Set location. OpenStreetMap tiles come through the server, which keeps them.
+// The phone uses it to pick landmarks: with onTap, a tap marks a place (no Set location button), and
+// with fill the map takes the width of its box. state.landmarks are drawn as diamonds, and
+// state.heading as a dashed line from the site (which way the phone faces).
 
 class MiniMap {
   static sizes = { VerySmall: [180, 135], Small: [240, 180], Large: [560, 420] };
   static next = { Small: "Large", Large: "VerySmall", VerySmall: "Small" };
   static TILE = 256;
 
-  constructor(el, canvas, { tileUrl, onSize, onPick }) {
-    Object.assign(this, { el, canvas, tileUrl, onSize, onPick });
+  constructor(el, canvas, { tileUrl, onSize, onPick, onTap = null, fill = false, fromText = "from the saved location" }) {
+    Object.assign(this, { el, canvas, tileUrl, onSize, onPick, onTap, fill, fromText });
     this.ctx = canvas.getContext("2d");
     this.zoom = 15;
     this.pan = null;          // global pixel centre when panned away from the site, else null
@@ -19,7 +22,8 @@ class MiniMap {
     this.size = "Small";
     this.buttons = [];
     this.wire();
-    new ResizeObserver(() => this.layout()).observe(el.parentElement);
+    this.resizer = new ResizeObserver(() => this.layout());
+    this.resizer.observe(el.parentElement);
   }
 
   // --- projection ----------------------------------------------------------------------------------
@@ -64,8 +68,13 @@ class MiniMap {
   clearPending() { this.pending = null; this.draw(); }
 
   layout() {
+    if (!this.el.isConnected) { this.resizer.disconnect(); return; } // taken off the page (a closed dialog)
     let [w, h] = MiniMap.sizes[this.size] || MiniMap.sizes.Small;
-    if (this.size === "Large") {
+    if (this.fill) {
+      const host = this.el.parentElement, cs = getComputedStyle(host);
+      w = Math.max(200, Math.floor(host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)));
+      h = Math.round(Math.min(w * 0.8, 380));
+    } else if (this.size === "Large") {
       const host = this.el.parentElement;
       w = Math.max(240, Math.min(w, host.clientWidth - 16));
       h = Math.max(180, Math.min(h, host.clientHeight - 110));
@@ -135,6 +144,21 @@ class MiniMap {
       c.setLineDash([]);
     }
     if (s.scope) this.cone(sx, sy, s.scope, reach);
+    if (s.heading != null) {
+      const a = s.heading * Math.PI / 180;
+      c.strokeStyle = "#7fb0ff"; c.lineWidth = 2; c.setLineDash([7, 5]);
+      c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx + Math.sin(a) * (w + h), sy - Math.cos(a) * (w + h)); c.stroke();
+      c.setLineDash([]);
+    }
+    for (const m of s.landmarks || []) {
+      const [mx, my] = this.toScreen(m.lat, m.lon);
+      if (mx < -60 || mx > w + 60 || my < -20 || my > h + 20) continue;
+      c.fillStyle = m.selected ? "#50e68c" : "#ffd257"; c.strokeStyle = "#1c232b"; c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(mx, my - 7); c.lineTo(mx + 6, my); c.lineTo(mx, my + 7); c.lineTo(mx - 6, my); c.closePath(); c.fill(); c.stroke();
+      c.font = "bold 11px Segoe UI, sans-serif"; c.textAlign = "left";
+      c.lineWidth = 3; c.strokeStyle = "rgba(12,16,22,.85)"; c.strokeText(m.name, mx + 9, my + 4);
+      c.fillStyle = "#fff"; c.fillText(m.name, mx + 9, my + 4);
+    }
 
     // The site.
     c.fillStyle = "#3d82f6"; c.strokeStyle = "#fff"; c.lineWidth = 2;
@@ -199,15 +223,16 @@ class MiniMap {
     };
     button(w - 28, 6, 22, "+", () => this.setZoom(this.zoom + 1));
     button(w - 28, 32, 22, "−", () => this.setZoom(this.zoom - 1));
-    button(w - 28, 58, 22, "⛶", () => { this.size = MiniMap.next[this.size]; this.layout(); this.onSize(this.size); });
-    if (this.pan) button(w - 28, 84, 22, "⌖", () => { this.pan = null; this.draw(); });
+    if (!this.fill) button(w - 28, 58, 22, "⛶", () => { this.size = MiniMap.next[this.size]; this.layout(); this.onSize(this.size); });
+    if (this.pan) button(w - 28, this.fill ? 58 : 84, 22, "⌖", () => { this.pan = null; this.draw(); });
     if (this.pending) {
       const p = this.pending, d = MiniMap.distanceM(this.state.lat, this.state.lon, p.lat, p.lon);
-      const t1 = `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`, t2 = `${MiniMap.formatDistance(d)} from the saved location`;
+      const t1 = `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}`, t2 = `${MiniMap.formatDistance(d)} ${this.fromText}`;
       c.font = "11px Segoe UI, sans-serif";
       const bw = Math.max(c.measureText(t1).width, c.measureText(t2).width) + 14, bx = Math.max(32, (w - bw) / 2);
       c.fillStyle = "rgba(12,16,22,.9)"; this.round(bx, 6, bw, 34, 4); c.fill();
       c.fillStyle = "#dbe3ee"; c.textAlign = "left"; c.fillText(t1, bx + 7, 19); c.fillStyle = "#8796aa"; c.fillText(t2, bx + 7, 33);
+      if (this.onTap) return;
       const y = this.h - 50;
       button(w / 2 - 92, y, 100, "Set location", () => this.onPick(p.lat, p.lon), true);
       button(w / 2 + 14, y, 70, "Cancel", () => this.clearPending());
@@ -219,6 +244,9 @@ class MiniMap {
     c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
     c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
   }
+
+  /** Marks a place (as a tap would), without telling onTap. */
+  mark(lat, lon) { this.pending = { lat, lon }; this.draw(); }
 
   setZoom(z) {
     z = Math.max(2, Math.min(19, z));
@@ -240,7 +268,7 @@ class MiniMap {
       const b = this.buttons.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
       if (b) { b.action(); e.preventDefault(); return; }
       const at = this.pending ? this.toScreen(this.pending.lat, this.pending.lon) : this.toScreen(this.state.lat, this.state.lon);
-      const onDot = Math.hypot(x - at[0], y - at[1]) < 12;
+      const onDot = !this.onTap && Math.hypot(x - at[0], y - at[1]) < 12;
       drag = { onDot, x, y, centre: this.centre(), moved: false };
       cv.setPointerCapture(e.pointerId);
       this.el.classList.add("dragging");
@@ -259,7 +287,15 @@ class MiniMap {
       this.draw();
     });
     const end = () => { drag = null; this.el.classList.remove("dragging"); };
-    cv.addEventListener("pointerup", end);
+    cv.addEventListener("pointerup", e => {
+      if (drag && !drag.moved && this.onTap) {
+        const [x, y] = pos(e), [lat, lon] = this.fromScreen(x, y);
+        this.pending = { lat, lon };
+        this.onTap(lat, lon);
+        this.draw();
+      }
+      end();
+    });
     cv.addEventListener("pointercancel", end);
     cv.addEventListener("dblclick", e => {
       const [x, y] = pos(e);

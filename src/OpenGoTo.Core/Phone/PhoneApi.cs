@@ -116,6 +116,21 @@ public sealed class PhoneApi : IAsyncDisposable
             return Results.Ok(await Of(c).Bridge.SetHorizonAsync(alts));
         });
         api.MapPost("/horizon/clear", Handler(c => Of(c).Bridge.ClearHorizonAsync()));
+        api.MapGet("/landmarks", Handler(c => Of(c).Bridge.GetLandmarksAsync()));
+        api.MapPost("/landmarks", async (HttpContext c, LandmarkRequest req) =>
+        {
+            if (!(double.IsFinite(req.Lat) && double.IsFinite(req.Lon) && req.Lat is >= -90 and <= 90 && req.Lon is >= -180 and <= 180))
+                return Results.BadRequest(new PhoneResult(false, "Bad position."));
+            if (!double.IsFinite(req.HeightAboveGround) || req.HeightAboveGround is < 0 or > 1000)
+                return Results.BadRequest(new PhoneResult(false, "The height above the ground must be between 0 and 1000 m."));
+            if (req.GroundElevation is { } g && !(double.IsFinite(g) && g is >= -500 and <= 9000))
+                return Results.BadRequest(new PhoneResult(false, "The ground's height must be between -500 and 9000 m."));
+            if ((req.Name?.Length ?? 0) > 100) return Results.BadRequest(new PhoneResult(false, "That name is too long."));
+            return Results.Ok(await Of(c).Bridge.AddLandmarkAsync(new PhoneLandmarkRequest(req.Name, req.Lat, req.Lon, req.HeightAboveGround, req.GroundElevation)));
+        });
+        api.MapPost("/landmarks/remove", (HttpContext c, IdRequest req) => Of(c).Bridge.RemoveLandmarkAsync(req.Id ?? ""));
+        api.MapPost("/landmarks/align", (HttpContext c, IdRequest req) => Of(c).Bridge.AlignOnLandmarkAsync(req.Id ?? ""));
+        api.MapPost("/landmarks/goto", (HttpContext c, IdRequest req) => Of(c).Bridge.GotoLandmarkAsync(req.Id ?? ""));
 
         // The laptop's other tabs.
         api.MapGet("/search", (HttpContext c, string? q) =>
@@ -315,6 +330,7 @@ public sealed class PhoneApi : IAsyncDisposable
     private sealed record IdRequest(string? Id);
     private sealed record AimRequest(double Alt, double Az, bool Track);
     private sealed record HorizonRequest(double?[]? Altitudes);
+    private sealed record LandmarkRequest(string? Name, double Lat, double Lon, double HeightAboveGround, double? GroundElevation);
     private sealed record TonightRequest(PhoneTonightFilters? Filters);
     private sealed record StarCountRequest(double Faintest, double AltDeg, double AzDeg);
     private sealed record TrackingRequest(bool On);
