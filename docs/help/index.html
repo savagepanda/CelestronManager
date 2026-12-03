@@ -28,6 +28,7 @@
   <h3>Observing</h3>
   <a href="#goto">Finding objects and GoTo</a>
   <a href="#tonight">Tonight</a>
+  <a href="#dark-sky">How dark your sky is</a>
   <a href="#sky-view">The sky view</a>
   <a href="#weather">Weather</a>
   <a href="#satellites">Satellites</a>
@@ -174,17 +175,33 @@
 </article>
 
 <!-- ============================================================================================ -->
-<article id="tonight" data-keywords="tonight list plan planner what to see up visible best galaxies clusters nebulae filter magnitude altitude rising setting">
+<article id="tonight" data-keywords="tonight list plan planner what to see up visible best galaxies clusters nebulae filter magnitude altitude rising setting easy challenging light pollution bortle dark sky moon">
   <h2>Tonight</h2>
-  <p class="summary">A list of what's well placed right now: how bright, which direction, when it's highest, and how long it stays up.</p>
-  <p>Open <b>Tonight</b> in the header. It lists objects above your altitude limit and brighter than your magnitude limit, highest first.</p>
+  <p class="summary">A list of what's well placed right now and what your telescope will show under your sky: how bright, how easy, which direction, when it's highest, and how long it stays up.</p>
+  <p>Open <b>Tonight</b> in the header. With <b>What my sky shows</b> ticked (the usual way) it lists what your telescope should show from where you are, easiest first. Each object is rated:</p>
   <ul>
-    <li><b>Min altitude</b> and <b>Magnitude limit</b> narrow the list. 20° keeps you clear of low haze; magnitude 10 suits a small telescope under a suburban sky.</li>
+    <li><b>Easy</b>: shows plainly. <b>Good</b>: clear once you are dark-adapted. <b>Challenging</b>: a faint glow to look for with averted vision. Objects out of reach under your sky are left out.</li>
+    <li>The rating weighs <a href="#dark-sky">how dark your sky is</a>, the Moon and twilight where the object is (the sky near a bright Moon is worse), how low it is, your telescope's aperture (Settings), and for galaxies and nebulae how spread out their light is: a big faint galaxy fades into a bright sky long before a small bright one does.</li>
+    <li>In daylight it rates for when it is dark and the Moon is down, so you can plan ahead.</li>
+    <li>Untick it to use a <b>Magnitude limit</b> instead, brightest last; magnitude 10 suits a small telescope under a suburban sky.</li>
+    <li><b>Min altitude</b> narrows the list: 20° keeps you clear of low haze.</li>
     <li>The tick boxes choose what's listed: planets and the Moon, stars, galaxies, clusters, nebulae, or Messier objects only.</li>
     <li>If you have <a href="#skyline">traced your skyline</a>, objects hidden behind trees and roofs are left out.</li>
     <li>Click a row to select the object, then press <b>GoTo</b> on its card.</li>
   </ul>
   <figure class="clip" data-clip="tonight"><figcaption>Picking an object from Tonight</figcaption></figure>
+</article>
+
+<!-- ============================================================================================ -->
+<article id="dark-sky" data-keywords="dark sky light pollution bortle sqm sky quality meter magnitude limit faintest star count stars atlas moon">
+  <h2>How dark your sky is</h2>
+  <p class="summary">Light pollution decides what you can see. OpenGoTo knows it for your location, and you can measure your own.</p>
+  <p>The app has the World Atlas of Artificial Night Sky Brightness built in, so it knows how much artificial light brightens the sky wherever you set your location (as far south as 60°S). Settings shows it as a <b>Bortle class</b> (1 is a pristine dark site, 5 a suburb, 9 a city centre), a <b>Sky Quality Meter</b> reading (SQM, in magnitudes per square arcsecond: 22 is pristine, 17 a city centre) and the faintest stars you can expect by eye and in your telescope.</p>
+  <ul>
+    <li>If you know better (your own SQM reading, or a dark corner of a bright town), type a Bortle class or an SQM reading under <b>Sky darkness</b> in Settings. <b>Use the atlas</b> goes back. A value set by hand applies within 10 km of where you set it, so a trip to a dark site uses the atlas there.</li>
+    <li>On the phone, <b>Settings → Count stars</b> measures your sky. It picks a well-known star field high up (the Big Dipper, Orion, Cygnus...) and shows it as charts with fainter and fainter stars. Pick the chart that matches what you see: the faintest stars you can still make out give the sky's brightness. Do it when it is fully dark, after 15–20 minutes away from lights; if the Moon is up, its light is allowed for.</li>
+  </ul>
+  <p>The ratings in <a href="#tonight">Tonight</a> add the Moon and twilight to this, at each object's place in the sky.</p>
 </article>
 
 <!-- ============================================================================================ -->
@@ -267,7 +284,7 @@
     <li><b>Find</b>: search the catalogue and tap a result to select it. <b>Point</b> labels whatever the phone points at. <b>GoTo here</b> sends the telescope to the middle of the phone's screen, even where nothing is catalogued (a hilltop, a boat, down to 10° below the horizon). <b>Hold</b> it and the telescope follows wherever you keep pointing.</li>
     <li><b>Tonight</b>: the computer's Tonight list, with the same filters, and above it the satellite passes you can see in the next 24 hours: when, where, and how bright each gets (smaller magnitudes are brighter). Tap a pass for which eyepiece to use. Following a satellite is started from the Satellites page in the browser.</li>
     <li><b>Align</b>: the star chart and step-by-step alignment (see <a href="#phone-align">Aligning with your phone</a>), and the skyline tracer.</li>
-    <li><b>Weather</b>, <b>Settings</b> (location, GoTo limits, arrow directions, night mode, and <b>Use this phone's location</b> to read the phone's GPS) and <b>Log</b>.</li>
+    <li><b>Weather</b>, <b>Settings</b> (location, GoTo limits, arrow directions, night mode, <b>Use this phone's location</b> to read the phone's GPS, and <b>Count stars</b> to <a href="#dark-sky">measure how dark your sky is</a>) and <b>Log</b>.</li>
   </ul>
   <figure class="clip tall" data-clip="phone-goto"><figcaption>Finding Saturn on the phone and sending the telescope there</figcaption></figure>
   <h3>Safety on the phone</h3>
@@ -369,6 +386,7 @@
     <li><b>Lowest / Highest GoTo altitude</b> (defaults 5° and 85°): GoTo won't go outside these. The upper limit stops a diagonal or camera hitting the mount near overhead.</li>
     <li><b>Reverse left/right</b> and <b>up/down buttons</b>, if the arrow pad moves the wrong way.</li>
     <li><b>Telescope and eyepieces</b>: the aperture and focal length (an 8-inch f/10 SCT until you change them), and your eyepieces, typed as <code>25 mm 50°, 9 mm 52°, 6 mm 82° Nagler</code> (focal length, then apparent field, then any name). Add a Barlow as an eyepiece of half the focal length. Below the list it shows each eyepiece's magnification, field and exit pupil. These take effect at once.</li>
+    <li><b>Sky darkness</b>: how dark your sky is, from the light-pollution atlas or as you set it (see <a href="#dark-sky">How dark your sky is</a>).</li>
     <li>Downloads for the weather, map tiles, satellite orbits and aircraft, each of which can be turned off, and the fastest the mount turns while following.</li>
   </ul>
   <h3>Night mode</h3>
@@ -414,7 +432,7 @@
   <h2>About OpenGoTo</h2>
   <p class="summary">Free, open-source software under the MIT License.</p>
   <p>The source, releases and issue tracker are on <a href="https://github.com/savagepanda/OpenGoTo">GitHub</a>, and the project page is at <a href="https://savagepanda.github.io/OpenGoTo/">savagepanda.github.io/OpenGoTo</a>. OpenGoTo was called Celestron Manager until December 2026; updating keeps your settings.</p>
-  <p class="muted">Deep-sky objects from OpenNGC (CC BY-SA 4.0), stars from the Yale Bright Star Catalogue, constellation figures from d3-celestial, map data © OpenStreetMap contributors, weather from Open-Meteo, satellite orbits from CelesTrak, aircraft from adsb.lol. Celestron, NexStar and SkyPortal are trademarks of Celestron, LLC. OpenGoTo is an independent project, not affiliated with or endorsed by Celestron or any other telescope maker.</p>
+  <p class="muted">Deep-sky objects from OpenNGC (CC BY-SA 4.0), stars from the Yale Bright Star Catalogue, constellation figures from d3-celestial, light pollution from the World Atlas of Artificial Night Sky Brightness (Falchi et al. 2016, CC BY-NC 4.0), map data © OpenStreetMap contributors, weather from Open-Meteo, satellite orbits from CelesTrak, aircraft from adsb.lol. Celestron, NexStar and SkyPortal are trademarks of Celestron, LLC. OpenGoTo is an independent project, not affiliated with or endorsed by Celestron or any other telescope maker.</p>
 </article>
 </main>
 </div>

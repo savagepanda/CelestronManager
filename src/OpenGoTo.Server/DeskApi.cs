@@ -121,7 +121,8 @@ public static class DeskApi
                 s.ReverseAzimuthButtons, s.ReverseAltitudeButtons, s.NightMode, s.WeatherEnabled, s.MapTilesEnabled, s.MapSize.ToString(),
                 s.Settings.ShareActivity,
                 s.SunProtection, s.StopAtAltitudeLimits, s.CheckAlignmentStars,
-                s.ApertureMm, s.TelescopeFocalLengthMm, s.EyepiecesText, s.OpticsSummary),
+                s.ApertureMm, s.TelescopeFocalLengthMm, s.EyepiecesText, s.OpticsSummary,
+                s.SkyQualityText, s.SkyInputText),
             new DeskSite(site.LatitudeDeg, site.LongitudeDeg, site.ElevationM),
             new DeskClock(s.LocalTime, s.SiderealTime, s.SkyCondition),
             new DeskWeatherLine(s.WeatherEnabled, s.IsFetchingWeather, s.WeatherSummary, s.WeatherStatus, s.WeatherOutlook),
@@ -190,6 +191,7 @@ public static class DeskApi
         ["findAlpaca"] = (s, _) => s.FindAlpacaCommand,
         ["clearHorizon"] = (s, _) => s.ClearHorizonCommand,
         ["saveSettings"] = (s, _) => s.SaveSettingsCommand,
+        ["useAtlasSky"] = (s, _) => s.UseAtlasSkyCommand,
     };
 
     private static readonly HashSet<string> NudgeDirections = ["Up", "Down", "Left", "Right"];
@@ -299,6 +301,7 @@ public static class DeskApi
         ["apertureMm"] = (s, v) => s.ApertureMm = Finite(v),
         ["focalLengthMm"] = (s, v) => s.TelescopeFocalLengthMm = Finite(v),
         ["eyepieces"] = (s, v) => s.EyepiecesText = Text(v, 600),
+        ["skyInput"] = (s, v) => s.SkyInputText = Text(v, 20),
         ["name"] = (s, v) =>
         {
             s.Settings.Name = Text(v, 60).Trim();

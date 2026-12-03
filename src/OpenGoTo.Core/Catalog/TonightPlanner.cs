@@ -1,4 +1,5 @@
 using OpenGoTo.Core.Astronomy;
+using OpenGoTo.Core.DarkSky;
 using OpenGoTo.Core.Horizon;
 using static OpenGoTo.Core.Astronomy.AstroMath;
 
@@ -30,6 +31,18 @@ public sealed record PlannerOptions
 
     /// <summary>The local skyline: objects behind trees and roofs are left out. Null for a flat horizon.</summary>
     public HorizonProfile? Horizon { get; init; }
+
+    /// <summary>The sky now (light pollution, Moon, twilight), to rate how well each object will show. Null: no ratings.</summary>
+    public SkyConditions? Sky { get; init; }
+
+    /// <summary>The telescope's aperture (mm), for the ratings.</summary>
+    public double ApertureMm { get; init; } = 203;
+
+    /// <summary>
+    /// Choose by what the sky and telescope show instead of <see cref="MagnitudeLimit"/>: objects rated unlikely
+    /// are left out, and the easiest come first. Needs <see cref="Sky"/>.
+    /// </summary>
+    public bool AutoLimit { get; init; }
 }
 
 public sealed record VisibleObject(
@@ -42,12 +55,17 @@ public sealed record VisibleObject(
     // Hours until the object drops below the minimum altitude (or behind the skyline); null if it never does.
     double? HoursUntilBelowLimit,
     // Above the horizon but behind the local skyline (trees, roofs).
-    bool BehindSkyline = false);
+    bool BehindSkyline = false,
+    // How well it will show under the sky there is; null when not rated.
+    VisibilityRating? Rating = null);
 
 /// <summary>Works out what is well placed in the sky for a site and time.</summary>
 public static class TonightPlanner
 {
     private const double SiderealRatio = 1.00273790935;
+
+    // With the automatic limit nothing fainter is considered: beyond the reach of any amateur telescope.
+    private const double AutoMagnitudeCeiling = 15;
 
     public static ObjectCategory CategoryOf(ObjectKind kind) => kind switch
     {
@@ -82,26 +100,33 @@ public static class TonightPlanner
             if ((options.Categories & CategoryOf(obj.Kind)) == 0) continue;
             if (options.MessierOnly && !obj.IsMessier) continue;
 
+            bool auto = options.AutoLimit && options.Sky is not null;
+            double magLimit = auto ? AutoMagnitudeCeiling : options.MagnitudeLimit;
             double? mag = obj is FixedObject f ? f.Magnitude : null;
-            if (obj is FixedObject && (mag is null ? !options.IncludeObjectsWithoutMagnitude : mag > options.MagnitudeLimit)) continue;
+            if (obj is FixedObject && (mag is null ? !options.IncludeObjectsWithoutMagnitude : mag > magLimit)) continue;
 
-            var v = Evaluate(obj, site, utc, options.MinAltitudeDeg, options.Horizon);
+            var v = Evaluate(obj, site, utc, options.MinAltitudeDeg, options.Horizon, options.Sky, options.ApertureMm);
             if (v.Horizontal.AltDeg < options.MinAltitudeDeg || v.BehindSkyline) continue;
-            if (v.Magnitude is { } m && m > options.MagnitudeLimit) continue;
+            if (v.Magnitude is { } m && m > magLimit) continue;
+            if (auto && v.Rating?.Level == Visibility.Unlikely) continue;
             results.Add(v);
         }
 
-        return results
-            .OrderByDescending(v => v.Horizontal.AltDeg)
-            .Take(options.MaxResults)
-            .ToList();
+        // Without a magnitude limit, the easiest first, so the best of a long list is at the top.
+        var ordered = options.AutoLimit && options.Sky is not null
+            ? results.OrderBy(v => v.Rating?.Level ?? Visibility.Challenging).ThenByDescending(v => v.Horizontal.AltDeg)
+            : results.OrderByDescending(v => v.Horizontal.AltDeg);
+        return ordered.Take(options.MaxResults).ToList();
     }
 
     /// <summary>
     /// Current position, transit and time above <paramref name="minAltitudeDeg"/> for one object. With a
     /// <paramref name="horizon"/>, the time ends when the object goes behind the skyline, if that is sooner.
+    /// With a <paramref name="sky"/>, it is rated for how well it will show: where it is now if it is up, else
+    /// at its highest.
     /// </summary>
-    public static VisibleObject Evaluate(CelestialObject obj, ObserverLocation site, DateTime utc, double minAltitudeDeg, HorizonProfile? horizon = null)
+    public static VisibleObject Evaluate(CelestialObject obj, ObserverLocation site, DateTime utc, double minAltitudeDeg,
+        HorizonProfile? horizon = null, SkyConditions? sky = null, double apertureMm = 203)
     {
         double lst = Transforms.LocalSiderealDeg(utc, site.LongitudeDeg);
         var eq = obj.GetPositionOfDate(utc, site);
@@ -134,7 +159,14 @@ public static class TonightPlanner
             }
         }
 
-        return new VisibleObject(obj, hz, obj.GetMagnitude(utc), ha < 0, transit, transitAlt, untilBelow, behind);
+        double? magnitude = obj.GetMagnitude(utc);
+        VisibilityRating? rating = null;
+        if (sky is not null)
+        {
+            var at = hz.AltDeg >= 10 || transitAlt < 10 ? hz : new HorizontalCoordinates(transitAlt, site.LatitudeDeg >= eq.DecDeg ? 180 : 0);
+            rating = ObjectVisibility.Rate(obj.Kind, magnitude, obj.GetSizeArcmin(utc), at, sky, apertureMm);
+        }
+        return new VisibleObject(obj, hz, magnitude, ha < 0, transit, transitAlt, untilBelow, behind, rating);
     }
 
     /// <summary>

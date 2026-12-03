@@ -478,20 +478,22 @@ async function loadTonight(refresh) {
     const filters = {
       solarSystem: $("fSolar").checked, stars: $("fStars").checked, galaxies: $("fGalaxies").checked, clusters: $("fClusters").checked,
       nebulae: $("fNebulae").checked, messierOnly: $("fMessier").checked, minAltitude: +$("fMinAlt").value, magnitudeLimit: +$("fMag").value,
+      autoLimit: $("fAuto").checked,
     };
     // Refresh rebuilds the list (with the filters shown, once they have been loaded from the server).
     const t = refresh ? await api("tonight", { filters: tonightLoaded ? filters : null }) : await api("tonight");
     const f = t.filters;
     setCheck($("fSolar"), f.solarSystem); setCheck($("fStars"), f.stars); setCheck($("fGalaxies"), f.galaxies);
     setCheck($("fClusters"), f.clusters); setCheck($("fNebulae"), f.nebulae); setCheck($("fMessier"), f.messierOnly);
-    setVal($("fMinAlt"), f.minAltitude); setVal($("fMag"), f.magnitudeLimit);
+    setVal($("fMinAlt"), f.minAltitude); setVal($("fMag"), f.magnitudeLimit); setCheck($("fAuto"), f.autoLimit);
+    $("fMag").disabled = f.autoLimit;
     tonightLoaded = true;
     setText("tonightSummary", t.summary);
-    fillObjects($("tonightTable"), t.rows, r => [r.name, r.id, r.type, mag(r.mag), r.altText, r.azText, r.trend, r.highest, r.timeLeft]);
+    fillObjects($("tonightTable"), t.rows, r => [r.name, r.id, r.type, mag(r.mag), r.visibility, r.altText, r.azText, r.trend, r.highest, r.timeLeft]);
   } catch (e) { fail(e); }
 }
 $("tonightRefresh").onclick = () => loadTonight(true);
-document.querySelectorAll("#fSolar, #fStars, #fGalaxies, #fClusters, #fNebulae, #fMessier, #fMinAlt, #fMag").forEach(el => el.onchange = () => loadTonight(true));
+document.querySelectorAll("#fSolar, #fStars, #fGalaxies, #fClusters, #fNebulae, #fMessier, #fMinAlt, #fMag, #fAuto").forEach(el => el.onchange = () => loadTonight(true));
 
 // Alignment
 async function loadAlignment() {
@@ -562,6 +564,8 @@ function renderSettings(fill) {
   setVal($("sFocal"), s.focalLengthMm);
   setVal($("sEyepieces"), s.eyepieces);
   setText("opticsSummary", s.opticsSummary);
+  setText("skyQuality", s.skyQuality);
+  setVal($("sSky"), s.skyInput);
   setCheck($("sWeather"), s.weatherEnabled);
   setCheck($("sTiles"), s.mapTilesEnabled);
   setCheck($("sSun"), s.sunProtection);
@@ -593,6 +597,8 @@ $("sWeather").onchange = e => setValues({ weatherEnabled: e.target.checked });
 $("sAperture").onchange = e => { if (isFinite(+e.target.value) && +e.target.value > 0) setValues({ apertureMm: +e.target.value }); };
 $("sFocal").onchange = e => { if (isFinite(+e.target.value) && +e.target.value > 0) setValues({ focalLengthMm: +e.target.value }); };
 $("sEyepieces").onchange = e => setValues({ eyepieces: e.target.value });
+$("sSky").onchange = e => setValues({ skyInput: e.target.value });
+$("useAtlasSky").onclick = () => command("useAtlasSky");
 // Unticking Sun protection asks for a solar filter first, so the box shows the server's answer, not the click.
 $("sSun").onchange = e => { const on = e.target.checked; e.target.checked = S.settings.sunProtection; setValues({ sunProtection: on }); };
 $("sLimitStops").onchange = e => setValues({ stopAtAltitudeLimits: e.target.checked });

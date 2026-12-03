@@ -111,6 +111,7 @@
       <div class="page" data-page="tonight">
         <div class="filters">
           <label>Min altitude <input id="fMinAlt" type="number" min="-5" max="89" step="1">°</label>
+          <label class="check" title="List what your telescope should show under your sky now (light pollution, the Moon, twilight), easiest first, instead of using a magnitude limit"><input id="fAuto" type="checkbox"> What my sky shows</label>
           <label>Magnitude limit <input id="fMag" type="number" min="-5" max="25" step="0.5"></label>
           <label class="check"><input id="fSolar" type="checkbox"> Planets &amp; Moon</label>
           <label class="check"><input id="fStars" type="checkbox"> Stars</label>
@@ -121,7 +122,7 @@
           <button id="tonightRefresh">Refresh</button>
         </div>
         <p id="tonightSummary" class="muted small"></p>
-        <table class="grid objects" id="tonightTable"><thead><tr><th>Name</th><th>ID</th><th>Type</th><th>Mag</th><th>Alt</th><th>Az</th><th></th><th>Highest</th><th>Time left</th></tr></thead><tbody></tbody></table>
+        <table class="grid objects" id="tonightTable"><thead><tr><th>Name</th><th>ID</th><th>Type</th><th>Mag</th><th>Visibility</th><th>Alt</th><th>Az</th><th></th><th>Highest</th><th>Time left</th></tr></thead><tbody></tbody></table>
       </div>
 
       <div class="page" data-page="alignment">
@@ -212,6 +213,13 @@
         <input id="sEyepieces" type="text" placeholder="25 mm 50°, 9 mm 52°, 6 mm 82° Nagler">
         <p class="muted small">For each: the focal length in mm, then the apparent field in degrees (50° if left out; it is on the eyepiece or its box), then any name, separated by commas. A Barlow doubles the power: add it as an eyepiece of half the focal length. These choose the eyepiece suggested for what you select or follow.</p>
         <pre id="opticsSummary" class="small muted"></pre>
+        <h3>Sky darkness</h3>
+        <p id="skyQuality" class="small"></p>
+        <div class="form">
+          <label for="sSky">Your sky</label><input id="sSky" type="text" placeholder="from the atlas"><span class="muted small">a Bortle class (1-9) or a Sky Quality Meter reading (e.g. 20.4)</span>
+        </div>
+        <div class="row"><button id="useAtlasSky">Use the atlas</button></div>
+        <p class="muted small">How dark your sky is on a moonless night decides what Tonight rates as easy or out of reach. It comes from the World Atlas of light pollution for your location; type your own if you know better, or count stars with the phone page's Sky darkness test (its Settings tab). A value set here applies within 10 km of where it was set.</p>
         <h3>Safety</h3>
         <div class="form">
           <label for="sMinGoto">Lowest GoTo altitude</label><input id="sMinGoto" type="number" step="1"><span class="muted small">degrees</span>

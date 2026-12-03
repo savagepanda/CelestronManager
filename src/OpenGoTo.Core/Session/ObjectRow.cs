@@ -23,6 +23,7 @@ public sealed class ObjectRow
             { } h => $"{(int)h}h {(int)(h * 60 % 60):00}m",
         };
         RemainingHours = v.HoursUntilBelowLimit ?? 99;
+        Rating = v.Rating;
     }
 
     public CelestialObject Object { get; }
@@ -41,6 +42,15 @@ public sealed class ObjectRow
     public string TransitText { get; }
     public string Remaining { get; }
     public double RemainingHours { get; }
+
+    /// <summary>How well it will show under the sky there is (light pollution, Moon, twilight); null if not rated.</summary>
+    public DarkSky.VisibilityRating? Rating { get; }
+
+    /// <summary>"Easy", "Good", "Challenging" or "Unlikely"; empty when not rated.</summary>
+    public string Visibility => Rating?.Label ?? "";
+
+    /// <summary>For sorting by visibility: easiest first, unrated last.</summary>
+    public int VisibilityRank => Rating is { } r ? (int)r.Level : 9;
 
     // Rows are equal when they show the same object, so every list highlights the selected object
     // however it was picked (another list, the sky view, the phone).

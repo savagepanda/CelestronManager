@@ -65,7 +65,9 @@ public partial class TelescopeSession
         OnPropertyChanged(nameof(TelescopeFocalLengthMm));
         OnPropertyChanged(nameof(EyepiecesText));
         OnPropertyChanged(nameof(OpticsSummary));
+        OnPropertyChanged(nameof(SkyQualityText)); // the telescope's limit
         UpdateSelectedDetails();
+        RefreshTonight(); // what the aperture shows
     }
 
     /// <summary>"Eyepiece: 25 mm (81×, 0.62° field): medium power darkens the sky around it. It is 3.2′ across..."</summary>

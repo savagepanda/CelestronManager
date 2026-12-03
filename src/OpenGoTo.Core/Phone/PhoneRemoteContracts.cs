@@ -38,7 +38,9 @@ public sealed record PhoneObjectRow(
     string AzText,
     string Trend,
     string Highest,
-    string TimeLeft);
+    string TimeLeft,
+    // "Easy", "Good", "Challenging" or "Unlikely" under the sky now; empty when not rated.
+    string Visibility = "");
 
 public sealed record PhoneTonightFilters(
     bool SolarSystem,
@@ -48,9 +50,17 @@ public sealed record PhoneTonightFilters(
     bool Nebulae,
     bool MessierOnly,
     double MinAltitude,
-    double MagnitudeLimit);
+    double MagnitudeLimit,
+    // List what the sky and telescope show instead of using MagnitudeLimit; left as it is when not given.
+    bool? AutoLimit = null);
 
 public sealed record PhoneTonight(PhoneTonightFilters Filters, string Summary, IReadOnlyList<PhoneObjectRow> Rows);
+
+/// <summary>
+/// The sky darkness test: how dark the site's sky is taken to be (<paramref name="Sky"/>; <paramref name="SetHere"/>
+/// when set by hand or a star count rather than the atlas) and the chart to count stars on.
+/// </summary>
+public sealed record PhoneDarkness(string Sky, bool SetHere, DarkSky.DarknessChart Chart);
 
 /// <summary>A satellite pass that can be seen (sunlit against a dark sky), for the Tonight tab. Times are UTC.</summary>
 public sealed record PhoneSatellitePass(

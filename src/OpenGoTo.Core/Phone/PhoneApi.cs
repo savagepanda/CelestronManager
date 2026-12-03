@@ -128,6 +128,10 @@ public sealed class PhoneApi : IAsyncDisposable
                 : null;
             return Results.Ok(await Of(c).Bridge.GetTonightAsync(true, filters));
         });
+        api.MapGet("/darkness", async (HttpContext c) =>
+            await Of(c).Bridge.GetDarknessAsync() is { } d ? Results.Ok(d) : Results.NotFound());
+        api.MapPost("/darkness", (HttpContext c, StarCountRequest req) => Of(c).Bridge.StarCountAsync(req.Faintest, req.AltDeg, req.AzDeg));
+        api.MapPost("/darkness/atlas", Handler(c => Of(c).Bridge.UseAtlasSkyAsync()));
         api.MapGet("/weather", Handler(c => Of(c).Bridge.GetWeatherAsync(false)));
         api.MapGet("/satellites", Handler(c => Of(c).Bridge.GetSatellitesAsync()));
         api.MapPost("/weather/refresh", Handler(c => Of(c).Bridge.GetWeatherAsync(true)));
@@ -288,6 +292,7 @@ public sealed class PhoneApi : IAsyncDisposable
     private sealed record AimRequest(double Alt, double Az, bool Track);
     private sealed record HorizonRequest(double?[]? Altitudes);
     private sealed record TonightRequest(PhoneTonightFilters? Filters);
+    private sealed record StarCountRequest(double Faintest, double AltDeg, double AzDeg);
     private sealed record TrackingRequest(bool On);
     private sealed record PromptAnswer(int Id, bool Yes);
 }

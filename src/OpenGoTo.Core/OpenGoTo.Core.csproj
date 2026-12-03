@@ -21,6 +21,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Data\catalog.csv" />
     <EmbeddedResource Include="Data\constellations.txt" />
+    <EmbeddedResource Include="Data\skyglow.bin" />
+    <EmbeddedResource Include="Data\starfield.txt" />
     <EmbeddedResource Include="Phone\phone.html" />
     <!-- The user help, also published as the project site's /help/ (docs/help). -->
     <EmbeddedResource Include="..\..\docs\help\**\*" Exclude="..\..\docs\help\**\*.md"

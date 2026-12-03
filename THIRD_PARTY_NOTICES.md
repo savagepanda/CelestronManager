@@ -12,6 +12,17 @@ The deep-sky rows of `catalog.csv` are derived from [OpenNGC](https://github.com
 
 Star rows come from the Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991), via [VizieR](https://vizier.cds.unistra.fr/) catalogue V/50. It is freely distributed by the CDS and NASA's Astronomical Data Center.
 
+### World Atlas of Artificial Night Sky Brightness: `src/OpenGoTo.Core/Data/skyglow.bin`
+
+How much artificial light brightens the sky at each place comes from the World Atlas of Artificial Night Sky Brightness, licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). It was changed from the original: `tools/build_skyglow.py` averaged the 30-arcsecond map into 2-arcminute cells and stored each to about 0.05 magnitudes. **This derived data is under CC BY-NC 4.0, not MIT: it may not be used for commercial purposes.** To use OpenGoTo commercially, remove the file (the app then assumes a suburban sky unless one is set by hand) or get permission from the atlas's authors. Its citations, which the licence asks be kept:
+
+1. Falchi, F.; Cinzano, P.; Duriscoe, D.; Kyba, C. C. M.; Elvidge, C. D.; Baugh, K.; Portnov, B.; Rybnikova, N. A.; Furgoni, R. (2016): Supplement to: The New World Atlas of Artificial Night Sky Brightness. GFZ Data Services. https://doi.org/10.5880/GFZ.1.4.2016.001
+2. Falchi F, Cinzano P, Duriscoe D, Kyba CC, Elvidge CD, Baugh K, Portnov BA, Rybnikova NA, Furgoni R. The new world atlas of artificial night sky brightness. Science Advances. 2016;2(6):e1600377. https://doi.org/10.1126/sciadv.1600377
+
+### Yale Bright Star Catalogue: `src/OpenGoTo.Core/Data/starfield.txt`
+
+The stars of the sky darkness test's charts (all of the catalogue down to magnitude 6.5), made by `tools/build_starfield.py`, from the same catalogue and source as the star rows above.
+
 ### d3-celestial: `src/OpenGoTo.Core/Data/constellations.txt`
 
 Constellation figures and names are converted from [d3-celestial](https://github.com/ofrohn/d3-celestial) by `tools/build_constellations.py`.
@@ -65,7 +76,7 @@ All MIT-licensed: [ASCOM.Alpaca.Components and ASCOM.Com.Components](https://git
 
 ## Methods and references
 
-Sun, Moon and planet positions follow Paul Schlyter's *How to compute planetary positions*. SGP4 follows Vallado, Crawford, Hujsak & Kelso, *Revisiting Spacetrack Report #3* (2006). The AUX command codes, position format and rate units are taken from the INDI `celestronaux` driver's documentation of the protocol. Astronomy routines are checked against Jean Meeus, *Astronomical Algorithms*.
+Sun, Moon and planet positions follow Paul Schlyter's *How to compute planetary positions*. Moonlight in the sky follows Krisciunas & Schaefer, *A model of the brightness of moonlight* (PASP 103, 1991); the faintest star the eye sees under a sky of a given brightness, the usual fit to Schaefer's model of the eye; the star-count test, the method of the [Globe at Night](https://globeatnight.org) project. SGP4 follows Vallado, Crawford, Hujsak & Kelso, *Revisiting Spacetrack Report #3* (2006). The AUX command codes, position format and rate units are taken from the INDI `celestronaux` driver's documentation of the protocol. Astronomy routines are checked against Jean Meeus, *Astronomical Algorithms*.
 
 ## Trademarks
 

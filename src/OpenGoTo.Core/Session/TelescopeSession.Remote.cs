@@ -1,4 +1,5 @@
 using System.Globalization;
+using OpenGoTo.Core.Astronomy;
 using OpenGoTo.Core.Mount;
 using OpenGoTo.Core.Phone;
 
@@ -37,7 +38,7 @@ public partial class TelescopeSession
 
     private static PhoneObjectRow ToPhoneRow(ObjectRow r) => new(
         r.Id, r.Name.Length > 0 ? r.Name : r.Id, r.Type, r.Magnitude is { } m ? Math.Round(m, 2) : null, r.Constellation,
-        Math.Round(r.AltDeg, 2), Math.Round(r.AzDeg, 2), r.AltText, r.AzText, r.Trend, r.TransitText, r.Remaining);
+        Math.Round(r.AltDeg, 2), Math.Round(r.AzDeg, 2), r.AltText, r.AzText, r.Trend, r.TransitText, r.Remaining, r.Visibility);
 
     // --- Find object / Tonight ------------------------------------------------------------------
 
@@ -56,13 +57,33 @@ public partial class TelescopeSession
             PlannerMessierOnly = filters.MessierOnly;
             PlannerMinAltitude = filters.MinAltitude;
             PlannerMagnitudeLimit = filters.MagnitudeLimit;
+            if (filters.AutoLimit is { } auto) PlannerAutoLimit = auto;
         }
         if (refresh) RefreshTonight();
         return new PhoneTonight(
             new PhoneTonightFilters(ShowSolarSystem, ShowStars, ShowGalaxies, ShowClusters, ShowNebulae, PlannerMessierOnly,
-                PlannerMinAltitude, PlannerMagnitudeLimit),
+                PlannerMinAltitude, PlannerMagnitudeLimit, PlannerAutoLimit),
             TonightSummary,
             Tonight.Select(ToPhoneRow).ToList());
+    }
+
+    // --- Sky darkness ---------------------------------------------------------------------------
+
+    internal PhoneDarkness PhoneDarkness() => new(SkyQualityText, SkyInputText.Length > 0, DarknessChart());
+
+    /// <summary>A star count: the faintest chart that matched, for the field at <paramref name="altDeg"/>, <paramref name="azDeg"/>.</summary>
+    internal PhoneResult PhoneStarCount(double faintestSeen, double altDeg, double azDeg)
+    {
+        if (!double.IsFinite(faintestSeen) || faintestSeen is < 1 or > 8 || !double.IsFinite(altDeg) || altDeg is < 0 or > 90 || !double.IsFinite(azDeg))
+            return new PhoneResult(false, "That count could not be used.");
+        var sky = ApplyStarCount(faintestSeen, new HorizontalCoordinates(altDeg, AstroMath.Normalize360(azDeg)));
+        return new PhoneResult(true, $"Your sky: Bortle {sky.Bortle} ({DarkSky.SkyBrightness.BortleName(sky.Bortle)}), SQM {sky.Sqm:0.0}. Tonight now uses it.");
+    }
+
+    internal PhoneResult PhoneUseAtlasSky()
+    {
+        UseAtlasSky();
+        return new PhoneResult(true, $"Using the light-pollution atlas: {SiteSky.Describe()}.");
     }
 
     // --- Satellites -----------------------------------------------------------------------------

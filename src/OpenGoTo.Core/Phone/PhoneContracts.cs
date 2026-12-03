@@ -89,6 +89,16 @@ public interface IPhoneBridge
     /// <summary>The Tonight list; <paramref name="refresh"/> rebuilds it, with <paramref name="filters"/> when given.</summary>
     Task<PhoneTonight> GetTonightAsync(bool refresh, PhoneTonightFilters? filters);
 
+    /// <summary>The sky darkness test's chart, and the sky as the app takes it now.</summary>
+    Task<PhoneDarkness?> GetDarknessAsync() => Task.FromResult<PhoneDarkness?>(null);
+
+    /// <summary>Records a star count: the faintest chart that matched the sky, for the field at that altitude and azimuth.</summary>
+    Task<PhoneResult> StarCountAsync(double faintestSeen, double altDeg, double azDeg) =>
+        Task.FromResult(new PhoneResult(false, "This app can't take a star count."));
+
+    /// <summary>Goes back to the light-pollution atlas for the sky's darkness.</summary>
+    Task<PhoneResult> UseAtlasSkyAsync() => Task.FromResult(new PhoneResult(false, "This app has no light-pollution atlas."));
+
     /// <summary>The forecast; <paramref name="refresh"/> downloads it again first.</summary>
     Task<PhoneWeather> GetWeatherAsync(bool refresh);
 

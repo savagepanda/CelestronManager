@@ -127,6 +127,22 @@ public sealed class AppSettings
     /// <summary>The eyepieces to suggest from; the 25 mm that comes with most Celestron telescopes until set.</summary>
     public List<Optics.Eyepiece> Eyepieces { get; set; } = [new(25, 50)];
 
+    /// <summary>
+    /// The site's sky on a dark moonless night (mag/arcsec²), as set by hand or from a star count; null to use
+    /// the light-pollution atlas for the location.
+    /// </summary>
+    public double? SkySqm { get; set; }
+
+    /// <summary>Where <see cref="SkySqm"/> came from (set by hand or a star count).</summary>
+    public DarkSky.SkySource SkySqmSource { get; set; } = DarkSky.SkySource.Manual;
+
+    /// <summary>Where <see cref="SkySqm"/> was set: it is only used near there.</summary>
+    public double SkySqmLatitudeDeg { get; set; }
+    public double SkySqmLongitudeDeg { get; set; }
+
+    /// <summary>Tonight chooses by what the sky and telescope show, not by <see cref="PlannerMagnitudeLimit"/>.</summary>
+    public bool PlannerAutoLimit { get; set; } = true;
+
     public double PlannerMinAltitudeDeg { get; set; } = 20;
     public double PlannerMagnitudeLimit { get; set; } = 10;
     public bool PlannerMessierOnly { get; set; }

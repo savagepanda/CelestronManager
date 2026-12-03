@@ -62,6 +62,7 @@ public partial class TelescopeSession : ObservableObject
         _plannerMinAltitude = settings.PlannerMinAltitudeDeg;
         _plannerMagnitudeLimit = settings.PlannerMagnitudeLimit;
         _plannerMessierOnly = settings.PlannerMessierOnly;
+        _plannerAutoLimit = settings.PlannerAutoLimit;
         _weatherEnabled = settings.WeatherEnabled;
         _mapTilesEnabled = settings.MapTilesEnabled;
         _mapSize = settings.MapSize;
@@ -552,7 +553,8 @@ public partial class TelescopeSession : ObservableObject
     public void SelectObject(CelestialObject obj)
     {
         if (SelectedObject?.Object == obj) return;
-        SelectedObject = new ObjectRow(TonightPlanner.Evaluate(obj, Site, DateTime.UtcNow, MinGotoAltitude, Horizon));
+        var now = DateTime.UtcNow;
+        SelectedObject = new ObjectRow(TonightPlanner.Evaluate(obj, Site, now, MinGotoAltitude, Horizon, SkyNow(now), ApertureMm));
     }
 
     partial void OnSelectedObjectChanged(ObjectRow? value)
@@ -571,7 +573,7 @@ public partial class TelescopeSession : ObservableObject
         }
         var obj = SelectedObject.Object;
         var now = DateTime.UtcNow;
-        var v = TonightPlanner.Evaluate(obj, Site, now, MinGotoAltitude, Horizon);
+        var v = TonightPlanner.Evaluate(obj, Site, now, MinGotoAltitude, Horizon, SkyNow(now), ApertureMm);
         var eqNow = obj.GetPositionOfDate(now, Site);
         var lines = new List<string>
         {
@@ -587,6 +589,7 @@ public partial class TelescopeSession : ObservableObject
         lines.Add($"Highest at {v.TransitUtc.ToLocalTime():HH:mm} (altitude {v.TransitAltitudeDeg:0}°)");
         if (obj is SolarSystemObject ss && ss.Body != SolarSystemBody.Sun)
             lines.Add($"{SolarSystem.Compute(ss.Body, now, Site).IlluminatedFraction * 100:0}% illuminated");
+        if (VisibilityLine(v) is { } visibility) lines.Add(visibility);
         lines.Add(EyepieceLine(obj, now));
         var aliases = obj.Aliases.Where(a => a != obj.Id && a != obj.Name).Take(5).ToList();
         if (aliases.Count > 0) lines.Add("Also: " + string.Join(", ", aliases));
@@ -764,7 +767,8 @@ public partial class TelescopeSession : ObservableObject
             ? Catalog.Objects.Where(o => o is SolarSystemObject { Body: not SolarSystemBody.Sun })
                 .Concat(Catalog.Objects.Where(o => o.Id.StartsWith("M ", StringComparison.Ordinal)).OrderBy(o => int.Parse(o.Id[2..])))
             : Catalog.Search(text, 150);
-        return found.Select(o => new ObjectRow(TonightPlanner.Evaluate(o, Site, now, MinGotoAltitude, Horizon))).ToList();
+        var sky = SkyNow(now);
+        return found.Select(o => new ObjectRow(TonightPlanner.Evaluate(o, Site, now, MinGotoAltitude, Horizon, sky, ApertureMm))).ToList();
     }
 
     /// <summary>
@@ -809,17 +813,18 @@ public partial class TelescopeSession : ObservableObject
             Categories = cats,
             MaxResults = 400,
             Horizon = Horizon,
+            ApertureMm = ApertureMm,
+            AutoLimit = PlannerAutoLimit,
+            Sky = SkyNow(DateTime.UtcNow),
         };
         var now = DateTime.UtcNow;
         var list = TonightPlanner.GetVisible(Catalog, Site, now, options);
         ReplaceRows(Tonight, list.Select(v => new ObjectRow(v)));
-        TonightSummary = $"{list.Count} objects above {PlannerMinAltitude:0}°{(HasHorizon ? ", clear of your skyline," : "")} and brighter than magnitude {PlannerMagnitudeLimit:0.#} " +
-                         $"at {now.ToLocalTime():HH:mm}. Sky: {TonightPlanner.GetSkyCondition(Site, now) switch
-                         {
-                             Core.Catalog.SkyCondition.Dark => "dark",
-                             Core.Catalog.SkyCondition.Daylight => "daylight - the list shows what will be visible once it is dark at this hour",
-                             _ => "twilight",
-                         }}.";
+        string where = $"above {PlannerMinAltitude:0}°{(HasHorizon ? ", clear of your skyline," : "")}";
+        TonightSummary = (PlannerAutoLimit
+                             ? $"{list.Count} objects {where} that your {ApertureMm:0} mm telescope should show at {now.ToLocalTime():HH:mm}, easiest first. "
+                             : $"{list.Count} objects {where} and brighter than magnitude {PlannerMagnitudeLimit:0.#} at {now.ToLocalTime():HH:mm}. ")
+                         + SkyNowText(options.Sky!);
 
         _settings.PlannerMinAltitudeDeg = PlannerMinAltitude;
         _settings.PlannerMagnitudeLimit = PlannerMagnitudeLimit;
@@ -1043,6 +1048,9 @@ public partial class TelescopeSession : ObservableObject
     {
         OnPropertyChanged(nameof(LocationNeedsSetting));
         OnPropertyChanged(nameof(Site));
+        OnPropertyChanged(nameof(SiteSky)); // the atlas, or a sky set by hand near here
+        OnPropertyChanged(nameof(SkyQualityText));
+        OnPropertyChanged(nameof(SkyInputText));
         OnHorizonChanged(); // each location has its own skyline
         RefreshTonight();
         RefreshAlignmentStars();

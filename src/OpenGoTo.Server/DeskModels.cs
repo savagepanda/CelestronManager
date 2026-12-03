@@ -51,7 +51,8 @@ public sealed record DeskSettings(
     bool ReverseAzimuthButtons, bool ReverseAltitudeButtons, bool NightMode, bool WeatherEnabled, bool MapTilesEnabled, string MapSize,
     bool ShareActivity,
     bool SunProtection, bool StopAtAltitudeLimits, bool CheckAlignmentStars,
-    double ApertureMm, double FocalLengthMm, string Eyepieces, string OpticsSummary);
+    double ApertureMm, double FocalLengthMm, string Eyepieces, string OpticsSummary,
+    string SkyQuality, string SkyInput);
 
 public sealed record DeskSite(double LatitudeDeg, double LongitudeDeg, double ElevationM);
 

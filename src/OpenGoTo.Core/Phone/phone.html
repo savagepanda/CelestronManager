@@ -127,6 +127,9 @@
   #start h1 { font-size: 22px; margin: 0; color: var(--bright); font-weight: 600; }
   #modal { position: fixed; inset: 0; background: rgba(0,0,0,.8); display: none; align-items: flex-end; z-index: 20; }
   #modal .box { background: var(--panel); border-top: 1px solid var(--dim); padding: 16px 14px calc(env(safe-area-inset-bottom) + 16px); width: 100%; max-height: 85vh; overflow-y: auto; }
+  #darkness { position: fixed; inset: 0; background: #000; z-index: 25; display: flex; flex-direction: column; padding: 12px 12px calc(env(safe-area-inset-bottom) + 12px); gap: 6px; }
+  #darkness canvas { flex: 1; min-height: 0; width: 100%; touch-action: none; }
+  #darkness .lvl { text-align: center; font-size: 14px; color: var(--bright); font-variant-numeric: tabular-nums; }
   #toast { position: fixed; left: 50%; bottom: 40%; transform: translateX(-50%); background: #2a0805; border: 1px solid var(--dim); border-radius: 8px; padding: 8px 14px; font-size: 14px; display: none; z-index: 30; max-width: 85vw; text-align: center; }
 </style>
 </head>
@@ -1168,7 +1171,7 @@ async function selectFromPhone(id) {
 /** One object in a list; tapping it selects it and opens the Scope tab, where GoTo is. */
 function rowHtml(o, extra) {
   const low = o.alt <= 0 || o.trend === "Behind skyline";
-  const sub = [o.id !== o.name ? o.id : "", o.type, o.mag != null ? "mag " + o.mag.toFixed(1) : "", o.constellation].filter(Boolean).join(" · ");
+  const sub = [o.id !== o.name ? o.id : "", o.type, o.mag != null ? "mag " + o.mag.toFixed(1) : "", o.visibility, o.constellation].filter(Boolean).join(" · ");
   return `<div class="item${low ? " low" : ""}" data-id="${esc(o.id)}">
       <div class="main"><div class="name">${esc(o.name)}</div><div class="sub">${esc(sub)}${extra ? `<br>${esc(extra)}` : ""}</div></div>
       <div class="pos">${esc(o.altText)} up<div class="sub">${esc(o.azText)} · ${esc(o.trend)}</div></div>
@@ -1561,7 +1564,7 @@ function lineUpOnTelescope() {
 }
 
 // --- Tonight ------------------------------------------------------------------------------------
-const TONIGHT_CHIPS = [["solarSystem", "Planets & Moon"], ["stars", "Stars"], ["galaxies", "Galaxies"], ["clusters", "Clusters"], ["nebulae", "Nebulae"], ["messierOnly", "Messier only"]];
+const TONIGHT_CHIPS = [["autoLimit", "What my sky shows"], ["solarSystem", "Planets & Moon"], ["stars", "Stars"], ["galaxies", "Galaxies"], ["clusters", "Clusters"], ["nebulae", "Nebulae"], ["messierOnly", "Messier only"]];
 PAGES.tonight = {
   data: null, loadedAt: 0, sats: null, allSats: false,
   show() { if (!this.data || Date.now() - this.loadedAt > 120000) this.load(); },
@@ -1589,7 +1592,7 @@ PAGES.tonight = {
       <div class="chips">${TONIGHT_CHIPS.map(([k, label]) => `<button class="chip${f[k] ? " on" : ""}" data-k="${k}">${esc(label)}</button>`).join("")}</div>
       <div class="two">
         <label class="field"><span>Lowest altitude (°)</span><input type="number" id="tnAlt" value="${f.minAltitude}" inputmode="decimal"></label>
-        <label class="field"><span>Faintest magnitude</span><input type="number" id="tnMag" value="${f.magnitudeLimit}" inputmode="decimal" step="0.5"></label>
+        <label class="field"><span>Faintest magnitude</span><input type="number" id="tnMag" value="${f.magnitudeLimit}" inputmode="decimal" step="0.5"${f.autoLimit ? " disabled" : ""}></label>
       </div>
       <p class="small">${esc(d.summary)}</p>
       <div class="row"><button id="tnRefresh">Refresh</button></div>
@@ -1710,6 +1713,12 @@ PAGES.settings = {
       </div>
       <div class="row"><button class="primary" id="stSave">Save settings</button></div>
       <div class="card" style="margin-top:12px">
+        <h3>Sky darkness</h3>
+        <p id="skyText" class="small">Loading…</p>
+        <div class="row"><button class="primary" id="stCount">Count stars</button><button id="stAtlas" style="display:none">Use the atlas</button></div>
+        <p class="small">Tonight rates what your telescope will show from how dark your sky is. It starts from a light-pollution atlas; counting stars on a chart of the sky measures your own sky (your trees, your neighbours' lights).</p>
+      </div>
+      <div class="card" style="margin-top:12px">
         <h3>Laptop</h3>
         <label class="toggle"><span>Download the weather forecast</span><input type="checkbox" id="stWx"${s.weatherEnabled ? " checked" : ""}></label>
         <label class="toggle"><span>Night mode on the laptop</span><input type="checkbox" id="stNight"${s.nightMode ? " checked" : ""}></label>
@@ -1722,6 +1731,11 @@ PAGES.settings = {
            <a href="/help/?night=1" target="_blank">All the help</a></p>
       </div>`;
     $("stGps").onclick = useGps;
+    $("stCount").onclick = () => darknessTest.start();
+    $("stAtlas").onclick = async () => {
+      try { const r = await api("darkness/atlas", {}); toast(r.message); PAGES.tonight.data = null; this.showSky(); } catch (_) { fail(); }
+    };
+    this.showSky();
     $("stSave").onclick = () => this.save({
       latitude: $("stLat").value, longitude: $("stLon").value, elevation: $("stElev").value,
       minGotoAltitude: parseFloat($("stMin").value), maxGotoAltitude: parseFloat($("stMax").value),
@@ -1729,6 +1743,12 @@ PAGES.settings = {
     });
     $("stWx").onchange = e => this.save({ weatherEnabled: e.target.checked }, true);
     $("stNight").onchange = e => this.save({ nightMode: e.target.checked }, true);
+  },
+  async showSky() {
+    try {
+      const d = await api("darkness");
+      if ($("skyText")) { $("skyText").textContent = d.sky; $("stAtlas").style.display = d.setHere ? "" : "none"; }
+    } catch (_) { if ($("skyText")) $("skyText").textContent = "The laptop's app can't measure the sky's darkness."; }
   },
   async save(update, quiet) {
     for (const k of ["minGotoAltitude", "maxGotoAltitude"]) if (k in update && !Number.isFinite(update[k])) { toast("The GoTo altitudes must be numbers."); return false; }
@@ -1738,6 +1758,82 @@ PAGES.settings = {
       if (r.ok) { await loadSettings(); if (S.tab === "settings" && !quiet) this.render(); pollState(); pollSky(); PAGES.tonight.data = null; }
       return r.ok;
     } catch (_) { fail(); return false; }
+  },
+};
+
+/**
+ * The sky darkness test: a chart of a star field high in the sky, drawn down to fainter and fainter stars;
+ * the observer picks the chart that matches what they see, which gives the faintest star the eye reaches
+ * and so how bright the sky is. The way the Globe at Night project measures skies.
+ */
+const darknessTest = {
+  chart: null, level: 4,
+  async start() {
+    let d;
+    try { d = await api("darkness"); } catch (_) { fail(); return; }
+    this.chart = d.chart; this.level = Math.floor(d.chart.levels.length / 2);
+    const c = d.chart;
+    modal(`<h2>Count stars: ${esc(c.field)}</h2>
+      <p>Look ${esc(c.where)}. Go somewhere dark, away from lights, and give your eyes 15–20 minutes to adjust; this page is dimmed red to keep them adjusted.</p>
+      <p>Next you see charts of that part of the sky, each with fainter stars than the one before. Pick the one that looks most like the sky: the faintest stars you can still see.</p>
+      ${c.warning ? `<p class="small">${esc(c.warning)}</p>` : ""}
+      <div class="row"><button class="primary" id="yesBtn">Show the charts</button><button id="noBtn">Cancel</button></div>`);
+    $("noBtn").onclick = closeModal;
+    $("yesBtn").onclick = () => { closeModal(); this.open(); };
+  },
+  open() {
+    const box = document.createElement("div");
+    box.id = "darkness";
+    box.innerHTML = `
+      <div class="small">${esc(this.chart.field)}, ${esc(this.chart.where)}: the chart is turned as you see it facing that way.</div>
+      <canvas id="dkCanvas"></canvas>
+      <div class="lvl" id="dkLevel"></div>
+      <div class="row"><button id="dkLess">Fewer stars</button><button id="dkMore">More stars</button></div>
+      <div class="row"><button class="primary" id="dkPick">This one matches</button><button id="dkClose">Cancel</button></div>`;
+    document.body.appendChild(box);
+    $("dkLess").onclick = () => { this.level = Math.max(0, this.level - 1); this.draw(); };
+    $("dkMore").onclick = () => { this.level = Math.min(this.chart.levels.length - 1, this.level + 1); this.draw(); };
+    $("dkClose").onclick = () => this.close();
+    $("dkPick").onclick = () => this.pick();
+    this.resizer = new ResizeObserver(() => this.draw());
+    this.resizer.observe($("dkCanvas"));
+  },
+  close() { this.resizer?.disconnect(); $("darkness")?.remove(); },
+  draw() {
+    const cv = $("dkCanvas"); if (!cv) return;
+    const c = this.chart, limit = c.levels[this.level];
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    const g = cv.getContext("2d"), cx = cv.width / 2, cy = cv.height / 2, R = Math.min(cx, cy) * 0.96;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.strokeStyle = "#3a0f0c"; g.lineWidth = 1.5 * dpr;
+    g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.stroke();
+    g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 2 * Math.PI); g.clip();
+    g.strokeStyle = "#4a1410"; g.lineWidth = 1 * dpr; g.beginPath();
+    for (const l of c.lines) { g.moveTo(cx + l.x1 * R, cy - l.y1 * R); g.lineTo(cx + l.x2 * R, cy - l.y2 * R); }
+    g.stroke();
+    g.fillStyle = "#ff6a55";
+    let shown = 0;
+    for (const s of c.stars) {
+      if (s.magnitude > limit) continue;
+      const x = cx + s.x * R, y = cy - s.y * R;
+      if ((x - cx) ** 2 + (y - cy) ** 2 > R * R) continue;
+      const rad = Math.max(0.8, 1 + (6.5 - s.magnitude) * 0.75) * dpr;
+      g.beginPath(); g.arc(x, y, rad, 0, 2 * Math.PI); g.fill();
+      shown++;
+    }
+    g.restore();
+    $("dkLevel").textContent = `Chart ${this.level + 1} of ${c.levels.length}: ${shown} stars, down to magnitude ${limit.toFixed(1)}`;
+    $("dkLess").disabled = this.level === 0;
+    $("dkMore").disabled = this.level === c.levels.length - 1;
+  },
+  async pick() {
+    const c = this.chart;
+    try {
+      const r = await api("darkness", { faintest: c.levels[this.level], altDeg: c.altDeg, azDeg: c.azDeg });
+      toast(r.message);
+      if (r.ok) { this.close(); PAGES.tonight.data = null; if (S.tab === "settings") PAGES.settings.showSky(); }
+    } catch (_) { fail(); }
   },
 };
 

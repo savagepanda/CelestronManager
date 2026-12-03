@@ -56,14 +56,14 @@ It comes in two forms that do the same things:
 The window is the Sky view, always visible. A header bar holds the connection (its drop-down has the telescope connection and the phone remote), search, **Tonight**, **Alignment**, a **View** menu (what the sky shows, following the telescope, reset zoom), the time slider, **Night** mode and a ☰ menu for **Weather**, **Settings** and **Log**. Those pages open in a panel on the right, beside the sky (drag its edge to resize; open the same page again or press ✕ to close). The telescope panel on the left (position, tracking, alignment, the slew pad) folds away with its chevron. Picking an object in search, Tonight or Alignment turns the sky to it, and its details, GoTo and Align appear in a card at the top right of the sky.
 
 - **Search**: search about 13,700 objects: all Messier, NGC and IC objects, about 285 bright stars, the planets and the Moon. Search by name or designation (`M 31`, `NGC 7000`, `Vega`, `Ring Nebula`, `Saturn`).
-- **Tonight**: lists what is above your altitude limit right now, with magnitude, direction, rising or setting, when each object is highest, and how long it stays up.
+- **Tonight**: lists what is above your altitude limit right now, with magnitude, direction, rising or setting, when each object is highest, and how long it stays up. With **What my sky shows** (on by default) it lists what your telescope should show under your sky, easiest first, each rated **Easy**, **Good** or **Challenging**: the light pollution where you are (from the World Atlas of Artificial Night Sky Brightness, built in), the Moon and twilight at each object's place in the sky, the air it is seen through, its surface brightness and your telescope's aperture. Set your own sky as a Bortle class or Sky Quality Meter reading in Settings, or measure it with the phone's star count.
 - **Sky view**: a 3D planetarium. You stand in a field behind a model of the telescope, which turns to where the mount points and shines a beam into the sky. The sky shows stars, planets, the Moon, Messier/NGC objects and the constellation figures with their names, and a dashed green line leads from the telescope to the selected object. Drag to look around, use the wheel to zoom, and click an object to select it. Right-click an object to slew to it, or to align (sync) on it once it is centred in the eyepiece; right-click empty sky to slew there. A time slider shows the sky up to 12 hours ahead or back. A small map in the corner shows where you are, with a cone in the direction the telescope points and a line towards the selected object (map tiles © OpenStreetMap contributors, kept on disk for use in the field; downloads can be turned off in Settings). Drag the map to move around and use the wheel to zoom; to correct your location, drag the blue dot (or double-click) to the exact spot, use the map's size button (it steps through small, large and very small, and is remembered) to make it large for precision, and press Set location.
 - **Weather**: an hourly forecast from [Open-Meteo](https://open-meteo.com) (free, no account) for your location: cloud cover by layer, precipitation, temperature and dew point, humidity, wind and visibility, with an observing rating per hour and the best dark window in the next 24 hours. The Sky view draws the forecast clouds (low, mid and high decks, drifting with the wind), rain, snow and fog for the time on its slider, and dims the stars for haze and thin cloud. The clouds show how much of the sky is covered, not where real clouds are. Turn the download off in Settings; the location is sent rounded to about 1 km.
 - **Eyepieces**: enter your telescope's aperture and focal length and your eyepieces in Settings, and the card suggests which eyepiece to use and why: one whose field holds the object, at the power its kind looks best at (low for big faint nebulae, high for planets and double stars). For a satellite or aircraft it suggests a wide eyepiece to find it, then the highest power whose field still holds it while following, and how big it looks.
 - **GoTo / Align**: slew to the selected object, or correct the pointing on it once it is centred (asks first).
 - **Manual slew**: hold the arrow buttons or arrow keys, with speeds 1–9. **Esc stops everything.**
 - **Alignment**: bright alignment stars currently well placed, the objects you aligned on (with how far the model misses each), the model's numbers (azimuth zero, altitude index, tripod tilt and its direction, azimuth motor direction, RMS error), and **Fine-tune pointing** to nudge the alignment by hand.
-- **Phone remote**: run the telescope from your phone while you stand at the eyepiece. Its tabs mirror the laptop: **Scope** (the selected object with GoTo and Align, a hold-to-move arrow pad, tracking, where the telescope points, and connect/disconnect), **Find**, **Tonight**, **Align**, **Weather**, **Settings** and **Log**. On Align, point the phone at the sky to see which star is which; it picks alignment stars and aligns the telescope when you have one centred. On Find, **Point** labels what the phone points at; **GoTo here** sends the telescope to the middle of the screen even when nothing is catalogued there (a boat, a hilltop, down to 10° below the horizon), and holding it makes the telescope follow wherever you keep pointing, smoothly on an Evolution / AUX connection and by repeated GoTos with a hand controller. Settings can set the observing location from the phone's GPS.
+- **Phone remote**: run the telescope from your phone while you stand at the eyepiece. Its tabs mirror the laptop: **Scope** (the selected object with GoTo and Align, a hold-to-move arrow pad, tracking, where the telescope points, and connect/disconnect), **Find**, **Tonight**, **Align**, **Weather**, **Settings** and **Log**. On Align, point the phone at the sky to see which star is which; it picks alignment stars and aligns the telescope when you have one centred. On Find, **Point** labels what the phone points at; **GoTo here** sends the telescope to the middle of the screen even when nothing is catalogued there (a boat, a hilltop, down to 10° below the horizon), and holding it makes the telescope follow wherever you keep pointing, smoothly on an Evolution / AUX connection and by repeated GoTos with a hand controller. Settings can set the observing location from the phone's GPS, and its **Count stars** test measures how dark your sky is: you pick which of a series of charts of a star field high up matches what you see, and the faintest stars you see give the sky's brightness and Bortle class.
 - **Skyline**: sweep the phone's camera along the treetops and roofs around you to record what blocks your view. The Sky view draws them as a silhouette (in the browser UI, **View → Skyline** turns it off), Tonight and the alignment stars leave out what is behind them, and GoTo asks before slewing there. Each observing location keeps its own skyline.
 - **Satellites and aircraft** (in the browser UI, so far): the passes of the ISS and about 160 other bright satellites over the next 24 hours, from [CelesTrak](https://celestrak.org) orbits (no location is sent), with when each is lit up against a dark sky. With aircraft turned on, the aircraft around you come from [adsb.lol](https://adsb.lol) (your location is sent, rounded to about 1 km) or from your own ADS-B receiver (dump1090, readsb or tar1090). For each one the app works out how fast the telescope would have to turn, and says whether it can follow it now, which ones are too close and fast, and which are too low or behind your skyline. The Sky view draws them where they are, as satellite and plane symbols coloured by that (green can follow, red too fast), with where they go next. Picking one shows it in the card at the top right: what it is (a space station, a spent rocket stage...), when it was launched and how high it orbits, its next pass, and **Follow**. An aircraft's card gives its model, airline and flight, and where it flies from and to, looked up at [adsbdb.com](https://www.adsbdb.com) (only its address and callsign are sent; turn it off in Settings). Routes go by callsign, which airlines reuse, so one the aircraft is well off is marked as possibly out of date. **Follow** points the telescope where the target will be, waits for it if needed, then turns with it; the arrow buttons move the aim if it isn't centred. Following needs the Evolution's WiFi or the AUX port, and a star alignment.
 - **Night mode**: the whole window turns dim red to protect your dark adaptation.
@@ -267,6 +267,7 @@ src/OpenGoTo.Core     Astronomy, catalogue, mount protocols, simulators, the app
   Session/                    TelescopeSession: everything the app does, without a UI; settings; prompts
   Astronomy/                  Time, precession, alt-az transforms, Sun/Moon/planets
   Catalog/                    Object catalogue, search, Tonight planner
+  DarkSky/                    Light-pollution atlas, sky brightness (Moon, twilight), what shows, the star-count test
   Weather/                    Open-Meteo client, hourly forecast, observing rating
   Horizon/                    Skyline (horizon profile) and where it is kept per location
   Satellites/                 TLE parsing, SGP4, pass prediction, the CelesTrak download
@@ -278,6 +279,8 @@ src/OpenGoTo.Core     Astronomy, catalogue, mount protocols, simulators, the app
   Simulation/                 AuxSimulator, NexStarSimulator (TCP on localhost)
   Data/catalog.csv            Generated catalogue (embedded resource)
   Data/constellations.txt     Generated constellation figures and names (embedded resource)
+  Data/skyglow.bin            Generated light-pollution map (embedded resource; CC BY-NC 4.0)
+  Data/starfield.txt          Generated star list to magnitude 6.5 for the star-count charts (embedded resource)
 src/OpenGoTo.App      WPF UI (MVVM, Fluent dark theme, night-vision shader) on top of TelescopeSession
 src/OpenGoTo.Server   The server: telescopes (rigs), the browser UI's API (DeskApi), sharing between telescopes (StarParty), map tiles
   Pages/                      server.html, desk.html/.css/.js, sky.js (sky view), map.js (embedded)
@@ -289,6 +292,8 @@ docs/help/                    The help: one page of articles, its clips (media/)
 tests/OpenGoTo.Tests  xUnit tests
 tools/build_catalog.py        Rebuilds Data/catalog.csv from the raw catalogues
 tools/build_constellations.py Rebuilds Data/constellations.txt from d3-celestial
+tools/build_skyglow.py        Rebuilds Data/skyglow.bin from the World Atlas of light pollution
+tools/build_starfield.py      Rebuilds Data/starfield.txt from the Bright Star Catalogue
 tools/helpvideos/             Films the help clips on the simulator (see its README)
 ```
 
@@ -328,6 +333,26 @@ curl.exe -L -o data/raw/constellations.json https://raw.githubusercontent.com/of
 python -I tools/build_constellations.py
 ```
 
+### Rebuilding the light-pollution map and the star field
+
+The map needs the World Atlas (a 650 MB download, 3 GB unzipped) and numpy. Download `World_Atlas_2015.zip` from the [atlas's data page](https://doi.org/10.5880/GFZ.1.4.2016.001) and unzip `World_Atlas_2015.tif` into `data/raw/atlas`, then:
+
+```powershell
+python -P tools/build_skyglow.py
+```
+
+```powershell
+mkdir data/raw/bsc_full
+```
+
+```powershell
+curl.exe -g -L -o data/raw/bsc_full/bsc5_full.tsv "https://vizier.cfa.harvard.edu/viz-bin/asu-tsv?-source=V/50/catalog&-out=HR,Name,RAJ2000,DEJ2000,Vmag&-out.max=unlimited&Vmag=<6.6"
+```
+
+```powershell
+python -I tools/build_starfield.py
+```
+
 ### Developer aid
 
 `OpenGoTo.exe --screenshot out.png [--tab N] [--select M42] [--sim] [--night]` renders the window to a PNG and exits. In this mode settings are never saved.
@@ -338,6 +363,7 @@ python -I tools/build_constellations.py
 - Stars: Yale Bright Star Catalogue, 5th revised edition (Hoffleit & Warren 1991), via VizieR (V/50).
 - Constellation figures and names: [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, BSD-3-Clause (Copyright (c) 2015, Olaf Frohn).
 - Sun, Moon and planets: Paul Schlyter, *How to compute planetary positions*, accurate to about 1–2′.
+- Light pollution: the World Atlas of Artificial Night Sky Brightness (Falchi et al. 2016, [doi:10.5880/GFZ.1.4.2016.001](https://doi.org/10.5880/GFZ.1.4.2016.001), [Science Advances](https://doi.org/10.1126/sciadv.1600377)), CC BY-NC 4.0: the map in the app may not be used commercially (see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)).
 - AUX protocol details: the INDI `celestronaux` driver.
 - Satellite orbits: [CelesTrak](https://celestrak.org). SGP4 after Vallado, Crawford, Hujsak & Kelso, *Revisiting Spacetrack Report #3* (2006). Satellite brightness and sizes: Mike McCants' [Quicksat](https://www.mmccants.org/) magnitude list.
 - Aircraft positions: [adsb.lol](https://adsb.lol), ODbL. Aircraft models and flight routes: [adsbdb.com](https://www.adsbdb.com).
