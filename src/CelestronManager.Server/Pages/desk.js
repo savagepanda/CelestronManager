@@ -142,6 +142,13 @@ function render() {
   renderConnection();
   if (openPage === "settings") renderSettings(false);
   setText("horizonStatus", S.horizonStatus);
+  // Skyline: only to turn on or off once there is one.
+  $("optSkyline").disabled = !S.hasHorizon;
+  $("optSkylineRow").classList.toggle("disabled", !S.hasHorizon);
+  $("optSkylineRow").title = S.hasHorizon ? "Show the skyline (trees and roofs) traced with the phone"
+    : "No skyline yet: the phone hasn't sent one. Trace it on the phone page with Skyline.";
+  setCheck($("shareActivity"), S.settings.shareActivity);
+  if (S.settings.shareActivity !== lastSharing) { lastSharing = S.settings.shareActivity; loadOthers(); }
   $("clearHorizon").disabled = !S.hasHorizon;
   renderPrompt();
 
@@ -333,7 +340,7 @@ async function pickObject(id) {
 }
 
 // View options
-const defaults = { constellations: true, labels: true, deepSky: true, altAzGrid: true, eqGrid: false, weather: true, map: true, satellites: true, aircraft: true, follow: false };
+const defaults = { constellations: true, labels: true, deepSky: true, altAzGrid: true, eqGrid: false, weather: true, skyline: true, map: true, satellites: true, aircraft: true, follow: false };
 const opts = Object.assign({}, defaults, JSON.parse(localStorage.getItem("cmSkyOptions") || "{}"));
 function applyOptions() {
   localStorage.setItem("cmSkyOptions", JSON.stringify(opts));
@@ -721,6 +728,31 @@ async function loadSkyMovers() {
 }
 setInterval(loadSkyMovers, 5000);
 
+// Star party: the other telescopes on this server that share their activity, while this one shares too.
+let lastSharing = null;
+async function loadOthers() {
+  if (!S) return;
+  let r;
+  try { r = await api("desk/sky/others"); } catch (e) { return; }
+  sky.setOthers(r.sharing ? r.telescopes : null);
+  const names = r.telescopes.map(t => t.name);
+  setText("shareNote", !r.sharing ? (r.others ? `${r.others} other telescope${r.others > 1 ? "s" : ""} on this server. Turn this on to see the ones that share, and be seen by them.`
+      : "Telescopes added to this server can see each other while they all share.")
+    : !r.others ? "No other telescopes on this server yet."
+    : names.length ? `Sharing with ${names.join(", ")}.` : `None of the ${r.others} other telescope${r.others > 1 ? "s" : ""} here share yet.`);
+}
+$("shareActivity").onchange = e => setValues({ shareActivity: e.target.checked }).then(loadOthers);
+setInterval(loadOthers, 1500);
+
+/** Another telescope picked in the sky: what it is on (to GoTo it too), or where it points. */
+function pickOther(id) {
+  const o = sky.others.find(x => x.id === id);
+  if (!o) return;
+  if (o.onId && /^(sat|ac):/.test(o.onId)) pickMover(o.onId, o.onName);
+  else if (o.onId) pickObject(o.onId);
+  else sky.lookAtOther(id);
+}
+
 // A satellite or aircraft picked in the sky or a list: a card with Follow.
 let selectedMover = null;
 function pickMover(id, name) {
@@ -798,7 +830,7 @@ setInterval(() => { if (selectedMover) renderMoverCard(); }, 1000);
 const sky = new SkyView({
   back: $("skyBack"), gl: $("skyGl"), front: $("skyFront"), area: $("skyArea"), api,
   onLoaded: () => { $("skyLoading").hidden = true; },
-  onSelect: id => /^(sat|ac):/.test(id) ? pickMover(id) : pickObject(id),
+  onSelect: id => id.startsWith("scope:") ? pickOther(id.slice(6)) : /^(sat|ac):/.test(id) ? pickMover(id) : pickObject(id),
   onContext: showSkyMenu,
   onFollowChanged: follow => { opts.follow = follow; applyOptions(); },
 });
@@ -825,7 +857,23 @@ function showSkyMenu(e) {
   const items = [];
   const item = (label, enabled, tip, action) => items.push({ label, enabled, tip, action });
   let head, info;
-  if (e.mover) {
+  if (e.other) {
+    const o = e.other, limit = problem(e.altNow), mover = o.onId && /^(sat|ac):/.test(o.onId);
+    head = o.name;
+    info = `${o.doing || o.state}   Alt ${e.altNow.toFixed(1)}°  Az ${e.azNow.toFixed(1)}° ${compassPoint(e.azNow)}`;
+    const why = !connected ? "Connect to the telescope first" : limit ? cap(limit) : null;
+    if (mover) {
+      const block = followBlock();
+      item(`Follow ${o.onName}`, !block, block || "Point this telescope at it too and follow it", () => follow(o.onId));
+    } else if (o.onId) {
+      item(`Slew to ${o.onName}`, !why, why || "Select it and GoTo it with this telescope", () => api("desk/goto-object", { id: o.onId }).then(report).catch(fail));
+    }
+    item(o.onId ? "Slew to exactly where it points" : "Slew to where it points", !why, why || `Point this telescope where ${o.name} points`,
+      () => api("desk/slew-to", { raHours: o.raHours, decDeg: o.decDeg }).then(report).catch(fail));
+    items.push(null);
+    if (o.onId) item(mover ? "Details" : `Select ${o.onName}`, true, null, () => mover ? pickMover(o.onId, o.onName) : pickObject(o.onId));
+    item("Look at it", true, null, () => sky.lookAtOther(o.id));
+  } else if (e.mover) {
     const m = e.mover, why = followBlock(), following = S.telescope.following && S.telescope.followTargetId === m.id;
     head = m.name;
     info = `${m.kind === "aircraft" ? "Aircraft" : "Satellite"}   Alt ${e.altNow.toFixed(1)}°  Az ${e.azNow.toFixed(1)}° ${compassPoint(e.azNow)}`;

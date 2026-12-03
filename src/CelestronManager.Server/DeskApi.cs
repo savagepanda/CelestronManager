@@ -75,6 +75,7 @@ public static class DeskApi
         });
         SkyData.Map(desk);
         MoversApi.Map(desk);
+        StarParty.Map(desk, rigs);
     }
 
     internal static Rig Of(HttpContext c) => (Rig)c.Items[typeof(Rig)]!;
@@ -117,7 +118,8 @@ public static class DeskApi
             new DeskAlignment(s.AlignmentInfo, [.. s.SyncPoints], s.AlignmentValues.Select(v => new DeskNameValue(v.Name, v.Value)).ToList(),
                 s.CanFineTune, s.AltCorrectionText, s.AzCorrectionText, TelescopeSession.CorrectionStepLabels, s.CorrectionStepIndex),
             new DeskSettings(s.LatitudeText, s.LongitudeText, s.ElevationText, !s.LocationNeedsSetting, s.MinGotoAltitude, s.MaxGotoAltitude,
-                s.ReverseAzimuthButtons, s.ReverseAltitudeButtons, s.NightMode, s.WeatherEnabled, s.MapTilesEnabled, s.MapSize.ToString()),
+                s.ReverseAzimuthButtons, s.ReverseAltitudeButtons, s.NightMode, s.WeatherEnabled, s.MapTilesEnabled, s.MapSize.ToString(),
+                s.Settings.ShareActivity),
             new DeskSite(site.LatitudeDeg, site.LongitudeDeg, site.ElevationM),
             new DeskClock(s.LocalTime, s.SiderealTime, s.SkyCondition),
             new DeskWeatherLine(s.WeatherEnabled, s.IsFetchingWeather, s.WeatherSummary, s.WeatherStatus, s.WeatherOutlook),
@@ -283,6 +285,11 @@ public static class DeskApi
         ["aircraftLookupsEnabled"] = (s, v) => s.AircraftLookupsEnabled = v.GetBoolean(),
         ["followMaxRate"] = (s, v) => s.FollowMaxRate = Finite(v),
         ["correctionStepIndex"] = (s, v) => s.CorrectionStepIndex = Math.Clamp(v.GetInt32(), 0, TelescopeSession.CorrectionStepLabels.Count - 1),
+        ["shareActivity"] = (s, v) =>
+        {
+            s.Settings.ShareActivity = v.GetBoolean();
+            s.Settings.Save();
+        },
         ["name"] = (s, v) =>
         {
             s.Settings.Name = Text(v, 60).Trim();

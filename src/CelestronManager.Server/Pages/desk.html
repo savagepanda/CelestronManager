@@ -274,12 +274,17 @@
   <label class="check"><input type="checkbox" data-opt="altAzGrid"> Alt/Az grid</label>
   <label class="check"><input type="checkbox" data-opt="eqGrid"> RA/Dec grid and ecliptic</label>
   <label class="check"><input type="checkbox" data-opt="weather" title="Show the forecast clouds, rain, snow and fog for the time shown"> Weather</label>
+  <label class="check" id="optSkylineRow"><input type="checkbox" data-opt="skyline" id="optSkyline"> Skyline</label>
   <label class="check"><input type="checkbox" data-opt="map"> Map</label>
   <label class="check"><input type="checkbox" data-opt="satellites" title="Satellites above the horizon now, with where they go next"> Satellites</label>
   <label class="check"><input type="checkbox" data-opt="aircraft" title="Aircraft around you now (turn them on in the Aircraft page)"> Aircraft</label>
   <hr>
   <label class="check"><input type="checkbox" data-opt="follow"> Follow the telescope</label>
   <div class="row"><button id="resetZoom">Reset zoom</button></div>
+  <hr>
+  <h3>Star party</h3>
+  <label class="check" title="Show where this telescope points to the other telescopes on this server that share theirs, and see them here. Only where it points is shared."><input type="checkbox" id="shareActivity"> Share activity</label>
+  <p id="shareNote" class="muted small"></p>
 </div>
 
 <div id="menuFly" class="flyout right" hidden>

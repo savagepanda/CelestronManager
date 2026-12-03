@@ -80,6 +80,12 @@ public sealed class AppSettings
     /// <summary>The telescope's name, shown when one server runs several (e.g. "Ann's 8SE").</summary>
     public string Name { get; set; } = "";
 
+    /// <summary>
+    /// On a server driving several telescopes: show where this one points to the others that share theirs,
+    /// and see them in this one's sky. Off until the owner turns it on.
+    /// </summary>
+    public bool ShareActivity { get; set; }
+
     public double LatitudeDeg { get; set; } = 40.0;
     public double LongitudeDeg { get; set; } = -75.0;
     public double ElevationM { get; set; }

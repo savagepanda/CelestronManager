@@ -2,7 +2,8 @@
 // The browser's Sky view, a port of the desktop app's SkyView: you stand in a field behind the
 // telescope and look at the sky. Three layers, as on the desktop:
 //   back  (2D canvas) - the sky: stars, planets, Moon, deep-sky objects, grids, constellations, clouds, skyline;
-//   gl    (WebGL)     - the ground and a model of the telescope, turned to where the mount points, with its beam;
+//   gl    (WebGL)     - the ground and a model of the telescope, turned to where the mount points, with its beam
+//                       (and, at a star party, the other telescopes that share their activity, beside it);
 //   front (2D canvas) - rain, snow and fog, then labels and the read-outs.
 // The sky layers use the same pinhole camera as the 3D scene, so they line up exactly.
 // Drag to look around, wheel to zoom (Ctrl+wheel moves the camera), click an object to select it,
@@ -118,6 +119,9 @@ const C = {
 const bodyColors = { Sun: [255, 230, 120], Moon: [235, 230, 215], Mercury: [190, 175, 160], Venus: [255, 245, 210], Mars: [255, 120, 80],
   Jupiter: [240, 215, 170], Saturn: [235, 210, 140], Uranus: [160, 230, 235], Neptune: [130, 160, 255] };
 const FONT = '"Segoe UI", -apple-system, Roboto, sans-serif';
+/** Colours for the other telescopes at a star party (each keeps its colour for everyone, as far as they go round). */
+const OTHER_COLORS = [[90, 200, 255], [240, 120, 220], [170, 235, 90], [255, 225, 80], [160, 150, 255], [255, 130, 120], [90, 235, 200], [255, 175, 90]];
+const hashId = id => { let h = 2166136261; for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
 
 // --- weather (as WeatherPainter) ------------------------------------------------------------------------
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -364,20 +368,21 @@ class Scene {
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(mesh.i), gl.STATIC_DRAW);
     return { p: buf(new Float32Array(mesh.p)), n: buf(new Float32Array(mesh.n)), v: buf(new Float32Array(mesh.v)), i: ib, count: mesh.i.length };
   }
-  add(mesh, color, { part = "world", mode = 0, specPower = 0, spec = 60 } = {}) {
-    this.items.push({ g: this.upload(mesh), color: color.map(c => c / 255), part, mode, specPower, spec: spec / 255 });
+  /** scope: part of the telescope (drawn again for the other telescopes); tint: takes another telescope's colour. */
+  add(mesh, color, { part = "world", mode = 0, specPower = 0, spec = 60, scope = true, tint = false } = {}) {
+    this.items.push({ g: this.upload(mesh), color: color.map(c => c / 255), part, mode, specPower, spec: spec / 255, scope, tint });
   }
 
   build() {
     // Ground: a wide field with range rings and spokes around the tripod; north in red.
-    this.add(new Mesh().disc([0, 0, 0], [0, 1, 0], 3000, 128), [24, 33, 27]);
+    this.add(new Mesh().disc([0, 0, 0], [0, 1, 0], 3000, 128), [24, 33, 27], { scope: false });
     const lines = new Mesh(), north = new Mesh();
     for (const r of [1.5, 3, 6, 12, 24]) {
       const ring = Array.from({ length: 145 }, (_, i) => [r * Math.sin(i * Math.PI / 72), .004, -r * Math.cos(i * Math.PI / 72)]);
       lines.ring(ring, [0, .004, 0], .006 * Math.max(1, r / 3));
     }
     for (let az = 0; az < 360; az += 30) (az === 0 ? north : lines).cylinder([.8 * sinD(az), .004, -.8 * cosD(az)], [24 * sinD(az), .004, -24 * cosD(az)], az % 90 === 0 ? .012 : .007, 6, false);
-    this.add(lines, [48, 66, 56], { mode: 1 }); this.add(north, [170, 60, 50], { mode: 1 });
+    this.add(lines, [48, 66, 56], { mode: 1, scope: false }); this.add(north, [170, 60, 50], { mode: 1, scope: false });
     // Tripod.
     const legs = new Mesh(), tray = new Mesh();
     for (let i = 0; i < 3; i++) {
@@ -397,7 +402,7 @@ class Scene {
     this.add(new Mesh().cylinder([0, 1.11, 0], [0, 1.125, 0], .165, 40).cylinder([.235, y, 0], [.25, y, 0], .05, 24).cylinder([.125, y, 0], [.14, y, 0], .065, 24),
       [150, 155, 165], { part: "az", specPower: 40, spec: 120 });
     // Tube (tilts in altitude). At altitude 0 / azimuth 0 it points north (-Z).
-    this.add(new Mesh().cylinder([0, y, .22], [0, y, -.22], .115, 48), [38, 56, 92], { part: "alt", specPower: 60, spec: 110 });
+    this.add(new Mesh().cylinder([0, y, .22], [0, y, -.22], .115, 48), [38, 56, 92], { part: "alt", specPower: 60, spec: 110, tint: true });
     this.add(new Mesh().cylinder([0, y, -.22], [0, y, -.27], .122, 48).cylinder([0, y, .22], [0, y, .255], .108, 40), [175, 180, 190], { part: "alt", specPower: 50, spec: 150 });
     this.add(new Mesh().disc([0, y, -.2705], [0, 0, -1], .108, 48), [14, 24, 44], { part: "alt", specPower: 90, spec: 220 });
     this.add(new Mesh().cylinder([0, y, -.27], [0, y, -.285], .036, 24).cylinder([0, y, .255], [0, y, .30], .032, 20).box([-.03, y - .03, .30], [.03, y + .03, .36])
@@ -425,7 +430,11 @@ class Scene {
     this.guide = this.upload(m);
   }
 
-  render(cam, w, h, dpr, az, alt, beam) {
+  /**
+   * others: the other telescopes, [{ pos (on the ground), alt, az, color (0-255), beam }], drawn as this one
+   * with their tubes in their colours.
+   */
+  render(cam, w, h, dpr, az, alt, beam, others = []) {
     const gl = this.gl;
     if (!gl) return;
     const W = Math.round(w * dpr), Hh = Math.round(h * dpr);
@@ -437,8 +446,11 @@ class Scene {
     const vp = M4.mul(M4.perspective(cam.fov, w / h, .05, 8000), M4.lookAt(cam.pos, cam.fwd));
     gl.uniformMatrix4fv(this.uni.uViewProj, false, vp);
     gl.uniform3fv(this.uni.uCam, cam.pos);
-    const azM = M4.rotY(-az), altM = M4.mul(M4.trans(0, PIVOT_Y, 0), M4.mul(M4.rotX(alt), M4.trans(0, -PIVOT_Y, 0)));
-    const models = { world: M4.ident(), az: azM, alt: M4.mul(azM, altM) };
+    const modelsAt = (base, az, alt) => {
+      const azM = M4.mul(base, M4.rotY(-az)), altM = M4.mul(M4.trans(0, PIVOT_Y, 0), M4.mul(M4.rotX(alt), M4.trans(0, -PIVOT_Y, 0)));
+      return { world: base, az: azM, alt: M4.mul(azM, altM) };
+    };
+    const models = modelsAt(M4.ident(), az, alt);
     const draw = (g, model, color, mode, specPower = 0, spec = 0) => {
       gl.uniformMatrix4fv(this.uni.uModel, false, model);
       gl.uniform3fv(this.uni.uColor, color); gl.uniform1i(this.uni.uMode, mode);
@@ -449,10 +461,16 @@ class Scene {
       gl.drawElements(gl.TRIANGLES, g.count, gl.UNSIGNED_INT, 0);
     };
     for (const it of this.items) draw(it.g, models[it.part], it.color, it.mode, it.specPower, it.spec);
+    const otherModels = others.map(o => modelsAt(M4.trans(o.pos[0], o.pos[1], o.pos[2]), o.az, o.alt));
+    others.forEach((o, i) => {
+      const tube = o.color.map(c => c / 255 * .55);
+      for (const it of this.items) if (it.scope) draw(it.g, otherModels[i][it.part], it.tint ? tube : it.color, it.mode, it.specPower, it.spec);
+    });
     if (this.guide) draw(this.guide, models.world, [70 / 255, 210 / 255, 125 / 255], 1);
-    if (beam) {
+    if (beam || others.some(o => o.beam)) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
-      draw(this.beam, models.alt, beam.map(c => c / 255), 2);
+      if (beam) draw(this.beam, models.alt, beam.map(c => c / 255), 2);
+      others.forEach((o, i) => { if (o.beam) draw(this.beam, otherModels[i].alt, o.color.map(c => c / 255 * .8), 2); });
       gl.depthMask(true); gl.disable(gl.BLEND);
     }
   }
@@ -472,6 +490,7 @@ class SkyView {
     this.bodies = null; this.bodiesMs = 0; this.bodiesPending = false;
     this.horizon = null; this.weather = null;
     this.movers = []; this.moverClock = 0; this.followId = null; this.moverSel = null; this.lastMoverFrame = 0;
+    this.others = []; // the other telescopes at a star party, see setOthers
     this.hits = []; this.labels = []; this.mouse = null; this.dragging = false;
     this.dirty = this.frontDirty = true;
     this.wire();
@@ -549,6 +568,45 @@ class SkyView {
   /** What the telescope is following (an id such as "sat:25544"), and the satellite or aircraft picked in the sky. */
   setFollow(followId, selectedId) { if (this.followId !== followId || this.moverSel !== selectedId) { this.followId = followId; this.moverSel = selectedId; this.invalidate(); } }
   get showsNow() { return Math.abs(this.timeOffset) < 1e-6; }
+  /**
+   * The other telescopes on the server that share their activity, from the server:
+   * [{ id, name, connected, aligned, raHours, decDeg, slewing, state, onId, onName, doing }].
+   * Each gets a colour (from its id, so it is the same one for everyone unless two clash) and keeps
+   * where it was shown, so it eases to where it points now.
+   */
+  setOthers(list) {
+    const before = new Map(this.others.map(o => [o.id, o])), used = new Set();
+    this.others = (list || []).slice().sort((a, b) => a.id < b.id ? -1 : 1).map(o => {
+      let c = hashId(o.id) % OTHER_COLORS.length;
+      for (let k = 0; k < OTHER_COLORS.length && used.has(c); k++) c = (c + 1) % OTHER_COLORS.length;
+      used.add(c);
+      const old = before.get(o.id);
+      return { ...o, color: OTHER_COLORS[c], shownAlt: old ? old.shownAlt : null, shownAz: old ? old.shownAz : null };
+    });
+    this.invalidate();
+  }
+  /** Where another telescope points now, as { alt, az } on this observer's sky, or null if not connected. */
+  otherNow(o) {
+    return o.connected && o.raHours != null && this.site ? altAz(apply(this.matrix(Date.now()), eqVector(o.raHours, o.decDeg))) : null;
+  }
+  lookAtOther(id) {
+    const o = this.others.find(x => x.id === id), p = o && this.otherNow(o);
+    if (!p) return false;
+    if (this.opts.follow) { this.opts.follow = false; this.onFollowChanged && this.onFollowChanged(false); }
+    this.lookAt(p.alt, p.az, 40);
+    return true;
+  }
+  /**
+   * Where the other telescopes stand: in a row either side of this one, a little further out than it
+   * as seen from the camera, so they are always in view next to it (up to 3 a side; the rest only in the sky).
+   */
+  otherPlaces() {
+    const right = [cosD(this.viewAz), 0, sinD(this.viewAz)], ahead = [sinD(this.viewAz), 0, -cosD(this.viewAz)];
+    return this.others.filter(o => o.shownAlt != null).slice(0, 6).map((o, i) => {
+      const side = i % 2 ? -1 : 1, k = Math.floor(i / 2) + 1;
+      return { o, pos: add(mul(right, side * 2.4 * k), mul(ahead, .6 * k)) };
+    });
+  }
   /** Where a satellite or aircraft is now, as { alt, az }, or null if it isn't in the list (or the sky shows another time). */
   moverNow(id) {
     const m = this.movers.find(x => x.id === id);
@@ -607,6 +665,13 @@ class SkyView {
     const target = this.telescope || { alt: 0, az: 0 }, k = 1 - Math.exp(-dt * 3.5);
     const dAz = norm180(target.az - this.shownAz), dAlt = target.alt - this.shownAlt;
     if (Math.abs(dAz) > 1e-4 || Math.abs(dAlt) > 1e-4) { this.shownAz = norm360(this.shownAz + dAz * k); this.shownAlt += dAlt * k; this.invalidate(); }
+    for (const o of this.others) {
+      const p = this.otherNow(o);
+      if (!p) { if (o.shownAlt != null) { o.shownAlt = o.shownAz = null; this.invalidate(); } continue; }
+      if (o.shownAlt == null) { o.shownAlt = p.alt; o.shownAz = p.az; this.invalidate(); continue; }
+      const dz = norm180(p.az - o.shownAz), da = p.alt - o.shownAlt;
+      if (Math.abs(dz) > 1e-4 || Math.abs(da) > 1e-4) { o.shownAz = norm360(o.shownAz + dz * k); o.shownAlt += da * k; this.invalidate(); }
+    }
     if (this.opts.follow && this.telescope) {
       const alt = this.followAltitude(this.shownAlt);
       if (Math.abs(norm180(this.viewAz - this.shownAz)) > 1e-4 || Math.abs(this.viewAlt - alt) > 1e-4) { this.viewAz = this.shownAz; this.viewAlt = alt; this.invalidate(); }
@@ -620,7 +685,8 @@ class SkyView {
       this.updateCamera();
       this.renderBack(wx);
       if (this.scene) this.scene.render(this.cam, this.w, this.h, this.dpr, this.shownAz, this.shownAlt,
-        this.telescope ? (this.telescope.slewing ? [255, 205, 100] : [255, 150, 50]) : null);
+        this.telescope ? (this.telescope.slewing ? [255, 205, 100] : [255, 150, 50]) : null,
+        this.otherPlaces().map(({ o, pos }) => ({ pos, alt: o.shownAlt, az: o.shownAz, color: o.color, beam: true })));
     }
     if (this.frontDirty || animated) { this.frontDirty = false; this.renderFront(wx, t / 1000); }
   }
@@ -655,7 +721,7 @@ class SkyView {
   renderBack(wx) {
     const ctx = this.back, w = this.w, h = this.h, cam = this.cam, dpr = this.dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.hits = []; this.labels = []; this.scopeScreen = this.selScreen = null;
+    this.hits = []; this.labels = []; this.scopeScreen = this.selScreen = null; this.otherScreens = [];
     const ms = this.chartMs, m = this.matrix(ms), zoom = Math.log2(60 / this.fov), pxPerDeg = cam.focal * D2R;
     const sun = this.body("Sun"), sunHz = sun ? apply(m, sun.v) : [0, 0, -1], sunAlt = Math.asin(clamp(sunHz[2], -1, 1)) * R2D;
     let sky = skyColor(sunAlt);
@@ -763,7 +829,7 @@ class SkyView {
       this.fogColor = cloudColor(light, wx.low >= wx.mid ? LOW : MID);
     }
 
-    if (this.horizon) this.skyline(ctx, sky);
+    if (this.horizon && this.opts.skyline !== false) this.skyline(ctx, sky);
     if (this.showsNow && (this.opts.satellites || this.opts.aircraft)) this.drawMovers(ctx);
 
     // Selected object: corner brackets.
@@ -780,6 +846,7 @@ class SkyView {
         this.selScreen = p;
       }
     }
+    if (this.showsNow) this.drawOthers(ctx, pxPerDeg);
     // Where the telescope points: the end of the beam, at the model's (smoothed) direction.
     if (this.telescope) {
       const p = cam.project(sceneAltAz(this.shownAlt, this.shownAz));
@@ -792,6 +859,30 @@ class SkyView {
         ctx.stroke();
         this.scopeScreen = [p[0] + r, p[1] - r];
       }
+    }
+  }
+
+  /** Where the other telescopes point: a smaller ring in each one's colour (dashed if it isn't aligned, so it may be off). */
+  drawOthers(ctx, pxPerDeg) {
+    const cam = this.cam, w = this.w, h = this.h;
+    for (const o of this.others) {
+      if (o.shownAlt == null) continue;
+      const p = cam.project(sceneAltAz(o.shownAlt, o.shownAz));
+      if (!p || p[0] < -40 || p[1] < -40 || p[0] > w + 40 || p[1] > h + 40) continue;
+      const r = Math.max(11, pxPerDeg * .7);
+      ctx.save();
+      ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = rgba(o.color); ctx.lineWidth = 2;
+      if (!o.aligned) ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const a = r * .72; ctx.moveTo(p[0] + dx * a, p[1] + dy * a); ctx.lineTo(p[0] + dx * (r + 6) * .72, p[1] + dy * (r + 6) * .72); }
+      ctx.stroke();
+      ctx.restore();
+      this.otherScreens.push({ o, x: p[0], y: p[1], r });
+      this.hits.push({ x: p[0], y: p[1], r, o: { id: "scope:" + o.id, name: o.name, kind: "Telescope", other: o }, mag: -30 });
     }
   }
 
@@ -987,6 +1078,20 @@ class SkyView {
       const t = text("Telescope", 11.5, C.scope, true), r = { x: Math.min(this.scopeScreen[0] + 4, w - t.w - 4), y: Math.max(this.scopeScreen[1] - t.h, 2), w: t.w, h: t.h };
       placed.push(r); put(t, r.x, r.y);
     }
+    // The other telescopes: their names, and what they are on (when that fits).
+    for (const s of this.otherScreens || []) {
+      const name = text(s.o.name, 11.5, rgba(s.o.color), true), doing = s.o.doing ? text(s.o.doing, 11, rgba(s.o.color), false) : null;
+      const bw = Math.max(name.w, doing ? doing.w : 0), bh = name.h + (doing ? doing.h : 0);
+      const x = s.x + s.r * .75 + 6 + bw <= w ? s.x + s.r * .75 + 6 : s.x - s.r * .75 - 6 - bw; // right of the ring, or left if it doesn't fit
+      const y = Math.min(s.y + s.r * .5, h - bh);
+      const box = { x, y, w: bw, h: bh };
+      if (box.x < 0 || box.y < 0) continue;
+      if (placed.some(p => p.x < box.x + box.w && box.x < p.x + p.w && p.y < box.y + box.h && box.y < p.y + p.h)) continue;
+      placed.push(box);
+      ctx.save(); ctx.shadowColor = "rgba(0,0,0,.85)"; ctx.shadowBlur = 3;
+      put(name, x, y); if (doing) put(doing, x, y + name.h); // both left-aligned in the box
+      ctx.restore();
+    }
     if (this.opts.labels) {
       const sorted = this.labels.sort((a, b) => b.priority - a.priority).slice(0, 250);
       for (const l of sorted) {
@@ -1001,7 +1106,11 @@ class SkyView {
     // Hover info.
     if (this.mouse && !this.dragging) {
       const hit = this.nearest(this.mouse[0], this.mouse[1], 10);
-      if (hit && hit.o.mover) {
+      if (hit && hit.o.other) {
+        const o = hit.o.other, p = this.otherNow(o) || { alt: 0, az: 0 };
+        this.infoBox(ctx, hit.x + 14, hit.y + 10, [o.name, o.doing || o.state, `Alt ${p.alt.toFixed(1)}°  Az ${p.az.toFixed(1)}° ${compass(p.az)}`,
+          ...(o.aligned ? [] : ["Not aligned: it may point somewhere else"])]);
+      } else if (hit && hit.o.mover) {
         const m = hit.o.mover, p = moverAt(m, Date.now() + this.moverClock) || { alt: 0, az: 0 };
         this.infoBox(ctx, hit.x + 14, hit.y + 10, [m.name, (m.info ? m.info.what : m.about && m.about.model ? `Aircraft: ${m.about.model}` : hit.o.kind) + (m.kind === "satellite" && !m.lit ? " (not lit up now)" : ""),
           ...(m.about && m.about.route ? [m.about.route + (m.about.routeDoubtful ? " (?)" : "")] : []),
@@ -1116,6 +1225,11 @@ class SkyView {
       // The point among the stars at the time shown, so a slew there finds the same stars now.
       const eq = raDec(applyT(this.matrix(this.chartMs), dir));
       const hit = this.nearest(p[0], p[1], 12);
+      if (hit && hit.o.other) {
+        const o = hit.o.other, at = this.otherNow(o) || sky;
+        this.onContext && this.onContext({ other: o, alt: at.alt, az: at.az, altNow: at.alt, azNow: at.az, ra: o.raHours, dec: o.decDeg, clientX: e.clientX, clientY: e.clientY });
+        return;
+      }
       if (hit && hit.o.mover) {
         const m = hit.o.mover, at = moverAt(m, Date.now() + this.moverClock) || sky;
         this.onContext && this.onContext({ mover: m, alt: at.alt, az: at.az, altNow: at.alt, azNow: at.az, ra: eq.ra, dec: eq.dec, clientX: e.clientX, clientY: e.clientY });

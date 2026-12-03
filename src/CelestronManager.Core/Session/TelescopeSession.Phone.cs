@@ -15,6 +15,12 @@ public partial class TelescopeSession
     private PhoneServer? _phoneServer;
     private bool _phoneStarting;
     private MountStatus? _lastStatus;
+
+    /// <summary>The mount's last status (where it points, equinox of date, and whether it is aligned); null when not connected.</summary>
+    public MountStatus? LastMountStatus => _lastStatus;
+
+    /// <summary>What the telescope is following (a satellite, an aircraft, where the phone points), or null.</summary>
+    public string? FollowTargetName => _mount?.Follower is { IsRunning: true } f ? f.Target.Name : null;
     private int _selectionSeq;
     /// <summary>Where the phone synced, for hand-controller connections (AUX keeps its own list of sync points).</summary>
     private readonly List<HorizontalCoordinates> _phoneSyncs = [];
