@@ -12,7 +12,7 @@ namespace OpenGoTo.Server;
 
 /// <summary>
 /// The browser UI's own API, under <c>/r/{rig}/api/desk/</c> (next to the phone API, with the same
-/// key): the desktop window's panels as one pushed state, its buttons as commands and its settings
+/// key): the page's panels as one pushed state, its buttons as commands and its settings
 /// as properties, plus map tiles and what the sky view draws.
 /// <para>
 /// Unlike the phone API, these run the session's own commands, so GoTo near the Sun, aligning and

@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   windows:
-    name: Build and test (Windows, everything)
+    name: Build and test (Windows)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

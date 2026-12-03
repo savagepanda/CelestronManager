@@ -12,10 +12,10 @@ namespace OpenGoTo.Core.Session;
 
 /// <summary>
 /// Everything the app does, without a user interface: the telescope connection, the selected object,
-/// search, Tonight, alignment, the skyline, weather, settings, the log and the phone remote. The WPF
-/// window binds to it (through MainViewModel); the headless service runs it on its own.
+/// search, Tonight, alignment, the skyline, weather, settings, the log and the phone remote. The server runs
+/// one per telescope and serves it to the browser UI and the phone page.
 /// <para>
-/// All members are used on one thread: the synchronization context passed in (the WPF UI thread, or
+/// All members are used on one thread: the synchronization context passed in (a UI thread, or
 /// a <see cref="SessionContext"/>). Timers and mount events come back to it, so there are no locks.
 /// Questions for the user go through <see cref="IUserPrompt"/>.
 /// </para>

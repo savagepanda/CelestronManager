@@ -1,6 +1,6 @@
 "use strict";
-// The browser's Sky view, a port of the desktop app's SkyView: you stand in a field behind the
-// telescope and look at the sky. Three layers, as on the desktop:
+// The browser's Sky view: you stand in a field behind the
+// telescope and look at the sky. Three layers:
 //   back  (2D canvas) - the sky: stars, planets, Moon, deep-sky objects, grids, constellations, clouds, skyline;
 //   gl    (WebGL)     - the ground and a model of the telescope, turned to where the mount points, with its beam
 //                       (and, at a star party, the other telescopes that share their activity, beside it);

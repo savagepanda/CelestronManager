@@ -2,7 +2,7 @@ namespace OpenGoTo.Core.Session;
 
 /// <summary>
 /// A repeating timer whose ticks run on a synchronization context (the session's thread), like
-/// WPF's DispatcherTimer. A tick that is still running when the next one is due is not doubled up:
+/// a UI framework's dispatcher timer. A tick that is still running when the next one is due is not doubled up:
 /// the next tick waits for the interval after the previous one ends.
 /// </summary>
 public sealed class SessionTimer(SynchronizationContext context, TimeSpan interval, Func<Task> tick) : IDisposable

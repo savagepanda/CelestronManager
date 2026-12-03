@@ -50,8 +50,8 @@ public sealed class ServerConfig
 public static class DataFolder
 {
     /// <summary>
-    /// The default: "server" in the desktop app's folder (%APPDATA%\OpenGoTo on Windows,
-    /// ~/.config/OpenGoTo on Linux), so the two never share a settings file.
+    /// The default: "server" in the OpenGoTo settings folder (%APPDATA%\OpenGoTo on Windows,
+    /// ~/.config/OpenGoTo on Linux), where the old desktop app kept its own settings.
     /// </summary>
     public static string Default => Path.Combine(AppSettings.Folder, "server");
 

@@ -1,6 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/OpenGoTo.App/OpenGoTo.App.csproj" />
     <Project Path="src/OpenGoTo.Core/OpenGoTo.Core.csproj" />
     <Project Path="src/OpenGoTo.Server/OpenGoTo.Server.csproj" />
   </Folder>

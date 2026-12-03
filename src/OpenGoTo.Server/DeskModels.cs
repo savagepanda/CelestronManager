@@ -2,7 +2,7 @@ using OpenGoTo.Core.Phone;
 
 namespace OpenGoTo.Server;
 
-// What the browser UI (desk.html) shows: the desktop window's panels, as JSON.
+// What the browser UI (desk.html) shows: its panels, as JSON.
 
 public sealed record DeskState(
     string Name,

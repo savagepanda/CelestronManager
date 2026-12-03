@@ -52,7 +52,7 @@ public sealed class RigRegistry(ServerContext server, ILogger<RigRegistry> log) 
         }
     }
 
-    /// <summary>The first time, start from the desktop app's location, connection and skyline (if it has been used here).</summary>
+    /// <summary>The first time, start from the old Windows desktop app's location, connection and skyline (if it has been used here).</summary>
     private void ImportDesktopSettings(string folder)
     {
         foreach (var file in new[] { "settings.json", "horizon.json" })

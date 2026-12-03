@@ -1,5 +1,5 @@
 "use strict";
-// OpenGoTo in the browser: the desktop window's header, telescope panel, pages and sky,
+// OpenGoTo in the browser: the header, telescope panel, pages and sky,
 // driving one telescope on the server through its API (api/...) with the telescope's key.
 
 const $ = id => document.getElementById(id);

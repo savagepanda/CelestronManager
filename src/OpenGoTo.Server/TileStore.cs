@@ -5,7 +5,7 @@ namespace OpenGoTo.Server;
 
 /// <summary>
 /// OpenStreetMap tiles for the browser's map, kept on disk so the map still works in the field
-/// without internet once an area has been seen. Shares the desktop app's tile folder. Downloads at
+/// without internet once an area has been seen. Kept in the OpenGoTo cache folder. Downloads at
 /// most two tiles at a time and identifies the app, as the OSM tile usage policy asks.
 /// </summary>
 public sealed class TileStore

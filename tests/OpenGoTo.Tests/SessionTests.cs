@@ -2,7 +2,7 @@ using OpenGoTo.Core.Session;
 
 namespace OpenGoTo.Tests;
 
-/// <summary>The app's logic runs without WPF: on a SessionContext thread, against the simulator.</summary>
+/// <summary>The app's logic runs without a UI: on a SessionContext thread, against the simulator.</summary>
 public class SessionTests
 {
     private static AppSettings TestSettings() => new()

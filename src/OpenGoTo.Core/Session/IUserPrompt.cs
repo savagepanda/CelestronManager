@@ -9,7 +9,7 @@ public enum PromptStyle
 
 /// <summary>
 /// How the session asks the person at the screen a question or tells them something that needs
-/// attention (a message box on the desktop, a dialog in the browser).
+/// attention (a dialog in the browser).
 /// </summary>
 public interface IUserPrompt
 {

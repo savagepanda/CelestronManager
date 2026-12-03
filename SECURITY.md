@@ -10,7 +10,7 @@ You should get a reply within a week. Once a fix is released, the report will be
 
 ## What's in scope
 
-- The server and the desktop app's phone remote: the key checks on telescope pages and the admin page, the HTTPS setup, and anything reachable from the network.
+- The server and its phone remote: the key checks on telescope pages and the admin page, the HTTPS setup, and anything reachable from the network.
 - The local certificate authority the phone is asked to trust. It is limited to local network addresses and `.local` / `.lan` / `.home.arpa` names; a way around that limit is a serious bug.
 - Anything that could move a telescope without the key, or past its GoTo limits, or towards the Sun without the warning.
 

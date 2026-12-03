@@ -9,14 +9,6 @@ title OpenGoTo server
 
 set "APP=src\OpenGoTo.Server\bin\Release\net10.0\opengoto-server.exe"
 
-rem The desktop app's phone remote uses the same port (8743).
-tasklist /fi "imagename eq OpenGoTo.exe" /fo csv /nh 2>nul | "%SystemRoot%\System32\find.exe" /i "OpenGoTo.exe" >nul
-if not errorlevel 1 (
-    echo The OpenGoTo desktop app is running. Close it first: its phone remote uses the server's port.
-    pause
-    exit /b 1
-)
-
 where dotnet >nul 2>nul
 if errorlevel 1 (
     echo The .NET SDK was not found. Install the .NET 10 SDK from https://dotnet.microsoft.com/download

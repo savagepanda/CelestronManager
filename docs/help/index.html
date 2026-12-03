@@ -54,18 +54,13 @@
   <h2>Getting started</h2>
   <p class="summary">Install OpenGoTo, set where you observe from, and try everything on the built-in simulator before your first night out.</p>
 
-  <h3>Two ways to run it</h3>
-  <ul>
-    <li><b>The desktop app</b> (Windows): one window on the laptop next to the telescope.</li>
-    <li><b>The server</b> (Raspberry Pi, Linux, Mac or Windows): it runs without a screen near the telescope, and you use it from a browser on any laptop, tablet or phone on the same network. One server can drive several telescopes. See <a href="#server">Running the server</a>.</li>
-  </ul>
-  <p>Both do the same things and look almost the same, so this help covers both. Satellites and aircraft are only in the browser so far.</p>
+  <h3>How it runs</h3>
+  <p>OpenGoTo is a server (Raspberry Pi, Linux, Mac or Windows): it runs without a screen near the telescope, and you use it from a browser on any laptop, tablet or phone on the same network. One server can drive several telescopes. See <a href="#server">Running the server</a>.</p>
 
   <h3>1. Install</h3>
   <p>Download from the <a href="https://github.com/savagepanda/OpenGoTo/releases/latest">latest release</a>. Nothing else needs installing.</p>
   <ul>
-    <li><b>Desktop app:</b> unzip <code>opengoto-desktop-win-x64.zip</code> and run <code>OpenGoTo.exe</code>. The file isn't code-signed yet, so Windows may say "Windows protected your PC": choose <b>More info</b>, then <b>Run anyway</b>.</li>
-    <li><b>Server:</b> see <a href="#server">Running the server</a>.</li>
+    <li>See <a href="#server">Running the server</a>. The files aren't code-signed yet, so Windows may say "Windows protected your PC": choose <b>More info</b>, then <b>Run anyway</b>.</li>
   </ul>
 
   <h3>2. Set your location</h3>
@@ -124,7 +119,7 @@
   </ul>
   <h3>Good to know</h3>
   <ul>
-    <li>Disconnecting, or closing the app, stops the motors.</li>
+    <li>Disconnecting stops the motors.</li>
     <li>On Linux, serial ports are listed by their stable names (<code>/dev/serial/by-id/…</code>), and the user running the server must be in the <code>dialout</code> group. The service installer sets that up.</li>
     <li>With an ASCOM mount, a parked mount is unparked when you first move it. On an equatorial mount the arrow pad turns the RA and Dec axes.</li>
     <li>Several Evolutions at a star party need a shared network: see <a href="#star-party">Star parties</a>.</li>
@@ -271,13 +266,13 @@
   <p class="summary">Run the telescope from your phone while you stand at the eyepiece. The computer still talks to the telescope; the phone tells it what to do.</p>
   <h3>Pairing the phone</h3>
   <ol>
-    <li>Open the connection drop-down. In the desktop app, tick <b>Use my phone as a remote</b>. A QR code appears.</li>
-    <li>Scan it with the phone's camera. The phone must be on the same network as the computer.</li>
+    <li>Open the connection drop-down. Its <b>Phone remote</b> section shows a QR code (the server page shows it too).</li>
+    <li>Scan it with the phone's camera. The phone must be on the same network as the server.</li>
     <li>The first time, the phone warns that the connection isn't private, because OpenGoTo makes its own certificate. Tap <i>Advanced</i> (<i>Show details</i> on an iPhone) and continue to the page.</li>
     <li>Tap <b>Start</b>. An iPhone then asks for motion access, for the sky chart.</li>
   </ol>
   <figure class="still"><img src="img/phone-pairing.webp" width="1120" height="630" loading="lazy" alt="The connection drop-down with the phone remote's QR code"></figure>
-  <p class="muted">If the page doesn't load at all, allow OpenGoTo through Windows Firewall for that network. If the computer moves to another network, press <b>Refresh</b> under the QR code. To skip the warning, you can install the certificate on the phone: it only vouches for addresses on your local network.</p>
+  <p class="muted">If the page doesn't load at all, open TCP port 8743 in the server's firewall. If the server is on more than one network, pick the address the phone can reach under the QR code. To skip the warning, you can install <a href="/ca.cer">the server's certificate</a> on the phone: it only vouches for addresses on your local network.</p>
   <h3>The tabs</h3>
   <ul>
     <li><b>Scope</b>: the selected object with <b>GoTo</b>, <b>Align</b> and <b>Chart</b>; the hold-to-move arrow pad and speed; tracking; where the telescope points; and Connect / Disconnect.</li>
@@ -396,8 +391,7 @@
   <ul>
     <li><b>Never look at the Sun without a proper full-aperture solar filter.</b> GoTo to the Sun asks you to confirm one is fitted, and GoTo to anything within 20° of the Sun in daytime asks first.</li>
     <li>With <b>Stop the arrow buttons, tracking and following at the GoTo altitudes</b> on (the default), the telescope doesn't track something down into the ground or up into the mount. Over WiFi/AUX, tracking, following and (once aligned) the arrow buttons stop at the limits. With a hand controller or an ASCOM driver, which track on their own, OpenGoTo turns tracking off as soon as the telescope is past a limit. GoTo always keeps to the limits.</li>
-    <li><b>Esc</b> or <b>STOP</b> stops everything. Disconnecting or closing the app stops the motors.</li>
-    <li>In the desktop app, night mode doesn't reach Windows' own message boxes, which still appear in normal colours.</li>
+    <li><b>Esc</b> or <b>STOP</b> stops everything. Disconnecting stops the motors.</li>
   </ul>
 </article>
 
@@ -415,7 +409,7 @@
     <dt>GoTo says the object is too low or too high</dt>
     <dd>It's outside the GoTo altitude limits in Settings. Wait for it to rise, or change the limits if your setup allows.</dd>
     <dt>The phone page won't open</dt>
-    <dd>The phone must be on the same network as the computer. On Windows, allow OpenGoTo through the firewall for that network. If the computer changed networks, press <b>Refresh</b> under the QR code.</dd>
+    <dd>The phone must be on the same network as the server, and TCP port 8743 must be open in the server's firewall. If the server is on more than one network, pick the address the phone can reach under the QR code.</dd>
     <dt>The phone's chart doesn't match the sky</dt>
     <dd>The phone's compass is off. Drag the chart sideways to line it up, or tap <i>Chart off?</i> (see <a href="#phone-align">Aligning with your phone</a>).</dd>
     <dt>The map or weather is empty</dt>

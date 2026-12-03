@@ -1,4 +1,4 @@
-/* OpenGoTo browser UI: the desktop window's layout, dark by default, red at night. */
+/* OpenGoTo browser UI: one window's layout, dark by default, red at night. */
 :root {
   --bg: #0b1017; --panel: #121923; --panel2: #18212d; --line: #263243; --line2: #33435a;
   --text: #dbe3ee; --dim: #8796aa; --faint: #5d6b80; --accent: #3d82f6; --accent2: #2f6bd1;
@@ -162,7 +162,7 @@ ul.log li.err { color: #ff8a80; }
 #toast { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: #1d2836; border: 1px solid var(--line2); border-radius: 8px; padding: 8px 14px; z-index: 45; max-width: 70vw; box-shadow: 0 4px 20px #0009; }
 #toast.err { border-color: var(--bad); }
 
-/* Night mode: everything as shades of dim red, like the desktop app's night filter. */
+/* Night mode: everything as shades of dim red, to protect dark adaptation. */
 html.night body { filter: grayscale(1) brightness(.62) contrast(1.1); }
 html.night::after { content: ""; position: fixed; inset: 0; background: #ff1a00; mix-blend-mode: multiply; pointer-events: none; z-index: 1000; }
 html.night { background: #000; }

@@ -4,7 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/savagepanda/OpenGoTo?include_prereleases)](https://github.com/savagepanda/OpenGoTo/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-Free, open-source GoTo control for pointing a telescope at objects in the night sky: a **Celestron Evolution** (and other NexStar / AUX-bus Celestron mounts), or any mount with an **ASCOM** or **Alpaca** driver (Meade, Sky-Watcher, iOptron and others). Use it from a Windows desktop app, from a browser, or from your phone at the eyepiece.
+Free, open-source GoTo control for pointing a telescope at objects in the night sky: a **Celestron Evolution** (and other NexStar / AUX-bus Celestron mounts), or any mount with an **ASCOM** or **Alpaca** driver (Meade, Sky-Watcher, iOptron and others). Run the server next to the telescope (a Raspberry Pi works) and use it from a browser on any computer or tablet, or from your phone at the eyepiece.
 
 **[Project page](https://savagepanda.github.io/OpenGoTo/) · [Help](https://savagepanda.github.io/OpenGoTo/help/) · [Download](#download)**
 
@@ -21,13 +21,12 @@ Get the files from the **[latest release](https://github.com/savagepanda/OpenGoT
 
 | For | File | Then |
 |---|---|---|
-| Windows desktop app | `opengoto-desktop-win-x64.zip` | Unzip and run `OpenGoTo.exe`. |
 | Raspberry Pi 4/5 (64-bit OS) | `opengoto-server-linux-arm64.tar.gz` | Unpack, then `sudo ./install.sh` ([details](#installing-on-linux-or-a-raspberry-pi)). |
 | Linux PC | `opengoto-server-linux-x64.tar.gz` | Same as the Pi. |
 | Mac (Apple silicon) | `opengoto-server-osx-arm64.tar.gz` | Unpack and run `./opengoto-server` ([details](#windows-and-macos)). |
 | Windows server | `opengoto-server-win-x64.zip` | Run `opengoto-server.exe`, or install it as a service ([details](#windows-and-macos)). |
 
-The downloads aren't code-signed yet, so Windows SmartScreen ("Windows protected your PC" → **More info** → **Run anyway**) and macOS Gatekeeper warn the first time. To build from source instead, see [Running the desktop app](#running-the-desktop-app) and [Building it](#building-it).
+The downloads aren't code-signed yet, so Windows SmartScreen ("Windows protected your PC" → **More info** → **Run anyway**) and macOS Gatekeeper warn the first time. To build from source instead, see [Running from source](#running-from-source) and [Building it](#building-it).
 
 <table>
   <tr>
@@ -48,12 +47,9 @@ The downloads aren't code-signed yet, so Windows SmartScreen ("Windows protected
 
 ## What it does
 
-It comes in two forms that do the same things:
+OpenGoTo is a server for Windows, **Linux (including a Raspberry Pi)** and **macOS**. It runs without a screen, next to the telescope, and you use it from a browser on any computer, tablet or phone on the same network. One server can drive several telescopes, each with its own page and key, for example at a star party. See [The server](#the-server-linux-raspberry-pi-macos-and-the-browser).
 
-- **The desktop app** for Windows (below).
-- **The server** for Windows, **Linux (including a Raspberry Pi)** and **macOS**. It runs without a screen, next to the telescope, and you use it from a browser on any computer, tablet or phone on the same network. One server can drive several telescopes, each with its own page and key, for example at a star party. See [The server](#the-server-linux-raspberry-pi-macos-and-the-browser).
-
-The window is the Sky view, always visible. A header bar holds the connection (its drop-down has the telescope connection and the phone remote), search, **Tonight**, **Alignment**, a **View** menu (what the sky shows, following the telescope, reset zoom), the time slider, **Night** mode and a ☰ menu for **Weather**, **Settings** and **Log**. Those pages open in a panel on the right, beside the sky (drag its edge to resize; open the same page again or press ✕ to close). The telescope panel on the left (position, tracking, alignment, the slew pad) folds away with its chevron. Picking an object in search, Tonight or Alignment turns the sky to it, and its details, GoTo and Align appear in a card at the top right of the sky.
+The page is the Sky view, always visible. A header bar holds the connection (its drop-down has the telescope connection and the phone remote), search, **Tonight**, **Alignment**, a **View** menu (what the sky shows, following the telescope, reset zoom), the time slider, **Night** mode and a ☰ menu for **Weather**, **Settings** and **Log**. Those pages open in a panel on the right, beside the sky (drag its edge to resize; open the same page again or press ✕ to close). The telescope panel on the left (position, tracking, alignment, the slew pad) folds away with its chevron. Picking an object in search, Tonight or Alignment turns the sky to it, and its details, GoTo and Align appear in a card at the top right of the sky.
 
 - **Search**: search about 13,700 objects: all Messier, NGC and IC objects, about 285 bright stars, the planets and the Moon. Search by name or designation (`M 31`, `NGC 7000`, `Vega`, `Ring Nebula`, `Saturn`).
 - **Tonight**: lists what is above your altitude limit right now, with magnitude, direction, rising or setting, when each object is highest, and how long it stays up. With **What my sky shows** (on by default) it lists what your telescope should show under your sky, easiest first, each rated **Easy**, **Good** or **Challenging**: the light pollution where you are (from the World Atlas of Artificial Night Sky Brightness, built in), the Moon and twilight at each object's place in the sky, the air it is seen through, its surface brightness and your telescope's aperture. Set your own sky as a Bortle class or Sky Quality Meter reading in Settings, or measure it with the phone's star count.
@@ -64,36 +60,34 @@ The window is the Sky view, always visible. A header bar holds the connection (i
 - **Manual slew**: hold the arrow buttons or arrow keys, with speeds 1–9. **Esc stops everything.**
 - **Alignment**: bright alignment stars currently well placed, the objects you aligned on (with how far the model misses each), the model's numbers (azimuth zero, altitude index, tripod tilt and its direction, azimuth motor direction, RMS error), and **Fine-tune pointing** to nudge the alignment by hand.
 - **Phone remote**: run the telescope from your phone while you stand at the eyepiece. Its tabs mirror the laptop: **Scope** (the selected object with GoTo and Align, a hold-to-move arrow pad, tracking, where the telescope points, and connect/disconnect), **Find**, **Tonight**, **Align**, **Weather**, **Settings** and **Log**. On Align, point the phone at the sky to see which star is which; it picks alignment stars and aligns the telescope when you have one centred. On Find, **Point** labels what the phone points at; **GoTo here** sends the telescope to the middle of the screen even when nothing is catalogued there (a boat, a hilltop, down to 10° below the horizon), and holding it makes the telescope follow wherever you keep pointing, smoothly on an Evolution / AUX connection and by repeated GoTos with a hand controller. Settings can set the observing location from the phone's GPS, and its **Count stars** test measures how dark your sky is: you pick which of a series of charts of a star field high up matches what you see, and the faintest stars you see give the sky's brightness and Bortle class.
-- **Skyline**: sweep the phone's camera along the treetops and roofs around you to record what blocks your view. The Sky view draws them as a silhouette (in the browser UI, **View → Skyline** turns it off), Tonight and the alignment stars leave out what is behind them, and GoTo asks before slewing there. Each observing location keeps its own skyline.
-- **Satellites and aircraft** (in the browser UI, so far): the passes of the ISS and about 160 other bright satellites over the next 24 hours, from [CelesTrak](https://celestrak.org) orbits (no location is sent), with when each is lit up against a dark sky. With aircraft turned on, the aircraft around you come from [adsb.lol](https://adsb.lol) (your location is sent, rounded to about 1 km) or from your own ADS-B receiver (dump1090, readsb or tar1090). For each one the app works out how fast the telescope would have to turn, and says whether it can follow it now, which ones are too close and fast, and which are too low or behind your skyline. The Sky view draws them where they are, as satellite and plane symbols coloured by that (green can follow, red too fast), with where they go next. Picking one shows it in the card at the top right: what it is (a space station, a spent rocket stage...), when it was launched and how high it orbits, its next pass, and **Follow**. An aircraft's card gives its model, airline and flight, and where it flies from and to, looked up at [adsbdb.com](https://www.adsbdb.com) (only its address and callsign are sent; turn it off in Settings). Routes go by callsign, which airlines reuse, so one the aircraft is well off is marked as possibly out of date. **Follow** points the telescope where the target will be, waits for it if needed, then turns with it; the arrow buttons move the aim if it isn't centred. Following needs the Evolution's WiFi or the AUX port, and a star alignment.
-- **Night mode**: the whole window turns dim red to protect your dark adaptation.
+- **Skyline**: sweep the phone's camera along the treetops and roofs around you to record what blocks your view. The Sky view draws them as a silhouette (**View → Skyline** turns it off), Tonight and the alignment stars leave out what is behind them, and GoTo asks before slewing there. Each observing location keeps its own skyline.
+- **Satellites and aircraft**: the passes of the ISS and about 160 other bright satellites over the next 24 hours, from [CelesTrak](https://celestrak.org) orbits (no location is sent), with when each is lit up against a dark sky. With aircraft turned on, the aircraft around you come from [adsb.lol](https://adsb.lol) (your location is sent, rounded to about 1 km) or from your own ADS-B receiver (dump1090, readsb or tar1090). For each one the app works out how fast the telescope would have to turn, and says whether it can follow it now, which ones are too close and fast, and which are too low or behind your skyline. The Sky view draws them where they are, as satellite and plane symbols coloured by that (green can follow, red too fast), with where they go next. Picking one shows it in the card at the top right: what it is (a space station, a spent rocket stage...), when it was launched and how high it orbits, its next pass, and **Follow**. An aircraft's card gives its model, airline and flight, and where it flies from and to, looked up at [adsbdb.com](https://www.adsbdb.com) (only its address and callsign are sent; turn it off in Settings). Routes go by callsign, which airlines reuse, so one the aircraft is well off is marked as possibly out of date. **Follow** points the telescope where the target will be, waits for it if needed, then turns with it; the arrow buttons move the aim if it isn't centred. Following needs the Evolution's WiFi or the AUX port, and a star alignment.
+- **Night mode**: the whole page turns dim red to protect your dark adaptation.
 - **Simulators**: built-in simulated mounts (an Evolution, a hand controller and an ASCOM equatorial mount), so you can try everything indoors.
 
-## Running the desktop app
+## Running from source
 
-Requires the .NET 10 SDK on Windows.
+Requires the .NET 10 SDK.
 
-Double-click **Launch OpenGoTo.bat** in the project folder. It builds the app if anything has changed, then starts it. Close the app before launching it again so the new build can replace it.
+On Windows, double-click **Launch OpenGoTo Server.bat** in the project folder. It stops [the server](#the-server-linux-raspberry-pi-macos-and-the-browser) if it is already running, builds it and runs it in its window, which shows the server page's address with the admin key, and opens the server page in the browser; close the window to stop it.
 
-To run [the server](#the-server-linux-raspberry-pi-macos-and-the-browser) from the source on Windows instead, double-click **Launch OpenGoTo Server.bat**. It stops the server if it is already running, builds it and runs it in its window, which shows the server page's address with the admin key, and opens the server page in the browser; close the window to stop it. The desktop app and the server can't run at the same time, because their phone remotes use the same port.
-
-Or from a terminal:
+Or from a terminal, on any platform:
 
 ```powershell
-dotnet run --project src/OpenGoTo.App
+dotnet run --project src/OpenGoTo.Server
 ```
 
 ```powershell
 dotnet test
 ```
 
-On first start, open **Settings**, enter your latitude and longitude (longitude is **east-positive**, so the Americas are negative), and press **Save**. The time comes from the PC clock and time zone.
+On first start, open **Settings**, enter your latitude and longitude (longitude is **east-positive**, so the Americas are negative), and press **Save**. The time comes from the server computer's clock and time zone.
 
 ## The server: Linux, Raspberry Pi, macOS and the browser
 
-The server (`opengoto-server`) runs the same code as the desktop app without a window. It drives the telescope and serves:
+The server (`opengoto-server`) runs without a window. It drives the telescope and serves:
 
-- **The browser UI** at `/r/<telescope>/`: the desktop window in a browser, with the 3D Sky view, map, telescope panel, slew pad (arrow keys and Esc too), Tonight, Alignment with fine-tuning, Weather, Settings and Log. Questions the desktop asks in a message box (GoTo to the Sun, aligning, clearing the skyline) appear as a dialog in the browser; one nobody answers within two minutes counts as *No*.
+- **The browser UI** at `/r/<telescope>/`: the full interface, with the 3D Sky view, map, telescope panel, slew pad (arrow keys and Esc too), Tonight, Alignment with fine-tuning, Weather, Settings and Log. Questions (GoTo to the Sun, aligning, clearing the skyline) appear as a dialog in the browser; one nobody answers within two minutes counts as *No*.
 - **The phone remote** at `/r/<telescope>/phone`, with the star chart, skyline tracing and GPS location described below. Phones that open the browser UI's address are sent there.
 - **The server page** at `/` (needs the admin key), where telescopes are added and removed and each one's link and QR code are shown.
 
@@ -132,7 +126,7 @@ Or run it in a terminal: `./opengoto-server --data ~/opengoto`. The server print
 
 ### Using it
 
-1. Open the server page from the address the server printed (it ends in `#admin=...`). The first telescope, **main**, already exists. The first time, it takes its location, connection and skyline from the desktop app's settings if this computer has them.
+1. Open the server page from the address the server printed (it ends in `#admin=...`). The first telescope, **main**, already exists. The first time, it takes its location, connection and skyline from the old Windows desktop app's settings if this computer has them.
 2. Open the telescope's link, or scan its QR code with a phone. The page remembers the key.
 3. Set the location in Settings (or from the phone's GPS), connect and go.
 
@@ -141,10 +135,10 @@ Notes:
 - Every telescope has its own key, which is in its link and QR code. Anyone with the link can move that telescope, and only that one; the admin key is needed to add or remove telescopes. Removing one moves its folder to `deleted/` in the data folder.
 - Phones and other computers use HTTPS on port 8743. The server makes its own certificate, so browsers warn about it the first time: continue to the page, or install the server's certificate from `/ca.cer`. Port 8744 serves plain HTTP to the server computer itself.
 - `server.json` in the data folder holds the ports, the admin key, and `HttpOnAllInterfaces`: set it to `true` to serve plain HTTP to other computers too. That avoids the certificate warning, but the keys then cross the network unencrypted, and phones need HTTPS for the compass, camera and GPS anyway.
-- The data folder is `--data <folder>`, or `$OPENGOTO_DATA`, or by default `server` in the desktop app's folder (`%AppData%\OpenGoTo` on Windows, `~/.config/OpenGoTo` on Linux). Each telescope has its own folder under `rigs/` with its `settings.json` and `horizon.json`.
+- The data folder is `--data <folder>`, or `$OPENGOTO_DATA`, or by default `%AppData%\OpenGoTo\server` on Windows and `~/.config/OpenGoTo/server` on Linux. Each telescope has its own folder under `rigs/` with its `settings.json` and `horizon.json`.
 - **Serial ports on Linux** are listed by their stable names (`/dev/serial/by-id/...`, which survive replugging) and as `/dev/ttyUSB0`, `/dev/ttyACM0` and so on. The user running the server must be in the `dialout` group (the service already is).
 - **ASCOM drivers** are Windows programs, so that connection is only offered on Windows. **ASCOM Alpaca** works everywhere.
-- Map tiles are kept by the server (in the same folder as the desktop app's), so the map works in the field once an area has been seen.
+- Map tiles are kept by the server, so the map works in the field once an area has been seen.
 
 ### Several telescopes (a star party)
 
@@ -193,9 +187,9 @@ Aligning again near an existing point (within 3°) replaces that point.
 
 ### Using your phone as a remote
 
-The phone remote lets you do everything from the telescope instead of walking back to the laptop. The laptop still talks to the telescope; the phone tells it what to do.
+The phone remote lets you do everything from the telescope instead of walking back to the laptop. The server still talks to the telescope; the phone tells it what to do.
 
-1. Open the connection drop-down (the status button at the left of the header) and tick **Use my phone as a remote**. A QR code appears.
+1. Open the connection drop-down (the status button at the left of the header). Its **Phone remote** section shows a QR code; the server page shows the same one for each telescope.
 2. Scan it with the phone (see step 2 below for the certificate warning) and tap **Start**.
 
 The tabs along the bottom of the phone:
@@ -214,8 +208,8 @@ The phone never makes the laptop ask a question, since nobody may be at the lapt
 
 The Align tab lets you align from the eyepiece. Your phone shows the sky where you point it, so you can tell which star is which, and the laptop does the syncing.
 
-1. Open the connection drop-down (the status button at the left of the header) and tick **Use my phone as a remote**. A QR code appears.
-2. Scan it with the phone's camera. The phone must be on the same network as the PC. The first time, the phone warns that the connection is not private, because the app makes its own certificate: tap *Advanced* (*Show details* on iPhone) and continue to the page. If the page does not load at all, allow OpenGoTo through Windows Firewall for that network.
+1. Open the connection drop-down (the status button at the left of the header). Its **Phone remote** section shows a QR code.
+2. Scan it with the phone's camera. The phone must be on the same network as the server. The first time, the phone warns that the connection is not private, because the server makes its own certificate: tap *Advanced* (*Show details* on iPhone) and continue to the page, or install the server's certificate from `/ca.cer`. If the page does not load at all, open TCP port 8743 in the server's firewall (the Windows service installer does this for private networks).
 3. Tap **Start** (an iPhone then asks for motion access) and open the **Align** tab. Hold the phone up: the chart follows it. The assistant suggests a bright star that is easy to recognise. Turn until its ring is in the middle of the screen, then look past the phone to find it.
 4. Tap **I can see it**. Move the telescope with the phone's arrows until the star is centred in the eyepiece, then tap **It's centred: align**.
 5. Add a 2nd and 3rd star if you like. The assistant suggests stars far apart in azimuth, and once the telescope is aligned on one star it offers **GoTo** for the next.
@@ -223,13 +217,13 @@ The Align tab lets you align from the eyepiece. Your phone shows the sky where y
 Notes:
 
 - The phone's compass is often 10–20° off, more near the metal mount, and it points to magnetic north. Drag the chart sideways to line it up with the real sky, or aim the middle of the screen at the suggested star and tap *Chart off?* to correct it. The correction is remembered.
-- The arrows are hold-to-move. If the phone stops talking to the PC while you hold one (screen locks, WiFi drops), the PC stops that axis within a second. **STOP** on the phone stops everything.
-- GoTo from the phone keeps to the Settings altitude limits, and refuses the Sun and anything near it in daylight. Use the PC for those.
-- The page needs the pairing key in the QR code, so other people on the same network cannot move the telescope. The page is served over HTTPS on port 8743. Port 8744 serves it to this PC only (**Open on this PC**), where you drag to look around.
-- In Evolution Direct Connect, the phone joins the telescope's `CELESTRON-xx` WiFi too. Whether the telescope's WiFi lets the phone reach the PC has not been tested; a home network or the PC's mobile hotspot also works.
+- The arrows are hold-to-move. If the phone stops talking to the server while you hold one (screen locks, WiFi drops), the server stops that axis within a second. **STOP** on the phone stops everything.
+- GoTo from the phone keeps to the Settings altitude limits, and refuses the Sun and anything near it in daylight. Use the browser UI for those.
+- The page needs the pairing key in the QR code, so other people on the same network cannot move the telescope. The page is served over HTTPS on port 8743.
+- In Evolution Direct Connect, the phone joins the telescope's `CELESTRON-xx` WiFi too. Whether the telescope's WiFi lets the phone reach the server has not been tested; a home network or a travel router also works.
 - With a hand controller connection, the assistant syncs the hand controller, which refines its own alignment.
-- The certificates are kept in `%AppData%\OpenGoTo`. If the PC joins another network, press **Refresh** under the QR code.
-- If you install the app's certificate on the phone (to skip the warning), it can only vouch for local network addresses (`192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, Tailscale's `100.64–127.x.x`) and names ending in `.local`, `.lan` or `.home.arpa`, never for a site on the internet, even if someone copied it off your PC. Versions before December 2026 made one without that limit: when you update, the phone asks you to accept the new one once, and you can remove the old *Celestron Manager local certificate* from the phone's settings.
+- The certificates are kept in the server's data folder. If the server is on more than one network, pick the address the phone can reach under the QR code.
+- If you install the app's certificate on the phone (to skip the warning), it can only vouch for local network addresses (`192.168.x.x`, `10.x.x.x`, `172.16–31.x.x`, Tailscale's `100.64–127.x.x`) and names ending in `.local`, `.lan` or `.home.arpa`, never for a site on the internet, even if someone copied it off your server. Versions before December 2026 made one without that limit: when you update, the phone asks you to accept the new one once, and you can remove the old *Celestron Manager local certificate* from the phone's settings.
 
 ### Tracing your skyline
 
@@ -242,21 +236,21 @@ Trees and roofs hide part of the sky. Trace them once per observing location and
 
 It is easiest in daylight or twilight, when the skyline stands out. The compass error matters here too: before or after tracing, drag the picture sideways until the Sun or Moon marker sits on the real one, or aim the middle of the screen at it and tap *Compass off?*. The trace moves with the correction. If the traced line slides off the skyline as you turn, change **Picture width** to match your phone's camera.
 
-The skyline is kept per location (within 300 m) in `%AppData%\OpenGoTo\horizon.json`. Directions you did not trace count as a clear horizon. Settings shows how much is traced and has **Clear skyline**.
+The skyline is kept per location (within 300 m) in the telescope's `horizon.json` in the server's data folder. Directions you did not trace count as a clear horizon. Settings shows how much is traced and has **Clear skyline**.
 
 ## Safety
 
 - GoTo refuses targets below the **Lowest GoTo altitude** setting (default 5°) or above the **Highest GoTo altitude** setting (default 85°). The upper limit keeps a diagonal or camera from hitting the mount near overhead. It does not stop an object that is already being tracked from rising past it, and the arrow buttons are not limited.
 - Following a satellite or aircraft asks first if its path comes within 20° of the Sun. The fastest the mount is asked to turn while following is set in Settings (default 3°/s).
 - GoTo to the **Sun** asks you to confirm that a full-aperture solar filter is fitted. GoTo to anything within 20° of the Sun in daytime also asks first. **Never look at the Sun without a proper solar filter.**
-- Disconnecting or closing the app stops the motors.
-- Night mode does not affect Windows' own message boxes, which still appear in normal colours. (In the browser, questions use the page's own dialog, which is red at night.)
+- Disconnecting stops the motors.
+- Questions use the page's own dialog, which is red at night.
 
 ## Status: what has been verified
 
 - Astronomy code is checked against worked examples in Meeus, *Astronomical Algorithms*: sidereal time, precession, alt-az conversion, and Sun / Moon / Venus positions.
 - Both protocols are exercised end-to-end against the built-in simulators. That covers connect, sync on 3 stars with a tilted, offset mount, GoTo, tracking, manual slewing, and stop.
-- The server runs its telescopes headless (the same code as the desktop app) and is tested over its API: the event stream, the key checks, and questions answered in the browser. Its Linux x64 build has been run on Ubuntu (WSL) against the simulators, with the browser UI. The Raspberry Pi (linux-arm64) and macOS builds compile but have not been run on that hardware yet.
+- The server runs its telescopes headless and is tested over its API: the event stream, the key checks, and questions answered in the browser. Its Linux x64 build has been run on Ubuntu (WSL) against the simulators, with the browser UI. The Raspberry Pi (linux-arm64) and macOS builds compile but have not been run on that hardware yet.
 - Satellite positions (SGP4) match the reference implementation (python-sgp4) to 0.1 m, and look angles and pass times match Skyfield to 0.005° and 1 s. Following has been run on the simulator against real satellites and a real airliner from the adsb.lol feed; turning faster than about 2°/s has not been tried on a real mount.
 - **Not yet tested on a real telescope.** The AUX command codes, the 24-bit position format, and the guide-rate units (1/1024 arcsec/s) follow the INDI `celestronaux` driver. On the first night, try a GoTo at low speed with a hand near the power switch. If the arrow buttons move the wrong way, use the *Reverse* options in Settings.
 
@@ -281,7 +275,6 @@ src/OpenGoTo.Core     Astronomy, catalogue, mount protocols, simulators, the app
   Data/constellations.txt     Generated constellation figures and names (embedded resource)
   Data/skyglow.bin            Generated light-pollution map (embedded resource; CC BY-NC 4.0)
   Data/starfield.txt          Generated star list to magnitude 6.5 for the star-count charts (embedded resource)
-src/OpenGoTo.App      WPF UI (MVVM, Fluent dark theme, night-vision shader) on top of TelescopeSession
 src/OpenGoTo.Server   The server: telescopes (rigs), the browser UI's API (DeskApi), sharing between telescopes (StarParty), map tiles
   Pages/                      server.html, desk.html/.css/.js, sky.js (sky view), map.js (embedded)
 deploy/                       systemd unit and install scripts (Linux), Windows service installer
@@ -355,10 +348,6 @@ curl.exe -g -L -o data/raw/bsc_full/bsc5_full.tsv "https://vizier.cfa.harvard.ed
 python -I tools/build_starfield.py
 ```
 
-### Developer aid
-
-`OpenGoTo.exe --screenshot out.png [--tab N] [--select M42] [--sim] [--night]` renders the window to a PNG and exits. In this mode settings are never saved.
-
 ## Data credits
 
 - Deep-sky objects: [OpenNGC](https://github.com/mattiaverga/OpenNGC) by Mattia Verga, CC-BY-SA-4.0.
@@ -376,7 +365,7 @@ Full licences and attributions are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTIC
 
 The project was called Celestron Manager until December 2026. Updating keeps everything:
 
-- **Desktop app and server on Windows, Linux or macOS:** the first time OpenGoTo starts, it moves the old `CelestronManager` settings folder (`%AppData%` / `~/.config`) and cache folder (`%LocalAppData%` / `~/.local/share`) to `OpenGoTo`. Close the old version first. If an `OpenGoTo` folder with older settings is already there, it is renamed to `OpenGoTo.old-<date>` rather than deleted.
+- **Server on Windows, Linux or macOS:** the first time OpenGoTo starts, it moves the old `CelestronManager` settings folder (`%AppData%` / `~/.config`) and cache folder (`%LocalAppData%` / `~/.local/share`) to `OpenGoTo`. Close the old version first. If an `OpenGoTo` folder with older settings is already there, it is renamed to `OpenGoTo.old-<date>` rather than deleted.
 - **Linux service:** `sudo ./install.sh` from the new download removes the old `celestron-manager` service and moves `/var/lib/celestron-manager` to `/var/lib/opengoto`.
 - **Windows service:** `install-service.ps1` removes the old *Celestron Manager* service and firewall rule and moves `%ProgramData%\CelestronManager` to `%ProgramData%\OpenGoTo`.
 - `$CELESTRON_MANAGER_DATA` still works; the new name is `$OPENGOTO_DATA`.

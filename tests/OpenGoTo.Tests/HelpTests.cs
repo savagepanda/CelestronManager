@@ -88,13 +88,8 @@ public partial class HelpTests
         Assert.NotEmpty(map);
         wanted.AddRange(QuotedValue().Matches(map).Select(m => ("desk.js", m.Groups[1].Value)));
         wanted.Add(("desk.js", DeskHelpDefault().Match(desk).Groups[1].Value));
-        // The desktop app's Help menu item.
-        string window = Read("src", "OpenGoTo.App", "MainWindow.xaml.cs");
-        string handler = window[window.IndexOf("void Help_Click", StringComparison.Ordinal)..];
-        handler = handler[..handler.IndexOf("\n    }", StringComparison.Ordinal)];
-        wanted.AddRange(QuotedArticle().Matches(handler).Select(m => ("MainWindow.xaml.cs", m.Groups[1].Value)));
 
-        Assert.Contains(wanted, w => w.From == "MainWindow.xaml.cs");
+        Assert.Contains(wanted, w => w.From == "desk.js");
         foreach (var (from, id) in wanted)
             Assert.True(ids.Contains(id), $"{from} opens the help at #{id}, which isn't an article.");
     }
@@ -122,8 +117,4 @@ public partial class HelpTests
 
     [GeneratedRegex(@":\s*""([\w-]+)""")]
     private static partial Regex QuotedValue();
-
-    /// <summary>The articles in the desktop app's handler: <c>? "tonight"</c> and the default <c>: "getting-started"</c>.</summary>
-    [GeneratedRegex(@"(?<=[?:] )""([\w-]+)""")]
-    private static partial Regex QuotedArticle();
 }

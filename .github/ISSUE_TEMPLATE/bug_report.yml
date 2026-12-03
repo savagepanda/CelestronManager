@@ -36,7 +36,6 @@ body:
       label: Which part?
       multiple: true
       options:
-        - Desktop app (Windows)
         - Server, browser UI
         - Phone remote
         - Server install (Linux / Pi / macOS / Windows service)

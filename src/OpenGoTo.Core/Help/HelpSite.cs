@@ -7,7 +7,7 @@ namespace OpenGoTo.Core.Help;
 
 /// <summary>
 /// The user help (docs/help in the repository), embedded in this assembly so it works in the field
-/// without internet: the server and the desktop app's phone remote serve it at /help/. The same files
+/// without internet: the server serves it at /help/. The same files
 /// are the help on the project site (<see cref="OnlineUrl"/>).
 /// </summary>
 public static class HelpSite

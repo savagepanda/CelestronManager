@@ -6,7 +6,7 @@
 <title>OpenGoTo: point your telescope from a laptop, a browser or your phone</title>
 <meta name="description" content="Free, open-source GoTo telescope control for Celestron Evolution and NexStar mounts, and any ASCOM or Alpaca mount. A 3D planetarium, a phone remote, satellite and aircraft tracking, and a server for the Raspberry Pi.">
 <meta property="og:title" content="OpenGoTo">
-<meta property="og:description" content="Free, open-source GoTo telescope control: desktop, browser and phone.">
+<meta property="og:description" content="Free, open-source GoTo telescope control: browser and phone.">
 <meta property="og:image" content="https://savagepanda.github.io/OpenGoTo/screenshots/social-preview.jpg">
 <style>
   :root {
@@ -106,7 +106,7 @@
 
   <section id="features">
     <h2>What it does</h2>
-    <p class="sub">The desktop app and the server do the same things, with the same code underneath. The server runs headless next to the telescope (a Raspberry Pi works), and any browser on the network gets the full interface.</p>
+    <p class="sub">The server runs headless next to the telescope (a Raspberry Pi works), and any browser on the network gets the full interface.</p>
     <div class="grid">
       <div class="card"><h3>3D planetarium</h3><p>Stand in a field behind a model of your telescope, which turns as the mount does. You get stars, planets, Messier and NGC objects, constellations, a time slider and the forecast clouds.</p></div>
       <div class="card"><h3>GoTo and alignment</h3><p>Search about 13,700 objects, slew, and sync on stars. The alignment model works out tripod tilt and index errors, and you can fine-tune it by hand.</p></div>
@@ -166,8 +166,7 @@
     <p class="sub">Every file is self-contained: nothing else needs installing. The downloads aren't code-signed yet, so Windows SmartScreen and macOS warn the first time you run them.</p>
     <table>
       <tr><th>For</th><th>File</th><th>Then</th></tr>
-      <tr><td>Windows desktop app</td><td><a href="https://github.com/savagepanda/OpenGoTo/releases/latest/download/opengoto-desktop-win-x64.zip">opengoto-desktop-win-x64.zip</a></td><td>Unzip and run <code>OpenGoTo.exe</code>.</td></tr>
-      <tr><td>Raspberry Pi 4/5 (64-bit OS)</td><td><a href="https://github.com/savagepanda/OpenGoTo/releases/latest/download/opengoto-server-linux-arm64.tar.gz">opengoto-server-linux-arm64.tar.gz</a></td><td rowspan="2">Unpack, then <code>sudo ./install.sh</code> to install it as a service. It prints the address to open.</td></tr>
+            <tr><td>Raspberry Pi 4/5 (64-bit OS)</td><td><a href="https://github.com/savagepanda/OpenGoTo/releases/latest/download/opengoto-server-linux-arm64.tar.gz">opengoto-server-linux-arm64.tar.gz</a></td><td rowspan="2">Unpack, then <code>sudo ./install.sh</code> to install it as a service. It prints the address to open.</td></tr>
       <tr><td>Linux PC</td><td><a href="https://github.com/savagepanda/OpenGoTo/releases/latest/download/opengoto-server-linux-x64.tar.gz">opengoto-server-linux-x64.tar.gz</a></td></tr>
       <tr><td>Mac (Apple silicon)</td><td><a href="https://github.com/savagepanda/OpenGoTo/releases/latest/download/opengoto-server-osx-arm64.tar.gz">opengoto-server-osx-arm64.tar.gz</a></td><td>Unpack and run <code>./opengoto-server</code>, then open the address it prints.</td></tr>
       <tr><td>Windows server</td><td><a href="https://github.com/savagepanda/OpenGoTo/releases/latest/download/opengoto-server-win-x64.zip">opengoto-server-win-x64.zip</a></td><td>Run <code>opengoto-server.exe</code>, or <code>install-service.ps1</code> as administrator.</td></tr>
