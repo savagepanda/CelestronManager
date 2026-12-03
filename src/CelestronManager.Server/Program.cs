@@ -9,11 +9,13 @@ using QRCoder;
 // Celestron Manager's headless service: every telescope ("rig") it drives gets a page at /r/<id>/ for
 // browsers and phones. The server page at / (with the admin key) adds and removes telescopes.
 //
-//   celestron-manager-server [--data <folder>]
+//   celestron-manager-server [--data <folder>] [--open-browser]
 //
 // Settings, skylines and certificates live in the data folder (see DataFolder); ports and the admin
-// key are in server.json there.
+// key are in server.json there. --open-browser opens the server page on this computer once it is up.
 
+bool openBrowser = args.Contains("--open-browser");
+args = args.Where(a => a != "--open-browser").ToArray(); // not a configuration key
 string dataFolder = DataFolder.Resolve(args);
 Directory.CreateDirectory(dataFolder);
 var config = ServerConfig.LoadOrCreate(dataFolder);
@@ -134,6 +136,17 @@ app.Lifetime.ApplicationStarted.Register(() =>
     log.LogInformation("Server page on this computer: http://localhost:{Port}/#admin={Key}", config.HttpPort, config.AdminKey);
     foreach (var a in addresses)
         log.LogInformation("Server page on the network:   https://{Address}:{Port}/#admin={Key}", ServerContext.HostText(a), config.HttpsPort, config.AdminKey);
+    if (openBrowser)
+    {
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo($"http://localhost:{config.HttpPort}/#admin={config.AdminKey}") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning("Could not open a browser: {Message}", ex.Message);
+        }
+    }
 });
 
 app.Run();
