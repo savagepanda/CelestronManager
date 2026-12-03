@@ -73,6 +73,16 @@ public static class DeskApi
             c.Response.Headers.CacheControl = "private, max-age=86400";
             return Results.File(png, "image/png");
         });
+        // The Info button: more about an object from the web (Wikipedia, SIMBAD, Wikidata, SatNOGS, Planespotters).
+        desk.MapGet("/object-info", async (HttpContext c, string? id) =>
+        {
+            var rig = Of(c);
+            var query = await rig.Context.InvokeAsync(() => rig.Session.InfoQueryFor(id));
+            var info = query is null
+                ? Core.Info.ObjectInfo.Nothing("It is no longer listed.")
+                : await Core.Info.ObjectInfoLookup.Shared.GetAsync(query);
+            return Results.Json(info);
+        });
         SkyData.Map(desk);
         MoversApi.Map(desk);
         StarParty.Map(desk, rigs);

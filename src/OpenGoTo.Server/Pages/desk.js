@@ -116,6 +116,7 @@ function render() {
     lastSelectionSeq = S.selectionSeq;
     markSelected();
   }
+  syncInfo();
 
   // Message line
   if (S.lastMessage !== lastMessage) {
@@ -806,6 +807,7 @@ function aircraftLines(about, typeCode) {
 function renderMoverCard() {
   const card = $("moverCard");
   $("selCard").hidden = !!selectedMover || !(S && S.selected);
+  syncInfo();
   if (!selectedMover) { card.hidden = true; return; }
   const id = selectedMover.id, mover = (sky.movers || []).find(m => m.id === id), now = sky.moverNow(id);
   const ac = aircraft.find(a => a.id === id), nowMs = Date.now();
@@ -859,6 +861,59 @@ function closeMoverCard() {
 }
 $("moverClose").onclick = closeMoverCard;
 setInterval(() => { if (selectedMover) renderMoverCard(); }, 1000);
+
+// --- Info: more about the selected object, satellite or aircraft, looked up on the web -------------
+
+// The Info card sits below the object's (or satellite's, aircraft's) card and follows the selection while open.
+let infoFor = null, infoSeq = 0;
+const infoTarget = () => selectedMover ? selectedMover.id : S && S.selected ? S.selected.id : null;
+const safeUrl = u => typeof u === "string" && /^https:\/\//i.test(u) ? u : null;
+const link = (u, text) => safeUrl(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(text)}</a>` : esc(text);
+
+function showInfo(id) {
+  infoFor = id;
+  const seq = ++infoSeq;
+  $("infoCard").hidden = false;
+  $("infoBody").innerHTML = `<p class="note">Looking it up on the web…</p>`;
+  markInfoButtons();
+  api("desk/object-info?id=" + encodeURIComponent(id))
+    .then(info => { if (seq === infoSeq) renderInfo(info); })
+    .catch(e => { if (seq === infoSeq && !(e instanceof AuthError)) renderInfo({ found: false, message: e.message || String(e), facts: [], sources: [] }); });
+}
+function renderInfo(info) {
+  const img = info.image && /^data:image\//.test(info.image.dataUri) ? info.image : null;
+  const facts = info.facts || [], sources = info.sources || [];
+  let html = info.title ? `<h2>${esc(info.title)}</h2>` : "";
+  if (info.description) html += `<p class="desc">${esc(cap(info.description))}</p>`;
+  if (img) html += `<figure><img src="${esc(img.dataUri)}" alt="${esc(info.title || "")}"><figcaption>${link(img.creditUrl, img.credit)}</figcaption></figure>`;
+  if (info.summary) html += `<p class="summary">${esc(info.summary)}</p>`;
+  if (facts.length) html += `<dl class="model">${facts.map(f => `<dt>${esc(f.name)}</dt><dd>${esc(f.value)}</dd>`).join("")}</dl>`;
+  if (info.message) html += `<p class="note">${esc(info.message)}</p>`;
+  if (sources.length) html += `<p class="sources">From ${sources.map(x => link(x.url, x.name)).join(", ")}${info.summary ? ". Wikipedia text is CC BY-SA" : ""}.</p>`;
+  $("infoBody").innerHTML = html;
+}
+function closeInfo() {
+  infoFor = null; infoSeq++;
+  $("infoCard").hidden = true;
+  markInfoButtons();
+}
+/** Keeps the Info card on what is selected: follows a new selection, closes when nothing is. */
+function syncInfo() {
+  if (!infoFor) return;
+  const id = infoTarget();
+  if (!id) closeInfo();
+  else if (id !== infoFor) showInfo(id);
+}
+function markInfoButtons() {
+  for (const b of [$("selInfo"), $("moverInfo")]) b.classList.toggle("on", !!infoFor);
+}
+function toggleInfo() {
+  const id = infoTarget();
+  if (!id || infoFor === id) closeInfo(); else showInfo(id);
+}
+$("selInfo").onclick = toggleInfo;
+$("moverInfo").onclick = toggleInfo;
+$("infoClose").onclick = closeInfo;
 
 // --- sky and map -------------------------------------------------------------------------------
 

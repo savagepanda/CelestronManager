@@ -81,21 +81,29 @@
     <canvas id="skyGl"></canvas>
     <canvas id="skyFront"></canvas>
     <div id="skyLoading" class="muted">Loading the sky…</div>
-    <div id="selCard" class="card float" hidden>
-      <button id="selClose" class="x" title="Clear the selection">✕</button>
-      <h2 id="selTitle"></h2>
-      <pre id="selDetails"></pre>
-      <div class="row">
-        <button id="selGoto" class="primary wide">GoTo</button>
-        <button id="selAlign" class="wide" title="The selected object is centred in the eyepiece: correct the pointing to match">Align</button>
+    <div id="cards">
+      <div id="selCard" class="card float" hidden>
+        <button id="selClose" class="x" title="Clear the selection">✕</button>
+        <h2 id="selTitle"></h2>
+        <pre id="selDetails"></pre>
+        <div class="row">
+          <button id="selGoto" class="primary wide">GoTo</button>
+          <button id="selAlign" class="wide" title="The selected object is centred in the eyepiece: correct the pointing to match">Align</button>
+          <button id="selInfo" class="info-btn" title="Look it up on the web: a picture and facts about it">Info</button>
+        </div>
       </div>
-    </div>
-    <div id="moverCard" class="card float" hidden>
-      <button id="moverClose" class="x" title="Close">✕</button>
-      <h2 id="moverTitle"></h2>
-      <pre id="moverDetails"></pre>
-      <div class="row">
-        <button id="moverFollow" class="primary wide">Follow</button>
+      <div id="moverCard" class="card float" hidden>
+        <button id="moverClose" class="x" title="Close">✕</button>
+        <h2 id="moverTitle"></h2>
+        <pre id="moverDetails"></pre>
+        <div class="row">
+          <button id="moverFollow" class="primary wide">Follow</button>
+          <button id="moverInfo" class="info-btn" title="Look it up on the web: a picture and facts about it">Info</button>
+        </div>
+      </div>
+      <div id="infoCard" class="card float" hidden>
+        <button id="infoClose" class="x" title="Close">✕</button>
+        <div id="infoBody"></div>
       </div>
     </div>
     <div id="map" class="map" title="Drag to move the map, wheel to zoom. Drag the blue dot, or double-click, to correct your location.">
@@ -254,7 +262,7 @@
           <label for="sFollowRate">Fastest following</label><input id="sFollowRate" type="number" min="0.5" max="4.4" step="0.1"><span class="muted small">°/s per axis. The Evolution manages about 3-4°/s; lower it if the mount labours or slips</span>
         </div>
         <h3>About the data</h3>
-        <p class="muted small">Deep-sky objects: OpenNGC by Mattia Verga (CC-BY-SA-4.0). Stars: Yale Bright Star Catalogue, 5th ed. Planet and Moon positions: Paul Schlyter's method (about 1-2' accuracy). Constellation figures: d3-celestial by Olaf Frohn (BSD). Weather data by Open-Meteo.com (CC BY 4.0). Map data © OpenStreetMap contributors (ODbL). Satellite orbits: CelesTrak. Aircraft positions: adsb.lol (ODbL).</p>
+        <p class="muted small">Deep-sky objects: OpenNGC by Mattia Verga (CC-BY-SA-4.0). Stars: Yale Bright Star Catalogue, 5th ed. Planet and Moon positions: Paul Schlyter's method (about 1-2' accuracy). Constellation figures: d3-celestial by Olaf Frohn (BSD). Weather data by Open-Meteo.com (CC BY 4.0). Map data © OpenStreetMap contributors (ODbL). Satellite orbits: CelesTrak. Aircraft positions: adsb.lol (ODbL). Info cards: Wikipedia (text CC BY-SA), SIMBAD (CDS, Strasbourg), Wikidata, SatNOGS and Planespotters.net (photos © their photographers).</p>
       </div>
 
       <div class="page" data-page="log">

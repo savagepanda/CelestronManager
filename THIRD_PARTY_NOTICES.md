@@ -69,6 +69,10 @@ These are fetched from their services when the feature is on; none is bundled.
 | Satellite brightness and sizes | [Mike McCants' qs.mag](https://www.mmccants.org/) | Public amateur data |
 | Aircraft positions | [adsb.lol](https://adsb.lol) | ODbL |
 | Aircraft models and routes | [adsbdb.com](https://www.adsbdb.com) | Free public API |
+| Info cards: article text and pictures | [Wikipedia](https://en.wikipedia.org) and [Wikimedia Commons](https://commons.wikimedia.org) | Text CC BY-SA 4.0; pictures under their own licences (each links to its file page). Shown, not stored. |
+| Info cards: stars and deep-sky objects | [SIMBAD](https://simbad.cds.unistra.fr), via the CDS Sesame resolver | "This research has made use of the SIMBAD database, CDS, Strasbourg Astronomical Observatory, France." |
+| Info cards: satellites | [Wikidata](https://www.wikidata.org) and [SatNOGS DB](https://db.satnogs.org) | Wikidata CC0; SatNOGS DB CC BY-SA 4.0 |
+| Info cards: aircraft photos | [Planespotters.net](https://www.planespotters.net) public photo API | © each photographer; shown with their name and a link to the photo, as the API's terms ask |
 
 ## Libraries (NuGet)
 
