@@ -650,6 +650,10 @@ async function loadSatellites() {
     renderSatellites();
   } catch (e) { fail(e); }
 }
+/** "−3.4" or "~2.1" (a guess from its size or kind). */
+const fmtMag = (m, estimated) => (estimated ? "~" : "") + m.toFixed(1).replace("-", "−");
+/** How a satellite of this magnitude looks to the eye under a reasonably dark sky. */
+const magHint = m => m <= 1 ? "bright, easy to see" : m <= 3.5 ? "easy to see by eye" : m <= 5 ? "faint: needs a dark sky" : m <= 7 ? "binoculars" : "telescope only";
 function renderSatellites() {
   const now = Date.now(), visibleOnly = $("satVisible").checked, followableOnly = $("satFollowable").checked;
   const minAlt = +$("satMinAlt").value || 0, name = $("satName").value.trim().toLowerCase();
@@ -660,12 +664,14 @@ function renderSatellites() {
     const start = utc(p.startUtc), peak = utc(p.peakUtc), end = utc(p.endUtc), up = start <= now;
     const starts = up ? `<b>now</b><br><span class="muted">until ${clockShort(end)}</span>` : `${clockShort(start)}<br><span class="muted">in ${inTime(start - now)}</span>`;
     const vis = p.visible ? `${clockShort(utc(p.visibleFromUtc))}-${clockShort(utc(p.visibleToUtc))}` : "-";
+    const mag = p.visible && p.peakMagnitude != null
+      ? `<br><span class="muted" title="Brightest magnitude on this pass (smaller is brighter): ${magHint(p.peakMagnitude)}${p.magnitudeEstimated ? ". A rough guess: its brightness isn't in the magnitude list" : ""}">mag ${fmtMag(p.peakMagnitude, p.magnitudeEstimated)}</span>` : "";
     const issue = p.fullyFollowable ? "None" : p.followable ? "Partly" : "TooFast";
     const tooEarly = start - now > FOLLOW_AHEAD_MS ? `It starts in ${inTime(start - now)}: Follow becomes available 30 minutes before` : null;
     return `<tr data-id="${esc(p.id)}" data-name="${esc(p.name)}" class="${p.id === following && start - now < FOLLOW_AHEAD_MS && !passes.some(q => q.id === p.id && q.startUtc < p.startUtc && utc(q.endUtc) > now) ? "following" : ""}">
       <td class="sat" title="${esc(p.info ? p.info.launch + "\n" + p.info.orbit : "")}">${esc(p.name)}${p.info ? `<br><span class="muted small">${esc(p.info.what)}</span>` : ""}</td><td>${starts}</td>
       <td title="Rises in the ${compassPoint(p.startAzDeg)}, highest at ${clockShort(peak)}, sets in the ${compassPoint(p.endAzDeg)}">${p.peakAltDeg.toFixed(0)}° ${compassPoint(p.peakAzDeg)}<br><span class="muted">${compassPoint(p.startAzDeg)} → ${compassPoint(p.endAzDeg)}</span></td>
-      <td>${esc(vis)}</td>
+      <td>${esc(vis)}${mag}</td>
       <td class="why issue-${issue}">${esc(p.followText)}</td><td>${p.followable ? followButton(p.id, tooEarly) : ""}</td></tr>`;
   }).join("") || `<tr><td colspan="6" class="muted">${passes.length ? "No passes match." : "No passes yet."}</td></tr>`;
 }
@@ -746,6 +752,7 @@ function renderMoverCard() {
   if (info) lines.push(info.what);
   else if (ac || (mover && mover.kind === "aircraft")) lines.push(...aircraftLines(about, ac && ac.type));
   if (now) lines.push(`Alt ${now.alt.toFixed(1)}°  Az ${now.az.toFixed(1)}° ${compassPoint(now.az)}`);
+  if (now && mover && mover.magnitude != null) lines.push(`Now mag ${fmtMag(mover.magnitude, mover.magnitudeEstimated)}: ${magHint(mover.magnitude)}`);
   if (ac) {
     lines.push(`${ac.rangeKm.toFixed(1)} km away, ${feet(ac.heightM).toLocaleString()} ft, ${Math.round(ac.speedKmh)} km/h`);
     lines.push(ac.followText);
@@ -753,7 +760,9 @@ function renderMoverCard() {
     const start = utc(pass.startUtc);
     lines.push(start <= nowMs ? `Pass now, until ${clockShort(utc(pass.endUtc))}; highest ${pass.peakAltDeg.toFixed(0)}° at ${clockShort(utc(pass.peakUtc))}`
       : `Next pass ${clock(start)} (in ${inTime(start - nowMs)}), highest ${pass.peakAltDeg.toFixed(0)}° in the ${compassPoint(pass.peakAzDeg)}`);
-    lines.push(pass.visible ? `Visible ${clockShort(utc(pass.visibleFromUtc))}-${clockShort(utc(pass.visibleToUtc))}` : "Not lit up against a dark sky on this pass.");
+    lines.push(pass.visible ? `Visible ${clockShort(utc(pass.visibleFromUtc))}-${clockShort(utc(pass.visibleToUtc))}` +
+      (pass.peakMagnitude != null ? `, up to mag ${fmtMag(pass.peakMagnitude, pass.magnitudeEstimated)} (${magHint(pass.peakMagnitude)})` : "")
+      : "Not lit up against a dark sky on this pass.");
     lines.push(pass.followText);
   } else if (mover) {
     lines.push({ None: "The telescope can follow it now.", TooFast: "Too fast for the telescope now." }[mover.issue] || "");

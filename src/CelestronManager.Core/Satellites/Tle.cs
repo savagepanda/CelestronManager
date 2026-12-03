@@ -83,7 +83,7 @@ public sealed record Tle(
     }
 
     /// <summary>Catalogue numbers past 99999 use a letter for the first digit (the "Alpha-5" scheme: A = 10, skipping I and O).</summary>
-    private static int ParseCatalogNumber(string field)
+    internal static int ParseCatalogNumber(string field)
     {
         field = field.Trim();
         if (field.Length > 0 && char.IsLetter(field[0]))

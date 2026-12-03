@@ -14,7 +14,8 @@ public sealed record SatellitePassRow(
     DateTime StartUtc, DateTime PeakUtc, DateTime EndUtc,
     double StartAzDeg, double PeakAltDeg, double PeakAzDeg, double EndAzDeg,
     bool Visible, DateTime? VisibleFromUtc, DateTime? VisibleToUtc,
-    bool FullyFollowable, bool Followable, double PeakRateDegPerSec, string FollowText, SatelliteInfo Info);
+    bool FullyFollowable, bool Followable, double PeakRateDegPerSec, string FollowText, SatelliteInfo Info,
+    double? PeakMagnitude = null, bool MagnitudeEstimated = false);
 
 /// <summary>An aircraft near the observer, as listed: where it is and whether the telescope can follow it.</summary>
 public sealed record AircraftRow(
@@ -26,9 +27,12 @@ public sealed record AircraftRow(
 /// <summary>A point on a moving thing's path for the sky view: Unix milliseconds, altitude, azimuth.</summary>
 public sealed record SkyPathPoint(long Ms, double Alt, double Az);
 
-/// <summary>A satellite or aircraft to draw on the sky, with its path a little either side of now, and what it is if known.</summary>
+/// <summary>
+/// A satellite or aircraft to draw on the sky, with its path a little either side of now, and what it is if known;
+/// for a lit satellite, how bright it looks now.
+/// </summary>
 public sealed record SkyMover(string Id, string Name, string Kind, bool Lit, FollowIssue Issue, IReadOnlyList<SkyPathPoint> Path,
-    SatelliteInfo? Info = null, AircraftAbout? About = null);
+    SatelliteInfo? Info = null, AircraftAbout? About = null, double? Magnitude = null, bool MagnitudeEstimated = false);
 
 /// <summary>Satellites and aircraft: the lists, and following them with the telescope.</summary>
 public partial class TelescopeSession
@@ -182,8 +186,12 @@ public partial class TelescopeSession
         {
             if (_elements.Count == 0) SatelliteStatus = "Getting satellite orbits...";
             // Read-only sessions (tests, screenshots) write nothing, so they only use orbits already on disk.
-            var (elements, error) = await SatelliteCatalog.Shared.GetAsync(SatellitesEnabled && !_settings.ReadOnly, CancellationToken.None);
+            bool download = SatellitesEnabled && !_settings.ReadOnly;
+            var (elements, error) = await SatelliteCatalog.Shared.GetAsync(download, CancellationToken.None);
             bool elementsChanged = !ReferenceEquals(elements, _elements);
+            bool hadMagnitudes = SatelliteMagnitudes.Shared.HasList;
+            string? magError = await SatelliteMagnitudes.Shared.EnsureAsync(download, CancellationToken.None);
+            if (SatelliteMagnitudes.Shared.HasList != hadMagnitudes) elementsChanged = true;
             _elements = elements;
             if (elements.Count == 0)
             {
@@ -202,7 +210,9 @@ public partial class TelescopeSession
             int sats = elements.Count(e => e.PeriodMinutes < 225);
             SatelliteStatus = (error is not null ? error + " " : "") +
                 $"{passes.Count} passes of {sats} bright satellites in the next 24 hours" +
-                (downloaded is { } d ? $"; orbits from {d.ToLocalTime():ddd HH:mm}" : "") + $". {SatelliteCatalog.Attribution}.";
+                (downloaded is { } d ? $"; orbits from {d.ToLocalTime():ddd HH:mm}" : "") + $". {SatelliteCatalog.Attribution}." +
+                (SatelliteMagnitudes.Shared.HasList ? $" {SatelliteMagnitudes.Attribution}." : " Magnitudes are rough guesses until the magnitude list downloads.") +
+                (magError is not null ? " " + magError : "");
             OnPropertyChanged(nameof(SatellitePassesSeq));
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException)
@@ -227,7 +237,7 @@ public partial class TelescopeSession
             if (!orbit.IsSupported) continue;
             // Elements a month old (a satellite that has re-entered, say) no longer say much.
             if (Math.Abs((now - tle.EpochUtc).TotalDays) > 30) continue;
-            all.AddRange(SatellitePasses.Find(new SatelliteTarget(orbit, site), now, now + PassWindow, limits));
+            all.AddRange(SatellitePasses.Find(new SatelliteTarget(orbit, site), now, now + PassWindow, limits, SatelliteMagnitudes.Shared.For(tle)));
         }
         all.Sort((a, b) => a.StartUtc.CompareTo(b.StartUtc));
         return all;
@@ -243,7 +253,7 @@ public partial class TelescopeSession
             return new SatellitePassRow(p.Satellite.Id, p.Satellite.Name, p.Satellite.CatalogNumber,
                 p.StartUtc, p.PeakUtc, p.EndUtc, p.StartAzDeg, p.PeakAltDeg, p.PeakAzDeg, p.EndAzDeg,
                 p.IsVisible, p.VisibleFromUtc, p.VisibleToUtc, f.FullyFollowable, f.Followable > TimeSpan.Zero, f.PeakRateDegPerSec,
-                FollowPlanner.Describe(f), SatelliteInfo.For(p.Satellite.Orbit.Elements));
+                FollowPlanner.Describe(f), SatelliteInfo.For(p.Satellite.Orbit.Elements), p.PeakMagnitude, p.MagnitudeEstimated);
         }).ToList();
     }
 
@@ -403,10 +413,18 @@ public partial class TelescopeSession
         var issue = FollowPlanner.PointAt(t, now, limits)?.Issue ?? FollowIssue.Unknown;
         return t switch
         {
-            SatelliteTarget sat => new SkyMover(t.Id, t.Name, kind, lit, issue, path, Info: SatelliteInfo.For(sat.Orbit.Elements)),
+            SatelliteTarget sat => SatelliteMover(sat, kind, lit, issue, path, now),
             AircraftTarget plane => new SkyMover(t.Id, t.Name, kind, lit, issue, path, About: AboutAircraft(plane.Report)),
             _ => new SkyMover(t.Id, t.Name, kind, lit, issue, path),
         };
+    }
+
+    private static SkyMover SatelliteMover(SatelliteTarget sat, string kind, bool lit, FollowIssue issue, List<SkyPathPoint> path, DateTime now)
+    {
+        var standard = SatelliteMagnitudes.Shared.For(sat.Orbit.Elements);
+        double? mag = lit ? SatelliteBrightness.MagnitudeAt(sat, standard.Value, now) : null;
+        return new SkyMover(sat.Id, sat.Name, kind, lit, issue, path, Info: SatelliteInfo.For(sat.Orbit.Elements),
+            Magnitude: mag is { } m ? Math.Round(m, 1) : null, MagnitudeEstimated: standard.Estimated);
     }
 
     // --- following ------------------------------------------------------------------------------------

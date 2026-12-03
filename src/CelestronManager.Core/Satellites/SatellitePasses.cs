@@ -16,7 +16,11 @@ public sealed record SatellitePass(
     /// <summary>When it is sunlit against a dark sky (Sun below -6°), so it can be seen; null if never.</summary>
     DateTime? VisibleFromUtc,
     DateTime? VisibleToUtc,
-    FollowAssessment Follow)
+    FollowAssessment Follow,
+    /// <summary>How bright it gets while visible (smaller is brighter); null if never visible or not worked out.</summary>
+    double? PeakMagnitude = null,
+    /// <summary>The magnitude rests on a guessed standard magnitude (from its size or kind), not a measured one.</summary>
+    bool MagnitudeEstimated = false)
 {
     public TimeSpan Duration => EndUtc - StartUtc;
     public bool IsVisible => VisibleFromUtc is not null;
@@ -30,8 +34,10 @@ public static class SatellitePasses
     /// <summary>
     /// Passes between <paramref name="fromUtc"/> and <paramref name="toUtc"/> that climb above
     /// <paramref name="limits"/>' lowest altitude. A pass already under way at the start is included.
+    /// With <paramref name="standardMag"/>, each pass also says how bright it gets.
     /// </summary>
-    public static List<SatellitePass> Find(SatelliteTarget sat, DateTime fromUtc, DateTime toUtc, FollowLimits limits)
+    public static List<SatellitePass> Find(SatelliteTarget sat, DateTime fromUtc, DateTime toUtc, FollowLimits limits,
+        StandardMagnitude? standardMag = null)
     {
         var passes = new List<SatellitePass>();
         double minAlt = limits.MinAltDeg;
@@ -53,7 +59,7 @@ public static class SatellitePasses
             else if (start is { } s && alt < minAlt)
             {
                 var end = Crossing(Alt, t - CoarseStep, t, minAlt, rising: false);
-                if (end > s) passes.Add(Build(sat, s, end, limits));
+                if (end > s) passes.Add(Build(sat, s, end, limits, standardMag));
                 start = null;
             }
             prev = alt;
@@ -73,7 +79,7 @@ public static class SatellitePasses
         return rising ? b : a;
     }
 
-    private static SatellitePass Build(SatelliteTarget sat, DateTime start, DateTime end, FollowLimits limits)
+    private static SatellitePass Build(SatelliteTarget sat, DateTime start, DateTime end, FollowLimits limits, StandardMagnitude? standardMag)
     {
         // Sample every two seconds: the peak, when it is visible and how much can be followed.
         var step = TimeSpan.FromSeconds(2);
@@ -85,17 +91,21 @@ public static class SatellitePasses
 
         var peak = path.MaxBy(p => p.Look.AltDeg)!;
         DateTime? visibleFrom = null, visibleTo = null;
+        double? brightest = null;
         for (int i = 0; i < path.Count; i += 5) // every 10 s
         {
             var t = path[i].Utc;
             if (!IsDarkEnough(sat.Site, t) || !sat.IsSunlit(t)) continue;
             visibleFrom ??= t;
             visibleTo = t;
+            if (standardMag is { } sm && SatelliteBrightness.MagnitudeAt(sat, sm.Value, t) is { } m && (brightest is null || m < brightest))
+                brightest = m;
         }
         var startLook = path[0].Look;
         var endLook = path[^1].Look;
         return new SatellitePass(sat, start, startLook.AzDeg, peak.Utc, peak.Look.AltDeg, peak.Look.AzDeg, end, endLook.AzDeg,
-            visibleFrom, visibleTo, FollowPlanner.Summarise(path, step, limits));
+            visibleFrom, visibleTo, FollowPlanner.Summarise(path, step, limits),
+            brightest, standardMag?.Estimated ?? false);
     }
 
     /// <summary>The Sun is low enough (below -6°) for a sunlit satellite to stand out.</summary>
