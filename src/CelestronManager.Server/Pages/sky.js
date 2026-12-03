@@ -58,6 +58,9 @@ const issueColors = { None: [80, 230, 140], TooFast: [240, 90, 80], TooHigh: [24
   TooLow: [150, 155, 165], BelowHorizon: [120, 125, 135], Unknown: [120, 125, 135] };
 const issueLabels = { None: "Telescope can follow it", TooFast: "Too fast for the telescope now", TooHigh: "Above the highest GoTo altitude",
   BehindSkyline: "Behind your skyline", TooLow: "Below the lowest GoTo altitude", BelowHorizon: "Below the horizon", Unknown: "No position" };
+/** A plane from above, nose along +x: fuselage, swept wings and tailplane. */
+const PLANE = [[8, 0], [6, -1.3], [1.5, -1.3], [-2, -7.5], [-3.8, -7.5], [-1.8, -1.3], [-5, -1.3], [-6.6, -3.8], [-7.8, -3.8], [-6.8, 0],
+  [-7.8, 3.8], [-6.6, 3.8], [-5, 1.3], [-1.8, 1.3], [-3.8, 7.5], [-2, 7.5], [1.5, 1.3], [6, 1.3]];
 /** Where a satellite or aircraft is at a time, along the path the server sent ({ ms, alt, az } points), or null outside it. */
 function moverAt(m, ms) {
   const p = m.path;
@@ -803,21 +806,27 @@ class SkyView {
       ctx.strokeStyle = rgba(c, .35 * a); ctx.lineWidth = 1.2; ctx.setLineDash([3, 4]); this.curve(ctx, ahead); ctx.setLineDash([]);
       ctx.fillStyle = rgba(c, a); ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = 1;
       if (plane) {
-        // A small arrowhead pointing the way it flies (on screen).
+        // A plane seen from above, its nose pointing the way it flies (on screen).
         const q = moverAt(m, ms + 3000), pq = q && cam.project(sceneAltAz(q.alt, q.az));
         const ang = pq && Math.hypot(pq[0] - p[0], pq[1] - p[1]) > .5 ? Math.atan2(pq[1] - p[1], pq[0] - p[0]) : -Math.PI / 2;
         ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(ang);
-        ctx.beginPath(); ctx.moveTo(7, 0); ctx.lineTo(-5, 4.5); ctx.lineTo(-2.5, 0); ctx.lineTo(-5, -4.5); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); PLANE.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.restore();
       } else {
-        ctx.beginPath(); ctx.moveTo(p[0], p[1] - 5); ctx.lineTo(p[0] + 5, p[1]); ctx.lineTo(p[0], p[1] + 5); ctx.lineTo(p[0] - 5, p[1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // A satellite: a body between two solar panels, tilted like the usual symbol.
+        ctx.save(); ctx.translate(p[0], p[1]); ctx.rotate(-Math.PI / 4);
+        ctx.strokeStyle = rgba(c, a); ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(-3.5, 0); ctx.lineTo(3.5, 0); ctx.stroke();
+        ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = 1;
+        for (const r of [[-2.2, -2.2, 4.4, 4.4], [-9, -2.8, 5, 5.6], [4, -2.8, 5, 5.6]]) { ctx.beginPath(); ctx.rect(...r); ctx.fill(); ctx.stroke(); }
+        ctx.restore();
       }
       if (followed || m.id === this.moverSel) {
         ctx.strokeStyle = followed ? C.scope : C.sel; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(p[0], p[1], 11, 0, Math.PI * 2); ctx.stroke();
       }
       const o = { id: m.id, name: m.name, kind: plane ? "Aircraft" : "Satellite", mover: m };
-      this.hits.push({ x: p[0], y: p[1], r: 6, o, mag: -20 });
+      this.hits.push({ x: p[0], y: p[1], r: 9, o, mag: -20 });
       if (plane || m.lit || followed || /\bISS\b|ZARYA/.test(m.name))
         this.labels.push({ text: m.name, x: p[0], y: p[1], offset: 9, color: rgba(c, a), size: 11.5, priority: followed ? 200 : 60 });
     }
@@ -968,7 +977,7 @@ class SkyView {
       const hit = this.nearest(this.mouse[0], this.mouse[1], 10);
       if (hit && hit.o.mover) {
         const m = hit.o.mover, p = moverAt(m, Date.now() + this.moverClock) || { alt: 0, az: 0 };
-        this.infoBox(ctx, hit.x + 14, hit.y + 10, [m.name, hit.o.kind + (m.kind === "satellite" && !m.lit ? " (not lit up now)" : ""),
+        this.infoBox(ctx, hit.x + 14, hit.y + 10, [m.name, (m.info ? m.info.what : hit.o.kind) + (m.kind === "satellite" && !m.lit ? " (not lit up now)" : ""),
           issueLabels[m.issue] || "", `Alt ${p.alt.toFixed(1)}°  Az ${p.az.toFixed(1)}° ${compass(p.az)}`]);
       } else if (hit) {
         const p = altAz(apply(this.matrix(ms), hit.o.v)), mag = hit.o.body ? (this.body(hit.o.id) || {}).mag : hit.o.mag;

@@ -101,8 +101,9 @@ function render() {
   });
 
   // Selected object
+  // One card at the top right: a picked satellite or aircraft shows instead of the selected object.
   const sel = S.selected;
-  $("selCard").hidden = !sel;
+  $("selCard").hidden = !sel || !!selectedMover;
   if (sel) {
     setText("selTitle", sel.title);
     setText("selDetails", sel.details);
@@ -111,7 +112,7 @@ function render() {
     $("selAlign").disabled = !t.connected;
   }
   if (S.selectionSeq !== lastSelectionSeq) {
-    if (lastSelectionSeq >= 0 && sel) sky.lookAtObject(sel.id, sel.raHours, sel.decDeg);
+    if (lastSelectionSeq >= 0 && sel) { sky.lookAtObject(sel.id, sel.raHours, sel.decDeg); closeMoverCard(); }
     lastSelectionSeq = S.selectionSeq;
     markSelected();
   }
@@ -326,6 +327,7 @@ document.addEventListener("click", e => {
 });
 
 async function pickObject(id) {
+  closeMoverCard();
   sky.lookAtObject(id);
   try { report(await api("select", { id })); } catch (e) { fail(e); }
 }
@@ -724,11 +726,15 @@ function pickMover(id, name) {
 }
 function renderMoverCard() {
   const card = $("moverCard");
+  $("selCard").hidden = !!selectedMover || !(S && S.selected);
   if (!selectedMover) { card.hidden = true; return; }
   const id = selectedMover.id, mover = (sky.movers || []).find(m => m.id === id), now = sky.moverNow(id);
   const ac = aircraft.find(a => a.id === id), nowMs = Date.now();
   const pass = passes.find(p => p.id === id && utc(p.endUtc) > nowMs);
+  const info = (mover && mover.info) || (pass && pass.info);
   const lines = [];
+  if (info) lines.push(info.what);
+  else if (ac || (mover && mover.kind === "aircraft")) lines.push("Aircraft");
   if (now) lines.push(`Alt ${now.alt.toFixed(1)}°  Az ${now.az.toFixed(1)}° ${compassPoint(now.az)}`);
   if (ac) {
     lines.push(`${ac.type ? ac.type + ", " : ""}${ac.rangeKm.toFixed(1)} km away, ${feet(ac.heightM).toLocaleString()} ft, ${Math.round(ac.speedKmh)} km/h`);
@@ -742,6 +748,7 @@ function renderMoverCard() {
   } else if (mover) {
     lines.push({ None: "The telescope can follow it now.", TooFast: "Too fast for the telescope now." }[mover.issue] || "");
   }
+  if (info) lines.push(info.launch, info.orbit);
   const following = S && S.telescope.following && S.telescope.followTargetId === id;
   const tooEarly = !now && pass && utc(pass.startUtc) - nowMs > FOLLOW_AHEAD_MS ? "Follow becomes available 30 minutes before the pass" : null;
   const gone = !now && !pass && !ac ? "No longer listed" : null;
@@ -758,7 +765,13 @@ $("moverFollow").onclick = () => {
   if (!selectedMover) return;
   if (S.telescope.following && S.telescope.followTargetId === selectedMover.id) stopFollowing(); else follow(selectedMover.id);
 };
-$("moverClose").onclick = () => { selectedMover = null; renderMoverCard(); sky.setFollow(S && S.telescope.following ? S.telescope.followTargetId : null, null); };
+function closeMoverCard() {
+  if (!selectedMover) return;
+  selectedMover = null;
+  renderMoverCard();
+  sky.setFollow(S && S.telescope.following ? S.telescope.followTargetId : null, null);
+}
+$("moverClose").onclick = closeMoverCard;
 setInterval(() => { if (selectedMover) renderMoverCard(); }, 1000);
 
 // --- sky and map -------------------------------------------------------------------------------

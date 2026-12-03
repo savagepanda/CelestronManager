@@ -49,6 +49,28 @@ public class SatelliteTests
     }
 
     [Fact]
+    public void Info_SaysWhatItIsWhenLaunchedAndHowHigh()
+    {
+        var iss = SatelliteInfo.For(Tle.Parse("ISS (ZARYA)", Iss1, Iss2));
+        Assert.Equal("Space station: the International Space Station", iss.What);
+        Assert.Equal("Launched in 1998 (1998-067A), NORAD 25544", iss.Launch);
+        // 15.498 rev/day, e = 0.00067: 417 km above the WGS-72 equatorial radius on average.
+        Assert.Equal("Orbits about 420 km up, tilted 52° to the equator, once every 93 min", iss.Orbit);
+
+        var vanguard = SatelliteInfo.For(Tle.Parse(VanguardName, Vanguard1, Vanguard2));
+        Assert.Equal("Satellite", vanguard.What);
+        Assert.Equal("Launched in 1958 (1958-002B), NORAD 5", vanguard.Launch);
+        Assert.StartsWith("Orbits 650-3,8", vanguard.Orbit);
+
+        Assert.StartsWith("Rocket body: a spent Zenit-2", SatelliteInfo.Describe("SL-16 R/B"));
+        Assert.StartsWith("Rocket body: a spent Long March", SatelliteInfo.Describe("CZ-4B R/B"));
+        Assert.StartsWith("Rocket body: a spent Ariane", SatelliteInfo.Describe("IDEFIX & ARIANE 42P R/B"));
+        Assert.StartsWith("Rocket body: a spent rocket stage", SatelliteInfo.Describe("FOO R/B(2)"));
+        Assert.StartsWith("Debris", SatelliteInfo.Describe("COSMOS 2251 DEB"));
+        Assert.Equal("US government satellite", SatelliteInfo.Describe("USA 81"));
+    }
+
+    [Fact]
     public void Tle_ReadsTheFields()
     {
         var t = Tle.Parse("ISS (ZARYA)", Iss1, Iss2);

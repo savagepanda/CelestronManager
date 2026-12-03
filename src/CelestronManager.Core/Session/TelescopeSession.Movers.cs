@@ -14,7 +14,7 @@ public sealed record SatellitePassRow(
     DateTime StartUtc, DateTime PeakUtc, DateTime EndUtc,
     double StartAzDeg, double PeakAltDeg, double PeakAzDeg, double EndAzDeg,
     bool Visible, DateTime? VisibleFromUtc, DateTime? VisibleToUtc,
-    bool FullyFollowable, bool Followable, double PeakRateDegPerSec, string FollowText);
+    bool FullyFollowable, bool Followable, double PeakRateDegPerSec, string FollowText, SatelliteInfo Info);
 
 /// <summary>An aircraft near the observer, as listed: where it is and whether the telescope can follow it.</summary>
 public sealed record AircraftRow(
@@ -25,8 +25,8 @@ public sealed record AircraftRow(
 /// <summary>A point on a moving thing's path for the sky view: Unix milliseconds, altitude, azimuth.</summary>
 public sealed record SkyPathPoint(long Ms, double Alt, double Az);
 
-/// <summary>A satellite or aircraft to draw on the sky, with its path a little either side of now.</summary>
-public sealed record SkyMover(string Id, string Name, string Kind, bool Lit, FollowIssue Issue, IReadOnlyList<SkyPathPoint> Path);
+/// <summary>A satellite or aircraft to draw on the sky, with its path a little either side of now (and, for a satellite, what it is).</summary>
+public sealed record SkyMover(string Id, string Name, string Kind, bool Lit, FollowIssue Issue, IReadOnlyList<SkyPathPoint> Path, SatelliteInfo? Info = null);
 
 /// <summary>Satellites and aircraft: the lists, and following them with the telescope.</summary>
 public partial class TelescopeSession
@@ -231,7 +231,7 @@ public partial class TelescopeSession
             return new SatellitePassRow(p.Satellite.Id, p.Satellite.Name, p.Satellite.CatalogNumber,
                 p.StartUtc, p.PeakUtc, p.EndUtc, p.StartAzDeg, p.PeakAltDeg, p.PeakAzDeg, p.EndAzDeg,
                 p.IsVisible, p.VisibleFromUtc, p.VisibleToUtc, f.FullyFollowable, f.Followable > TimeSpan.Zero, f.PeakRateDegPerSec,
-                FollowPlanner.Describe(f));
+                FollowPlanner.Describe(f), SatelliteInfo.For(p.Satellite.Orbit.Elements));
         }).ToList();
     }
 
@@ -383,7 +383,7 @@ public partial class TelescopeSession
             if (t.LookAt(when) is { } l) path.Add(new SkyPathPoint(new DateTimeOffset(when).ToUnixTimeMilliseconds(), Math.Round(l.AltDeg, 4), Math.Round(l.AzDeg, 4)));
         }
         var issue = FollowPlanner.PointAt(t, now, limits)?.Issue ?? FollowIssue.Unknown;
-        return new SkyMover(t.Id, t.Name, kind, lit, issue, path);
+        return new SkyMover(t.Id, t.Name, kind, lit, issue, path, t is SatelliteTarget sat ? SatelliteInfo.For(sat.Orbit.Elements) : null);
     }
 
     // --- following ------------------------------------------------------------------------------------
