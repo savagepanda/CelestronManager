@@ -15,14 +15,14 @@ public sealed record SatellitePassRow(
     double StartAzDeg, double PeakAltDeg, double PeakAzDeg, double EndAzDeg,
     bool Visible, DateTime? VisibleFromUtc, DateTime? VisibleToUtc,
     bool FullyFollowable, bool Followable, double PeakRateDegPerSec, string FollowText, SatelliteInfo Info,
-    double? PeakMagnitude = null, bool MagnitudeEstimated = false);
+    double? PeakMagnitude = null, bool MagnitudeEstimated = false, string? Eyepiece = null);
 
 /// <summary>An aircraft near the observer, as listed: where it is and whether the telescope can follow it.</summary>
 public sealed record AircraftRow(
     string Id, string Name, string? Type, string? Registration,
     double RangeKm, double GroundDistanceKm, double HeightM, bool HeightIsGps, double SpeedKmh, double TrackDeg,
     double AltDeg, double AzDeg, double RateNowDegPerSec, FollowIssue IssueNow, bool CanFollowNow, string FollowText, double AgeSeconds,
-    AircraftAbout? About);
+    AircraftAbout? About, string? Eyepiece = null);
 
 /// <summary>A point on a moving thing's path for the sky view: Unix milliseconds, altitude, azimuth.</summary>
 public sealed record SkyPathPoint(long Ms, double Alt, double Az);
@@ -32,7 +32,8 @@ public sealed record SkyPathPoint(long Ms, double Alt, double Az);
 /// for a lit satellite, how bright it looks now.
 /// </summary>
 public sealed record SkyMover(string Id, string Name, string Kind, bool Lit, FollowIssue Issue, IReadOnlyList<SkyPathPoint> Path,
-    SatelliteInfo? Info = null, AircraftAbout? About = null, double? Magnitude = null, bool MagnitudeEstimated = false);
+    SatelliteInfo? Info = null, AircraftAbout? About = null, double? Magnitude = null, bool MagnitudeEstimated = false,
+    string? Eyepiece = null);
 
 /// <summary>Satellites and aircraft: the lists, and following them with the telescope.</summary>
 public partial class TelescopeSession
@@ -247,13 +248,15 @@ public partial class TelescopeSession
     public IReadOnlyList<SatellitePassRow> SatellitePassRows()
     {
         var now = DateTime.UtcNow;
+        var limits = FollowLimits;
         return _passes.Where(p => p.EndUtc > now).Select(p =>
         {
             var f = p.Follow;
             return new SatellitePassRow(p.Satellite.Id, p.Satellite.Name, p.Satellite.CatalogNumber,
                 p.StartUtc, p.PeakUtc, p.EndUtc, p.StartAzDeg, p.PeakAltDeg, p.PeakAzDeg, p.EndAzDeg,
                 p.IsVisible, p.VisibleFromUtc, p.VisibleToUtc, f.FullyFollowable, f.Followable > TimeSpan.Zero, f.PeakRateDegPerSec,
-                FollowPlanner.Describe(f), SatelliteInfo.For(p.Satellite.Orbit.Elements), p.PeakMagnitude, p.MagnitudeEstimated);
+                FollowPlanner.Describe(f), SatelliteInfo.For(p.Satellite.Orbit.Elements), p.PeakMagnitude, p.MagnitudeEstimated,
+                SatelliteEyepiece(p.Satellite, p.PeakUtc, FollowPlanner.PointAt(p.Satellite, p.PeakUtc, limits)?.SkyRateDegPerSec ?? f.PeakRateDegPerSec));
         }).ToList();
     }
 
@@ -341,7 +344,7 @@ public partial class TelescopeSession
                 look.RangeKm, Geodesy.GroundDistanceKm(site.LatitudeDeg, site.LongitudeDeg, r.LatDeg, r.LonDeg),
                 r.HeightM, r.HeightIsGps, r.GroundSpeedMps * 3.6, r.TrackDeg, look.AltDeg, look.AzDeg,
                 point?.RateDegPerSec ?? 0, issue, issue == FollowIssue.None, DescribeAircraft(assessment, look), (now - r.PositionUtc).TotalSeconds,
-                AboutAircraft(r)));
+                AboutAircraft(r), AircraftEyepiece(r, look.RangeKm, point?.SkyRateDegPerSec ?? 0)));
         }
         return rows.OrderByDescending(r => r.CanFollowNow).ThenBy(r => r.IssueNow).ThenBy(r => r.RangeKm).ToList();
     }
@@ -410,11 +413,14 @@ public partial class TelescopeSession
             var when = now.AddSeconds(s);
             if (t.LookAt(when) is { } l) path.Add(new SkyPathPoint(new DateTimeOffset(when).ToUnixTimeMilliseconds(), Math.Round(l.AltDeg, 4), Math.Round(l.AzDeg, 4)));
         }
-        var issue = FollowPlanner.PointAt(t, now, limits)?.Issue ?? FollowIssue.Unknown;
+        var point = FollowPlanner.PointAt(t, now, limits);
+        var issue = point?.Issue ?? FollowIssue.Unknown;
+        double rate = point?.SkyRateDegPerSec ?? 0;
         return t switch
         {
-            SatelliteTarget sat => SatelliteMover(sat, kind, lit, issue, path, now),
-            AircraftTarget plane => new SkyMover(t.Id, t.Name, kind, lit, issue, path, About: AboutAircraft(plane.Report)),
+            SatelliteTarget sat => SatelliteMover(sat, kind, lit, issue, path, now) with { Eyepiece = SatelliteEyepiece(sat, now, rate) },
+            AircraftTarget plane => new SkyMover(t.Id, t.Name, kind, lit, issue, path, About: AboutAircraft(plane.Report),
+                Eyepiece: point is null ? null : AircraftEyepiece(plane.Report, point.Look.RangeKm, rate)),
             _ => new SkyMover(t.Id, t.Name, kind, lit, issue, path),
         };
     }

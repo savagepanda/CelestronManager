@@ -24,8 +24,8 @@ public sealed class SatelliteMagnitudes
     private static readonly TimeSpan RetryAfterFailure = TimeSpan.FromHours(6);
     private static readonly HttpClient Http = CreateHttp();
 
-    /// <summary>A line of the list: the magnitude and the radar cross-section (m²), when given.</summary>
-    public readonly record struct Entry(double? Magnitude, double? RcsM2);
+    /// <summary>A line of the list: the magnitude, the radar cross-section (m²) and the longest dimension (m), when given.</summary>
+    public readonly record struct Entry(double? Magnitude, double? RcsM2, double? SizeM = null);
 
     private readonly string _folder;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -121,8 +121,11 @@ public sealed class SatelliteMagnitudes
             catch (FormatException) { continue; }
             double? mag = Field(line, 33, 5), rcs = Field(line, 51, 4);
             if (rcs <= 0) rcs = null;
-            if (mag is null && rcs is null) continue;
-            table[number] = new Entry(mag, rcs);
+            // Sizes in metres (columns 39-51): length, then diameter or span; the longest is what is seen.
+            double? size = new[] { Field(line, 38, 5), Field(line, 43, 4), Field(line, 47, 4) }.Max();
+            if (size <= 0) size = null;
+            if (mag is null && rcs is null && size is null) continue;
+            table[number] = new Entry(mag, rcs, size);
         }
         return table;
     }
@@ -136,6 +139,26 @@ public sealed class SatelliteMagnitudes
 
     /// <summary>The standard magnitude of a satellite: from the list if it is there, else a guess.</summary>
     public StandardMagnitude For(Tle tle) => For(_table, tle.CatalogNumber, tle.Name);
+
+    /// <summary>How long the satellite is (its longest dimension, metres): from the list, else by its kind; null if unknown.</summary>
+    public double? SizeFor(Tle tle) => SizeFor(_table, tle.CatalogNumber, tle.Name);
+
+    public static double? SizeFor(IReadOnlyDictionary<int, Entry>? table, int catalogNumber, string name)
+    {
+        if (table is not null && table.TryGetValue(catalogNumber, out var e) && e.SizeM is { } size) return size;
+        string n = name.Trim().ToUpperInvariant();
+        foreach (var (prefix, metres) in Sizes)
+            if (n.StartsWith(prefix, StringComparison.Ordinal)) return metres;
+        return null;
+    }
+
+    // Lengths (with solar panels) of well-known craft missing sizes in the list.
+    private static readonly (string Prefix, double Metres)[] Sizes =
+    [
+        ("ISS", 109), ("CSS", 55), ("HST", 13.2), ("SPACEMOBILE", 8), ("BLUEBIRD", 8),
+        ("PROGRESS", 10.7), ("SOYUZ", 10.7), ("TIANZHOU", 14.9), ("SHENZHOU", 17), ("CREW DRAGON", 8.1), ("DRAGON", 8.1),
+        ("CYGNUS", 22), ("STARLINK", 11),
+    ];
 
     public static StandardMagnitude For(IReadOnlyDictionary<int, Entry>? table, int catalogNumber, string name)
     {

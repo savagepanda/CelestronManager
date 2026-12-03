@@ -558,6 +558,10 @@ function renderSettings(fill) {
     $("sMinGoto").value = s.minGotoAltitude; $("sMaxGoto").value = s.maxGotoAltitude;
     $("sRevAz").checked = s.reverseAzimuthButtons; $("sRevAlt").checked = s.reverseAltitudeButtons;
   }
+  setVal($("sAperture"), s.apertureMm);
+  setVal($("sFocal"), s.focalLengthMm);
+  setVal($("sEyepieces"), s.eyepieces);
+  setText("opticsSummary", s.opticsSummary);
   setCheck($("sWeather"), s.weatherEnabled);
   setCheck($("sTiles"), s.mapTilesEnabled);
   setCheck($("sSun"), s.sunProtection);
@@ -586,6 +590,9 @@ $("saveSettings").onclick = async () => {
   }
 };
 $("sWeather").onchange = e => setValues({ weatherEnabled: e.target.checked });
+$("sAperture").onchange = e => { if (isFinite(+e.target.value) && +e.target.value > 0) setValues({ apertureMm: +e.target.value }); };
+$("sFocal").onchange = e => { if (isFinite(+e.target.value) && +e.target.value > 0) setValues({ focalLengthMm: +e.target.value }); };
+$("sEyepieces").onchange = e => setValues({ eyepieces: e.target.value });
 // Unticking Sun protection asks for a solar filter first, so the box shows the server's answer, not the click.
 $("sSun").onchange = e => { const on = e.target.checked; e.target.checked = S.settings.sunProtection; setValues({ sunProtection: on }); };
 $("sLimitStops").onchange = e => setValues({ stopAtAltitudeLimits: e.target.checked });
@@ -818,6 +825,9 @@ function renderMoverCard() {
   } else if (mover) {
     lines.push({ None: "The telescope can follow it now.", TooFast: "Too fast for the telescope now." }[mover.issue] || "");
   }
+  // Which eyepiece: for where it is now if up, else for the highest point of its next pass.
+  const eyepiece = (now && mover && mover.eyepiece) || (ac && ac.eyepiece) || (pass && pass.eyepiece && `At its highest: ${pass.eyepiece}`);
+  if (eyepiece) lines.push(`Eyepiece: ${eyepiece}`);
   if (info) lines.push(info.launch, info.orbit);
   const following = S && S.telescope.following && S.telescope.followTargetId === id;
   const tooEarly = !now && pass && utc(pass.startUtc) - nowMs > FOLLOW_AHEAD_MS ? "Follow becomes available 30 minutes before the pass" : null;

@@ -58,7 +58,8 @@ public sealed class ObjectCatalog
                 double.Parse(c[4], CultureInfo.InvariantCulture));
             double? mag = c[5].Length > 0 ? double.Parse(c[5], CultureInfo.InvariantCulture) : null;
             var aliases = c[7].Split('|', StringSplitOptions.RemoveEmptyEntries);
-            objects.Add(new FixedObject(c[0], c[1], kind, coords, mag, c[6], aliases));
+            double? size = c.Length > 8 && c[8].Length > 0 ? double.Parse(c[8], CultureInfo.InvariantCulture) : null;
+            objects.Add(new FixedObject(c[0], c[1], kind, coords, mag, c[6], aliases, size > 0 ? size : null));
         }
         return new ObjectCatalog(objects);
     }

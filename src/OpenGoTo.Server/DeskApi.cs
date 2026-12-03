@@ -120,7 +120,8 @@ public static class DeskApi
             new DeskSettings(s.LatitudeText, s.LongitudeText, s.ElevationText, !s.LocationNeedsSetting, s.MinGotoAltitude, s.MaxGotoAltitude,
                 s.ReverseAzimuthButtons, s.ReverseAltitudeButtons, s.NightMode, s.WeatherEnabled, s.MapTilesEnabled, s.MapSize.ToString(),
                 s.Settings.ShareActivity,
-                s.SunProtection, s.StopAtAltitudeLimits, s.CheckAlignmentStars),
+                s.SunProtection, s.StopAtAltitudeLimits, s.CheckAlignmentStars,
+                s.ApertureMm, s.TelescopeFocalLengthMm, s.EyepiecesText, s.OpticsSummary),
             new DeskSite(site.LatitudeDeg, site.LongitudeDeg, site.ElevationM),
             new DeskClock(s.LocalTime, s.SiderealTime, s.SkyCondition),
             new DeskWeatherLine(s.WeatherEnabled, s.IsFetchingWeather, s.WeatherSummary, s.WeatherStatus, s.WeatherOutlook),
@@ -295,6 +296,9 @@ public static class DeskApi
             s.Settings.ShareActivity = v.GetBoolean();
             s.Settings.Save();
         },
+        ["apertureMm"] = (s, v) => s.ApertureMm = Finite(v),
+        ["focalLengthMm"] = (s, v) => s.TelescopeFocalLengthMm = Finite(v),
+        ["eyepieces"] = (s, v) => s.EyepiecesText = Text(v, 600),
         ["name"] = (s, v) =>
         {
             s.Settings.Name = Text(v, 60).Trim();

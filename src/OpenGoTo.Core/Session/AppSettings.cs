@@ -118,6 +118,15 @@ public sealed class AppSettings
     /// <summary>The main window's left (telescope) panel is hidden.</summary>
     public bool LeftPanelCollapsed { get; set; }
 
+    /// <summary>The telescope's aperture (mm); an 8-inch SCT until set.</summary>
+    public double ApertureMm { get; set; } = 203;
+
+    /// <summary>The telescope's focal length (mm); an 8-inch f/10 SCT until set.</summary>
+    public double TelescopeFocalLengthMm { get; set; } = 2032;
+
+    /// <summary>The eyepieces to suggest from; the 25 mm that comes with most Celestron telescopes until set.</summary>
+    public List<Optics.Eyepiece> Eyepieces { get; set; } = [new(25, 50)];
+
     public double PlannerMinAltitudeDeg { get; set; } = 20;
     public double PlannerMagnitudeLimit { get; set; } = 10;
     public bool PlannerMessierOnly { get; set; }

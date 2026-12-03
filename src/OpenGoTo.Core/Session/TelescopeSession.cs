@@ -587,6 +587,7 @@ public partial class TelescopeSession : ObservableObject
         lines.Add($"Highest at {v.TransitUtc.ToLocalTime():HH:mm} (altitude {v.TransitAltitudeDeg:0}°)");
         if (obj is SolarSystemObject ss && ss.Body != SolarSystemBody.Sun)
             lines.Add($"{SolarSystem.Compute(ss.Body, now, Site).IlluminatedFraction * 100:0}% illuminated");
+        lines.Add(EyepieceLine(obj, now));
         var aliases = obj.Aliases.Where(a => a != obj.Id && a != obj.Name).Take(5).ToList();
         if (aliases.Count > 0) lines.Add("Also: " + string.Join(", ", aliases));
         SelectedTitle = obj.DisplayName;

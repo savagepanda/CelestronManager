@@ -167,6 +167,8 @@
     <li>GoTo won't go below the <b>Lowest GoTo altitude</b> or above the <b>Highest GoTo altitude</b> (Settings).</li>
     <li>GoTo to the Sun, or to anything near it in daylight, asks first. See <a href="#settings">Safety</a>.</li>
   </ul>
+  <h3>Which eyepiece</h3>
+  <p>The card's <b>Eyepiece</b> line suggests one of your eyepieces (set in <a href="#settings">Settings</a>) and says why. The field has to hold the object, and each kind looks best at a different power: low for big faint nebulae, medium for galaxies, high for planetary nebulae, double stars and planets (as high as the air holds steady). Something bigger than your widest field, like M 31, gets your widest eyepiece and a note to sweep across it.</p>
   <h3>Moving by hand</h3>
   <p>Hold the arrow buttons on the telescope panel, or the arrow keys, to move. The speed slider goes from 1 (slow, for centring) to 9 (fast). <b>Esc</b> or <b>STOP</b> stops everything.</p>
 </article>
@@ -221,6 +223,7 @@
     <li><b>Visible to the eye</b> keeps only the passes you can actually see. <b>Can follow</b> keeps the ones the mount can turn fast enough for.</li>
     <li>The sky view draws satellites that are up now, coloured green if the telescope can follow and red if too fast, with where they go next.</li>
     <li>Pick one to see what it is (a space station, a spent rocket stage…), when it was launched, how high it orbits, and its next pass.</li>
+    <li>The card also suggests eyepieces: a wide one to find it, then the highest power whose field still holds it despite pointing error. A fast satellite or a nearby aircraft needs a wide field. It says how big it looks too: the ISS overhead is about 50″ across, as wide as the Moon looks to the eye at about 35×.</li>
   </ul>
   <h3>Following</h3>
   <p>Press <b>Follow</b>. OpenGoTo points the telescope where the satellite will appear, waits for it, then turns with it. If it isn't quite centred, the arrow buttons move the aim while it follows.</p>
@@ -357,7 +360,7 @@
 </article>
 
 <!-- ============================================================================================ -->
-<article id="settings" data-keywords="settings night mode red dark adaptation safety sun solar filter limits altitude lowest highest reverse buttons arrows name save">
+<article id="settings" data-keywords="settings night mode red dark adaptation safety sun solar filter limits altitude lowest highest reverse buttons arrows name save eyepiece eyepieces magnification aperture focal length barlow">
   <h2>Settings, night mode and safety</h2>
   <p class="summary">The observing location, GoTo limits and button directions, red night mode, and how OpenGoTo keeps the telescope and your eyes safe.</p>
   <h3>Settings (☰ → Settings)</h3>
@@ -365,6 +368,7 @@
     <li><b>Observing location</b>: see <a href="#getting-started">Getting started</a>. Press <b>Save settings</b> after changing it.</li>
     <li><b>Lowest / Highest GoTo altitude</b> (defaults 5° and 85°): GoTo won't go outside these. The upper limit stops a diagonal or camera hitting the mount near overhead.</li>
     <li><b>Reverse left/right</b> and <b>up/down buttons</b>, if the arrow pad moves the wrong way.</li>
+    <li><b>Telescope and eyepieces</b>: the aperture and focal length (an 8-inch f/10 SCT until you change them), and your eyepieces, typed as <code>25 mm 50°, 9 mm 52°, 6 mm 82° Nagler</code> (focal length, then apparent field, then any name). Add a Barlow as an eyepiece of half the focal length. Below the list it shows each eyepiece's magnification, field and exit pupil. These take effect at once.</li>
     <li>Downloads for the weather, map tiles, satellite orbits and aircraft, each of which can be turned off, and the fastest the mount turns while following.</li>
   </ul>
   <h3>Night mode</h3>

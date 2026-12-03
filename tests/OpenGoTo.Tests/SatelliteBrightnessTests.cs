@@ -41,7 +41,7 @@ public class SatelliteBrightnessTests
         var table = SatelliteMagnitudes.Parse(Sample);
         Assert.Equal(4, table.Count); // not the header, nor a line with neither magnitude nor size
         Assert.Equal(new SatelliteMagnitudes.Entry(-2.5, 399), table[25544]);
-        Assert.Equal(new SatelliteMagnitudes.Entry(1.5, 29), table[20580]);
+        Assert.Equal(new SatelliteMagnitudes.Entry(1.5, 29, 13.3), table[20580]);
         Assert.Equal(new SatelliteMagnitudes.Entry(null, 0.36), table[127]);
         Assert.Equal(5.5, table[100002].Magnitude); // Alpha-5: A0002 is 100002
     }

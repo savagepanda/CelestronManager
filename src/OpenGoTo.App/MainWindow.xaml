@@ -630,6 +630,25 @@
                                                         <Button Content="Save settings" Style="{StaticResource PrimaryButton}" Command="{Binding SaveSettingsCommand}"
                                                                 HorizontalAlignment="Left" Margin="0,16,0,0" />
 
+                                                        <TextBlock Text="OPTICS AND EYEPIECES" Style="{StaticResource CardTitle}" Margin="0,24,0,8" />
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                            <TextBlock Text="Aperture" Style="{StaticResource Label}" Width="140" />
+                                                            <TextBox Width="80" Text="{Binding ApertureMm}" />
+                                                            <TextBlock Text="mm (an 8-inch is 203)" Style="{StaticResource Help}" Margin="10,0" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                            <TextBlock Text="Focal length" Style="{StaticResource Label}" Width="140" />
+                                                            <TextBox Width="80" Text="{Binding TelescopeFocalLengthMm}" />
+                                                            <TextBlock Text="mm (an 8-inch f/10 is 2032)" Style="{StaticResource Help}" Margin="10,0" VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                                            <TextBlock Text="Eyepieces" Style="{StaticResource Label}" Width="140" />
+                                                            <TextBox Width="360" Text="{Binding EyepiecesText}" />
+                                                        </StackPanel>
+                                                        <TextBlock Style="{StaticResource Help}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                                                   Text="For each eyepiece: the focal length in mm, then the apparent field in degrees (50° if left out), then any name, separated by commas, e.g. 25 mm 50°, 9 mm 52°, 6 mm 82° Nagler. Add a Barlow as an eyepiece of half the focal length. These choose the eyepiece suggested for the selected object. Changes take effect at once." />
+                                                        <TextBlock Text="{Binding OpticsSummary}" Style="{StaticResource Help}" TextWrapping="Wrap" Margin="0,6,0,0" />
+
                                                         <TextBlock Text="WEATHER" Style="{StaticResource CardTitle}" Margin="0,24,0,8" />
                                                         <CheckBox Content="Download the weather forecast" IsChecked="{Binding WeatherEnabled}" Margin="0,4" />
                                                         <TextBlock Style="{StaticResource Help}" Margin="0,4,0,0"

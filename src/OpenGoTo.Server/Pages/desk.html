@@ -203,6 +203,15 @@
         <h3>Skyline</h3>
         <p id="horizonStatus" class="small"></p>
         <div class="row"><button id="clearHorizon">Clear skyline</button></div>
+        <h3>Telescope and eyepieces</h3>
+        <div class="form">
+          <label for="sAperture">Aperture</label><input id="sAperture" type="number" step="1" min="20"><span class="muted small">mm (an 8-inch is 203)</span>
+          <label for="sFocal">Focal length</label><input id="sFocal" type="number" step="1" min="100"><span class="muted small">mm (an 8-inch f/10 is 2032)</span>
+        </div>
+        <label for="sEyepieces" class="small">Eyepieces</label>
+        <input id="sEyepieces" type="text" placeholder="25 mm 50°, 9 mm 52°, 6 mm 82° Nagler">
+        <p class="muted small">For each: the focal length in mm, then the apparent field in degrees (50° if left out; it is on the eyepiece or its box), then any name, separated by commas. A Barlow doubles the power: add it as an eyepiece of half the focal length. These choose the eyepiece suggested for what you select or follow.</p>
+        <pre id="opticsSummary" class="small muted"></pre>
         <h3>Safety</h3>
         <div class="form">
           <label for="sMinGoto">Lowest GoTo altitude</label><input id="sMinGoto" type="number" step="1"><span class="muted small">degrees</span>

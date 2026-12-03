@@ -55,7 +55,7 @@ These are fetched from their services when the feature is on; none is bundled.
 | Map tiles | [OpenStreetMap](https://www.openstreetmap.org/copyright) | © OpenStreetMap contributors, ODbL. Tile use follows the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/). |
 | Weather forecast | [Open-Meteo](https://open-meteo.com) | CC BY 4.0, free for non-commercial use |
 | Satellite orbits | [CelesTrak](https://celestrak.org) | Public orbital data |
-| Satellite brightness | [Mike McCants' qs.mag](https://www.mmccants.org/) | Public amateur data |
+| Satellite brightness and sizes | [Mike McCants' qs.mag](https://www.mmccants.org/) | Public amateur data |
 | Aircraft positions | [adsb.lol](https://adsb.lol) | ODbL |
 | Aircraft models and routes | [adsbdb.com](https://www.adsbdb.com) | Free public API |
 
