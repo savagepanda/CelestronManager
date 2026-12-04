@@ -49,7 +49,7 @@
 <body>
 <main>
   <h1>OpenGoTo server</h1>
-  <p class="muted"><a href="/help/#server" target="_blank">Help: running the server</a> · <a href="/help/#star-party" target="_blank">star parties</a></p>
+  <p class="muted"><a href="/help/#server" target="_blank">Help: running the server</a> · <a href="/help/#star-party" target="_blank">star parties</a><span id="version"></span></p>
   <p class="lead">Each telescope this server drives has its own page and key. Give its owner the link or let them scan the code with their phone; anyone with the link can move that telescope, and only that one.</p>
 
   <div id="login" class="card" hidden>
@@ -59,6 +59,7 @@
   </div>
 
   <div id="app" hidden>
+    <div id="update" class="card" hidden></div>
     <div class="card">
       <h2>Add a telescope</h2>
       <p class="muted">For a star party, put every mount on one shared WiFi network, such as a travel router. An Evolution makes its own <code>CELESTRON-xx</code> network out of the box, so switch each one to the router first: Celestron calls this Access Point mode (<a href="/help/wifi" target="_blank">step-by-step guide</a>). Then add one telescope here per mount, set each one's address on the router, and hand each owner their code.</p>
@@ -142,8 +143,25 @@ async function load() {
     const day = list.rigs.length > 0 && list.rigs.every(r => !r.info.dark);
     document.documentElement.classList.toggle("day", day);
     localStorage.setItem("ogtDay", day ? "1" : "0");
+    showVersion(list.server);
     await render(list);
   } catch (e) { $("err").textContent = e.message; }
+}
+
+// The server looks for a newer release once a day; say so here until it's installed or put off.
+function showVersion(about) {
+  if (!about) return;
+  $("version").textContent = " · " + (about.version.endsWith("-dev") ? "development build" : "version " + about.version);
+  const u = about.update, box = $("update");
+  const show = !!u && localStorage.getItem("ogtSkipUpdate") !== u.version;
+  box.hidden = !show;
+  if (!show || box.dataset.version === u.version) return;
+  box.dataset.version = u.version;
+  box.innerHTML = `<h2>OpenGoTo ${esc(u.version)} is out <small>this server runs ${esc(about.version)}</small></h2>
+    <p class="muted">Download it from the release page, then install it the way you installed this one: run <code>install.sh</code> or <code>install-service.ps1</code> again from the new download, or replace <code>opengoto-server</code> and start it again. Your telescopes and settings are kept.</p>
+    <div class="actions"><button class="primary" id="openRelease">Release page</button><button id="skipUpdate">Not now</button></div>`;
+  $("openRelease").onclick = () => window.open(u.url, "_blank", "noopener");
+  $("skipUpdate").onclick = () => { localStorage.setItem("ogtSkipUpdate", u.version); box.hidden = true; };
 }
 
 $("add").onclick = async () => {

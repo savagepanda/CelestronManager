@@ -44,10 +44,13 @@ builder.Services.AddResponseCompression(o =>
 });
 builder.Services.AddSingleton<RigRegistry>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<RigRegistry>());
+builder.Services.AddSingleton(sp => new UpdateCheck(config.CheckForUpdates, OpenGoTo.Core.AppInfo.Version, sp.GetRequiredService<ILogger<UpdateCheck>>()));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateCheck>());
 
 var app = builder.Build();
 app.UseResponseCompression();
 var rigs = app.Services.GetRequiredService<RigRegistry>();
+var updates = app.Services.GetRequiredService<UpdateCheck>();
 
 app.Use(async (ctx, next) =>
 {
@@ -76,7 +79,8 @@ admin.MapGet("/rigs", async (HttpRequest request) =>
     var list = new List<object>();
     foreach (var rig in rigs.All)
         list.Add(new { info = await rig.DescribeAsync(), links = server.LinksFor(rig, request) });
-    return Results.Ok(new { rigs = list, addresses = server.Addresses.Select(a => a.ToString()) });
+    var about = new { version = OpenGoTo.Core.AppInfo.Version, update = updates.Available };
+    return Results.Ok(new { rigs = list, addresses = server.Addresses.Select(a => a.ToString()), server = about });
 });
 admin.MapPost("/rigs", async (NameRequest req, HttpContext c) =>
 {
@@ -109,7 +113,7 @@ rigGroup.MapGet("/api/links", (string rig, HttpContext c) =>
 app.Lifetime.ApplicationStarted.Register(() =>
 {
     var log = app.Services.GetRequiredService<ILogger<ServerContext>>();
-    log.LogInformation("OpenGoTo server. Data folder: {Folder}", dataFolder);
+    log.LogInformation("OpenGoTo server {Version}. Data folder: {Folder}", OpenGoTo.Core.AppInfo.Version, dataFolder);
     log.LogInformation("Server page on this computer: http://localhost:{Port}/#admin={Key}", config.HttpPort, config.AdminKey);
     foreach (var a in addresses)
         log.LogInformation("Server page on the network:   https://{Address}:{Port}/#admin={Key}", ServerContext.HostText(a), config.HttpsPort, config.AdminKey);

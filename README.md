@@ -128,6 +128,10 @@ Or run it in a terminal: `./opengoto-server --data ~/opengoto`. The server print
 - **Windows service:** in an elevated PowerShell, in the `win-x64` folder, run `.\install-service.ps1`. It installs the service, keeps its files in `%ProgramData%\OpenGoTo`, opens the port in Windows Firewall for private networks and prints the addresses. You can also simply run `opengoto-server.exe`.
 - **macOS:** run `./opengoto-server` in Terminal. The file is not signed, so the first time macOS may refuse it: run `xattr -d com.apple.quarantine opengoto-server` once.
 
+### Updating
+
+The server looks on GitHub for a newer release when it starts and then once a day. When there is one, the server page shows a notice with a link to it, and the server's log says so too. It doesn't download or install anything. To update, get the new download and install it the way you installed this one: run `install.sh` or `install-service.ps1` again from its folder, or replace `opengoto-server` and start it again. Your telescopes and settings are kept. The server page shows which version is running. To turn the check off, set `CheckForUpdates` to `false` in `server.json`. Builds from source are versioned `0.0.0-dev` and don't check.
+
 ### Using it
 
 1. Open the server page from the address the server printed (it ends in `#admin=...`). The first telescope, **main**, already exists. The first time, it takes its location, connection and skyline from the old Windows desktop app's settings if this computer has them.
@@ -138,7 +142,7 @@ Notes:
 
 - Every telescope has its own key, which is in its link and QR code. Anyone with the link can move that telescope, and only that one; the admin key is needed to add or remove telescopes. Removing one moves its folder to `deleted/` in the data folder.
 - Phones and other computers use HTTPS on port 8743. The server makes its own certificate, so browsers warn about it the first time: continue to the page, or install the server's certificate from `/ca.cer`. Port 8744 serves plain HTTP to the server computer itself.
-- `server.json` in the data folder holds the ports, the admin key, and `HttpOnAllInterfaces`: set it to `true` to serve plain HTTP to other computers too. That avoids the certificate warning, but the keys then cross the network unencrypted, and phones need HTTPS for the compass, camera and GPS anyway.
+- `server.json` in the data folder holds the ports, the admin key, `CheckForUpdates` (see [Updating](#updating)) and `HttpOnAllInterfaces`: set it to `true` to serve plain HTTP to other computers too. That avoids the certificate warning, but the keys then cross the network unencrypted, and phones need HTTPS for the compass, camera and GPS anyway.
 - The data folder is `--data <folder>`, or `$OPENGOTO_DATA`, or by default `%AppData%\OpenGoTo\server` on Windows and `~/.config/OpenGoTo/server` on Linux. Each telescope has its own folder under `rigs/` with its `settings.json` and `horizon.json`.
 - **Serial ports on Linux** are listed by their stable names (`/dev/serial/by-id/...`, which survive replugging) and as `/dev/ttyUSB0`, `/dev/ttyACM0` and so on. The user running the server must be in the `dialout` group (the service already is).
 - **ASCOM drivers** are Windows programs, so that connection is only offered on Windows. **ASCOM Alpaca** works everywhere.

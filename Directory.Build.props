@@ -1,0 +1,10 @@
+<Project>
+  <!--
+    The version every project is built with. A release build sets the real one from its tag
+    (release.yml passes it to tools/publish-server.ps1 -Version); anything else, built from source,
+    is a development build and doesn't look for updates.
+  -->
+  <PropertyGroup>
+    <Version>0.0.0-dev</Version>
+  </PropertyGroup>
+</Project>

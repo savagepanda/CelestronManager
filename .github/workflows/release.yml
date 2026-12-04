@@ -22,7 +22,11 @@ jobs:
           dotnet-version: 10.0.x
       - name: Publish
         shell: pwsh
-        run: ./tools/publish-server.ps1
+        # The tag (v0.2.0) is the version the server reports and compares with the latest release.
+        # Run by hand (not from a tag), it's a development build.
+        run: |
+          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "" }
+          ./tools/publish-server.ps1 -Version $version
       - name: Package
         run: |
           set -e

@@ -22,6 +22,9 @@ public sealed class ServerConfig
     /// <summary>Key for the server page, where telescopes are added and removed.</summary>
     public string AdminKey { get; set; } = "";
 
+    /// <summary>Look on GitHub once a day for a newer release, to say so on the server page (<see cref="UpdateCheck"/>).</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public static ServerConfig LoadOrCreate(string folder)
