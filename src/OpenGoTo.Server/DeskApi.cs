@@ -122,7 +122,10 @@ public static class DeskApi
                 OperatingSystem.IsWindows() ? s.AscomNote : "ASCOM drivers need Windows. Use ASCOM Alpaca for other brands of mount.",
                 s.AlpacaFound.Select(a => a.ToString()).ToList(),
                 s.SelectedAlpacaFound is { } found ? s.AlpacaFound.IndexOf(found) : -1,
-                s.AlpacaDevice, s.AlpacaNote, s.IsFindingAlpaca),
+                s.AlpacaDevice, s.AlpacaNote, s.IsFindingAlpaca,
+                s.MountsFound.Select(m => m.ToString()).ToList(),
+                s.SelectedMountFound is { } mount ? s.MountsFound.IndexOf(mount) : -1,
+                s.MountsNote, s.IsFindingMounts),
             selected,
             s.SelectionSeq,
             new DeskAlignment(s.AlignmentInfo, [.. s.SyncPoints], s.AlignmentValues.Select(v => new DeskNameValue(v.Name, v.Value)).ToList(),
@@ -199,6 +202,7 @@ public static class DeskApi
         ["refreshSerialPorts"] = (s, _) => s.RefreshSerialPortsCommand,
         ["refreshAscomDrivers"] = (s, _) => s.RefreshAscomDriversCommand,
         ["findAlpaca"] = (s, _) => s.FindAlpacaCommand,
+        ["findMounts"] = (s, _) => s.FindMountsCommand,
         ["clearHorizon"] = (s, _) => s.ClearHorizonCommand,
         ["saveSettings"] = (s, _) => s.SaveSettingsCommand,
         ["useAtlasSky"] = (s, _) => s.UseAtlasSkyCommand,
@@ -271,6 +275,11 @@ public static class DeskApi
         {
             int i = v.GetInt32();
             if (i >= 0 && i < s.AlpacaFound.Count) s.SelectedAlpacaFound = s.AlpacaFound[i];
+        },
+        ["mountFound"] = (s, v) =>
+        {
+            int i = v.GetInt32();
+            if (i >= 0 && i < s.MountsFound.Count) s.SelectedMountFound = s.MountsFound[i];
         },
         ["slewRate"] = (s, v) => s.SlewRate = Math.Clamp(v.GetInt32(), 1, 9),
         ["tracking"] = (s, v) => s.IsTracking = v.GetBoolean(),

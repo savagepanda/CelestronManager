@@ -242,6 +242,7 @@ function renderConnection(force) {
   $("cWifiHelp").hidden = opt.kind !== "WifiAux";
   $("cNet").hidden = !opt.usesNetwork;
   $("cAlpaca").hidden = !opt.usesAlpaca;
+  $("cMounts").hidden = opt.kind !== "WifiAux";
   $("cAscom").hidden = !opt.usesAscomDriver;
   $("cSerial").hidden = !opt.usesSerial;
   setVal($("cHost"), c.host); setVal($("cPort"), c.port); setVal($("cDevice"), c.alpacaDevice);
@@ -257,6 +258,14 @@ function renderConnection(force) {
   setVal(found, c.alpacaFoundIndex);
   setText("cAlpacaNote", c.alpacaNote);
   $("cFind").disabled = c.findingAlpaca;
+  const mounts = $("cMountList"), mountsFound = c.mountsFound || [];
+  const mountsHtml = mountsFound.map((m, i) => `<option value="${i}">${esc(m)}</option>`).join("");
+  if (mounts.dataset.html !== mountsHtml) { mounts.innerHTML = mountsHtml; mounts.dataset.html = mountsHtml; }
+  mounts.hidden = mountsFound.length === 0;
+  setVal(mounts, c.mountsFoundIndex);
+  setText("cMountsNote", c.mountsNote || "");
+  $("cFindMounts").disabled = c.findingMounts || S.telescope.connected || S.telescope.busy;
+  $("cFindMounts").textContent = c.findingMounts ? "Looking…" : "Find mounts";
   const ports = $("cSerialPort");
   const portList = c.serialPorts.includes(c.serialPort) || !c.serialPort ? c.serialPorts : [c.serialPort, ...c.serialPorts];
   const portHtml = portList.map(p => `<option>${esc(p)}</option>`).join("") || "<option value=''>(no serial ports)</option>";
@@ -264,7 +273,7 @@ function renderConnection(force) {
   setVal(ports, c.serialPort);
   $("cConnect").disabled = !S.telescope.canConnect;
   $("cDisconnect").disabled = !S.telescope.connected;
-  [kind, $("cHost"), $("cPort"), $("cDevice"), drivers, ports].forEach(el => el.disabled = S.telescope.connected || S.telescope.busy);
+  [kind, $("cHost"), $("cPort"), $("cDevice"), drivers, ports, mounts].forEach(el => el.disabled = S.telescope.connected || S.telescope.busy);
 }
 $("cKind").onchange = e => setValues({ connection: e.target.value });
 $("cHost").onchange = e => setValues({ host: e.target.value });
@@ -274,6 +283,8 @@ $("cDriver").onchange = e => setValues({ ascomDriver: e.target.value });
 $("cFound").onchange = e => setValues({ alpacaFound: +e.target.value });
 $("cSerialPort").onchange = e => setValues({ serialPort: e.target.value });
 $("cFind").onclick = () => command("findAlpaca");
+$("cFindMounts").onclick = () => command("findMounts");
+$("cMountList").onchange = e => setValues({ mountFound: +e.target.value });
 $("cDriverRefresh").onclick = () => command("refreshAscomDrivers");
 $("cSerialRefresh").onclick = () => command("refreshSerialPorts");
 $("cConnect").onclick = async () => {

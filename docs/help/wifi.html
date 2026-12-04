@@ -303,6 +303,7 @@
     <li>Turn the mounts on <b>one at a time</b>. The device that appears each time is that mount. Note its address next to the owner's name.</li>
     <li><b>Reserve each address</b> (<span class="ui">Reserve</span>, <span class="ui">Static lease</span> or <span class="ui">Bind</span> on the client list). The mount then gets the same address every time, so you only type it in once.</li>
   </ol>
+  <p class="note">No way to reserve addresses (some routers, such as the UniFi Travel Router, and phone hotspots)? OpenGoTo can find the mounts for you: in the telescope's connection panel, press <span class="ui">Find mounts</span> (see <a href="#manager">step 5</a>). Do that at the start of each session, since an address can change.</p>
   <figure>
     <svg class="dia" viewBox="0 0 600 170" role="img" aria-label="A router's client list showing a newly appeared device and its address" style="max-width:600px">
       <rect class="box" x="1" y="1" width="598" height="168" rx="8"/>
@@ -323,7 +324,7 @@
   <ol>
     <li>On the server page, <span class="ui">Add</span> one telescope per mount and give each owner their link or QR code.</li>
     <li>Open the telescope's page. Click the connection button at the top (it says <span class="ui">Not connected ▾</span>).</li>
-    <li>Under <span class="ui">Connect via</span> pick <span class="ui">Evolution WiFi (built-in)</span>. Set <span class="ui">Host</span> to the mount's address from step 4 and leave <span class="ui">Port</span> at <code>2000</code>.</li>
+    <li>Under <span class="ui">Connect via</span> pick <span class="ui">Evolution WiFi (built-in)</span>. Set <span class="ui">Host</span> to the mount's address from step 4 and leave <span class="ui">Port</span> at <code>2000</code>. Or press <span class="ui">Find mounts</span>: the server looks for mounts on its network and lists their addresses, and picking one fills in <span class="ui">Host</span>. Mounts other telescopes on this server are connected to aren't listed. With several mounts listed, the one already in <span class="ui">Host</span> is marked as found; to tell the others apart, have only your mount on, or check the router's client list.</li>
     <li>Press <span class="ui">Connect</span>.</li>
   </ol>
   <figure>
@@ -420,7 +421,7 @@
     <tr><th>What you see</th><th>Try this</th></tr>
     <tr><td>After flipping the switch DOWN, the mount never shows up on the router</td><td>Check the router's 2.4 GHz band is on. Check its security is WPA2, not WPA3 only. If it still won't join a WiFi 6 router, turn off WiFi 6 (802.11ax) on the 2.4 GHz band. Check that the network name and password were typed exactly, capitals included. Then flip the switch UP, restart the mount, and do step 3 again.</td></tr>
     <tr><td>The phone can't see <code>CELESTRON-xx</code> at all</td><td>Make sure the switch is UP. With the mount on, flip the switch back and forth a few times and leave it UP. Then restart the mount.</td></tr>
-    <tr><td>OpenGoTo can't connect, or connects and drops</td><td>Close SkyPortal on every phone. Check the address on the router's client list: without a reservation it can change. Check that the server computer is on the travel router, not on another network.</td></tr>
+    <tr><td>OpenGoTo can't connect, or connects and drops</td><td>Close SkyPortal on every phone. Press <span class="ui">Find mounts</span>, or check the address on the router's client list: without a reservation it can change. Check that the server computer is on the travel router, not on another network.</td></tr>
     <tr><td>One telescope works and the others don't</td><td>Each telescope in OpenGoTo needs its own mount's address. Two telescopes set to the same address, or to <code>1.2.3.4</code>, won't work.</td></tr>
     <tr><td>The router has no internet from the phone</td><td>Try another USB cable: many only charge. Unplug the phone, turn tethering off and on, and plug it in again. On an iPhone, keep the phone unlocked until it asks to <span class="ui">Trust</span> the router. Check that the phone has mobile data and that your plan allows tethering.</td></tr>
   </table>

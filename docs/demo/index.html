@@ -284,6 +284,10 @@
     <label for="cHost">Host</label><input id="cHost" type="text"><span></span>
     <label for="cPort">Port</label><input id="cPort" type="text"><span></span>
   </div>
+  <div id="cMounts">
+    <div class="row"><button id="cFindMounts" title="Look for Evolution mounts on this computer's network">Find mounts</button><select id="cMountList" class="grow" hidden></select></div>
+    <p id="cMountsNote" class="muted small"></p>
+  </div>
   <div id="cAlpaca">
     <div class="form"><label for="cDevice">Device</label><input id="cDevice" type="text" title="Alpaca device number; 0 unless the server has several telescopes"><button id="cFind" title="Look for Alpaca telescopes on this network">Find</button></div>
     <select id="cFound" hidden></select>

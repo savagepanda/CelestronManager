@@ -54,6 +54,7 @@
     }
     log = (await load("log.json")).filter(l => /^Loaded/.test(l.message)).reverse(); // not the recorder's own steps
     S.settings.mapTilesEnabled = true; // straight from openstreetmap.org
+    S.connection = { mountsFound: [], mountsFoundIndex: -1, mountsNote: "", findingMounts: false, ...S.connection }; // recorded before Find mounts
     S.connection.kind = "SimulatorAux";
     S.lastMessage = "";
     addLog(`Demo: the sky over ${DEMO.place} as it was on ${new RealDate(DEMO.recordedMs).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}, with a simulated telescope.`);
@@ -405,6 +406,7 @@
         addLog("Alignment cleared.");
         return ok();
       case "clearSelection": S.selected = null; S.selectionSeq++; changed = true; return ok();
+      case "findMounts": return no("Finding mounts on your network isn't in this demo: the server does it.");
       case "saveSettings": addLog("Settings saved (in this demo, until the page is closed)."); return ok();
       case "nudge": case "resetCorrection": return no("Fine-tuning the pointing isn't in this demo.");
       default: return ok();

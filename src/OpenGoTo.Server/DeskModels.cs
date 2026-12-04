@@ -34,7 +34,8 @@ public sealed record DeskConnectionOption(string Kind, string Label, string Help
 public sealed record DeskConnection(
     string Kind, IReadOnlyList<DeskConnectionOption> Options, string Host, string Port, string SerialPort, IReadOnlyList<string> SerialPorts,
     IReadOnlyList<AscomDriverRow> AscomDrivers, string? AscomDriver, string AscomNote,
-    IReadOnlyList<string> AlpacaFound, int AlpacaFoundIndex, string AlpacaDevice, string AlpacaNote, bool FindingAlpaca);
+    IReadOnlyList<string> AlpacaFound, int AlpacaFoundIndex, string AlpacaDevice, string AlpacaNote, bool FindingAlpaca,
+    IReadOnlyList<string> MountsFound, int MountsFoundIndex, string MountsNote, bool FindingMounts);
 
 public sealed record AscomDriverRow(string ProgId, string Name);
 

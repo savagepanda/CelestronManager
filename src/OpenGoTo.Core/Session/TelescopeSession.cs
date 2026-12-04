@@ -225,6 +225,63 @@ public partial class TelescopeSession : ObservableObject
         AlpacaDevice = value.DeviceNumber.ToString(CultureInfo.InvariantCulture);
     }
 
+    // --- Evolution mounts on the router ---------------------------------------------------------
+
+    public ObservableCollection<FoundMount> MountsFound { get; } = [];
+    [ObservableProperty] private FoundMount? _selectedMountFound;
+    [ObservableProperty] private string _mountsNote = "";
+    [ObservableProperty] private bool _isFindingMounts;
+
+    /// <summary>
+    /// Looks for Evolution mounts on this computer's networks, so a mount whose address the router
+    /// changed can be found again. Mounts other telescopes here are connected to are left out.
+    /// </summary>
+    [RelayCommand]
+    private async Task FindMountsAsync()
+    {
+        IsFindingMounts = true;
+        MountsNote = "Looking for mounts on this network...";
+        try
+        {
+            var inUse = TcpTransport.OpenHosts(AuxMount.DefaultWifiPort);
+            var found = await EvolutionFinder.FindAsync(inUse, Timeout(60));
+            MountsFound.Clear();
+            foreach (var f in found) MountsFound.Add(f);
+            string current = Host.Trim();
+            SelectedMountFound = MountsFound.FirstOrDefault(m => m.Host == current) ?? (MountsFound.Count == 1 ? MountsFound[0] : null);
+            string others = inUse.Count switch
+            {
+                0 => "",
+                1 => " The mount another telescope here is connected to isn't listed.",
+                _ => $" The {inUse.Count} mounts other telescopes here are connected to aren't listed.",
+            };
+            MountsNote = found.Count switch
+            {
+                0 => "No mounts answered. Check the mount is on, its WiFi switch is DOWN, and this computer is on the same router." + others,
+                _ when found.Any(m => m.Host == current) => $"Found {Plural(found.Count, "mount")}. This telescope's address, {current}, is one of them." + others,
+                1 => "Found 1 mount." + others,
+                _ => $"Found {found.Count} mounts; pick yours. Not sure which? Turn the others off, or check the router's list of devices." + others,
+            };
+        }
+        catch (Exception ex)
+        {
+            MountsNote = $"Search failed: {ex.Message}";
+        }
+        finally
+        {
+            IsFindingMounts = false;
+        }
+    }
+
+    private static string Plural(int n, string what) => n == 1 ? $"1 {what}" : $"{n} {what}s";
+
+    partial void OnSelectedMountFoundChanged(FoundMount? value)
+    {
+        if (value is null) return;
+        Host = value.Host;
+        Port = AuxMount.DefaultWifiPort.ToString(CultureInfo.InvariantCulture);
+    }
+
     [RelayCommand]
     private void RefreshSerialPorts()
     {

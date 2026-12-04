@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO.Ports;
 using System.Net.Sockets;
 
@@ -20,8 +21,15 @@ public interface ITransport : IAsyncDisposable
 
 public sealed class TcpTransport(string host, int port) : ITransport
 {
+    private static readonly ConcurrentDictionary<TcpTransport, string> Open = new();
     private TcpClient? _client;
     private NetworkStream? _stream;
+
+    /// <summary>The hosts this program has a connection open to on <paramref name="port"/>, e.g. mounts other telescopes here use.</summary>
+    public static IReadOnlyList<string> OpenHosts(int port) =>
+        Open.Where(o => o.Key.Port == port).Select(o => o.Value).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    private int Port => port;
 
     public string Description => $"{host}:{port}";
     public bool IsOpen => _client?.Connected == true;
@@ -42,6 +50,7 @@ public sealed class TcpTransport(string host, int port) : ITransport
             throw new IOException($"Timed out connecting to {host}:{port}. Check that this PC is on the telescope's WiFi network.");
         }
         _stream = _client.GetStream();
+        Open[this] = host.Trim();
     }
 
     public Task WriteAsync(ReadOnlyMemory<byte> data, CancellationToken ct) =>
@@ -60,6 +69,7 @@ public sealed class TcpTransport(string host, int port) : ITransport
 
     public ValueTask DisposeAsync()
     {
+        Open.TryRemove(this, out _);
         _stream?.Dispose();
         _client?.Dispose();
         _stream = null;
