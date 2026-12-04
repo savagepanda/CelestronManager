@@ -77,21 +77,26 @@ public partial class HelpTests
     public void The_apps_open_articles_that_exist()
     {
         var ids = ArticleIds();
-        var wanted = new List<(string From, string Id)>();
+        var wifiIds = ElementId().Matches(Read("docs", "help", "wifi.html")).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        var wanted = new List<(string From, string Page, string Id)>();
         // Links into the help from the phone remote, the server page, the browser UI and the wifi page.
         foreach (var file in new[] { new[] { "src", "OpenGoTo.Core", "Phone", "phone.html" }, ["src", "OpenGoTo.Server", "Pages", "server.html"],
                      ["src", "OpenGoTo.Server", "Pages", "desk.html"], ["docs", "help", "wifi.html"] })
-            wanted.AddRange(HelpLink().Matches(Read(file)).Select(m => (file[^1], m.Groups[1].Value)));
+            wanted.AddRange(HelpLink().Matches(Read(file)).Select(m => (file[^1], m.Groups[1].Value, m.Groups[2].Value)));
         // The browser UI's ? button: the article for each page.
         string desk = Read("src", "OpenGoTo.Server", "Pages", "desk.js");
         string map = DeskHelpMap().Match(desk).Groups[1].Value;
         Assert.NotEmpty(map);
-        wanted.AddRange(QuotedValue().Matches(map).Select(m => ("desk.js", m.Groups[1].Value)));
-        wanted.Add(("desk.js", DeskHelpDefault().Match(desk).Groups[1].Value));
+        wanted.AddRange(QuotedValue().Matches(map).Select(m => ("desk.js", "", m.Groups[1].Value)));
+        wanted.Add(("desk.js", "", DeskHelpDefault().Match(desk).Groups[1].Value));
 
         Assert.Contains(wanted, w => w.From == "desk.js");
-        foreach (var (from, id) in wanted)
-            Assert.True(ids.Contains(id), $"{from} opens the help at #{id}, which isn't an article.");
+        foreach (var (from, page, id) in wanted)
+        {
+            // The index's articles, or a section of the wifi page.
+            if (page == "wifi") Assert.True(wifiIds.Contains(id), $"{from} opens /help/wifi at #{id}, which isn't on that page.");
+            else Assert.True(page == "" && ids.Contains(id), $"{from} opens /help/{page} at #{id}, which isn't an article.");
+        }
     }
 
     [GeneratedRegex(@"<article id=""([\w-]+)""")]
@@ -106,8 +111,11 @@ public partial class HelpTests
     [GeneratedRegex(@"href=""#([\w-]+)""")]
     private static partial Regex InternalLink();
 
-    [GeneratedRegex(@"/help/[^""#]*#([\w-]+)""")]
+    [GeneratedRegex(@"/help/([^""#]*)#([\w-]+)""")]
     private static partial Regex HelpLink();
+
+    [GeneratedRegex(@"\sid=""([\w-]+)""")]
+    private static partial Regex ElementId();
 
     [GeneratedRegex(@"const helpArticles = \{([^}]*)\}")]
     private static partial Regex DeskHelpMap();
