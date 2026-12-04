@@ -157,7 +157,7 @@
   <!-- ===================================================================== -->
   <h2 id="need">2. What you need</h2>
   <ul>
-    <li><b>A travel router</b> (any small WiFi router works). Give it a simple network name and password. Make sure its <b>2.4 GHz</b> band is on: the mount's WiFi uses 2.4 GHz and can't see a 5 GHz-only network. It does <i>not</i> need internet. To add internet anyway, see <a href="#internet">section 7</a>.</li>
+    <li><b>A travel router</b> (any small WiFi router works). Give it a simple network name and password. Make sure its <b>2.4 GHz</b> band is on: the mount's WiFi uses 2.4 GHz and can't see a 5 GHz-only network. Set the security to <b>WPA2</b> (or <span class="ui">WPA2/WPA3</span> mixed), not WPA3 only: the mount's older WiFi chip may not join a WPA3-only network. It does <i>not</i> need internet. To add internet anyway, see <a href="#internet">section 7</a>.</li>
     <li><b>A phone or tablet with Celestron's SkyPortal app</b>, used only for this setup.</li>
     <li><b>A pen tip or small screwdriver</b> to reach the mount's recessed <span class="ui">WiFi</span> switch.</li>
     <li>The <b>server computer</b> joined to the same router, by cable or WiFi.</li>
@@ -418,7 +418,7 @@
   <h2 id="trouble">8. If something doesn't work</h2>
   <table>
     <tr><th>What you see</th><th>Try this</th></tr>
-    <tr><td>After flipping the switch DOWN, the mount never shows up on the router</td><td>Check the router's 2.4 GHz band is on. Check that the network name and password were typed exactly, capitals included. Then flip the switch UP, restart the mount, and do step 3 again.</td></tr>
+    <tr><td>After flipping the switch DOWN, the mount never shows up on the router</td><td>Check the router's 2.4 GHz band is on. Check its security is WPA2, not WPA3 only. If it still won't join a WiFi 6 router, turn off WiFi 6 (802.11ax) on the 2.4 GHz band. Check that the network name and password were typed exactly, capitals included. Then flip the switch UP, restart the mount, and do step 3 again.</td></tr>
     <tr><td>The phone can't see <code>CELESTRON-xx</code> at all</td><td>Make sure the switch is UP. With the mount on, flip the switch back and forth a few times and leave it UP. Then restart the mount.</td></tr>
     <tr><td>OpenGoTo can't connect, or connects and drops</td><td>Close SkyPortal on every phone. Check the address on the router's client list: without a reservation it can change. Check that the server computer is on the travel router, not on another network.</td></tr>
     <tr><td>One telescope works and the others don't</td><td>Each telescope in OpenGoTo needs its own mount's address. Two telescopes set to the same address, or to <code>1.2.3.4</code>, won't work.</td></tr>
