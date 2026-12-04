@@ -64,7 +64,8 @@
     <a href="#address">4. Find each mount's address</a><br>
     <a href="#manager">5. Connect it in OpenGoTo</a><br>
     <a href="#back">6. Going back to the mount's own WiFi</a><br>
-    <a href="#trouble">7. If something doesn't work</a>
+    <a href="#internet">7. Internet from a phone's 5G</a><br>
+    <a href="#trouble">8. If something doesn't work</a>
   </div>
 
   <!-- ===================================================================== -->
@@ -156,7 +157,7 @@
   <!-- ===================================================================== -->
   <h2 id="need">2. What you need</h2>
   <ul>
-    <li><b>A travel router</b> (any small WiFi router works). Give it a simple network name and password. Make sure its <b>2.4 GHz</b> band is on: the mount's WiFi uses 2.4 GHz and can't see a 5 GHz-only network. It does <i>not</i> need internet.</li>
+    <li><b>A travel router</b> (any small WiFi router works). Give it a simple network name and password. Make sure its <b>2.4 GHz</b> band is on: the mount's WiFi uses 2.4 GHz and can't see a 5 GHz-only network. It does <i>not</i> need internet. To add internet anyway, see <a href="#internet">section 7</a>.</li>
     <li><b>A phone or tablet with Celestron's SkyPortal app</b>, used only for this setup.</li>
     <li><b>A pen tip or small screwdriver</b> to reach the mount's recessed <span class="ui">WiFi</span> switch.</li>
     <li>The <b>server computer</b> joined to the same router, by cable or WiFi.</li>
@@ -345,13 +346,83 @@
   <p>To use the mount on its own again, push the WiFi switch back <b>UP</b> and restart the mount. <code>CELESTRON-xx</code> comes back at <code>1.2.3.4</code>. The router settings stay saved, so next time you only flip the switch DOWN again.</p>
 
   <!-- ===================================================================== -->
-  <h2 id="trouble">7. If something doesn't work</h2>
+  <h2 id="internet">7. Internet from a phone's 5G</h2>
+  <p>Nothing here needs internet: pointing, tracking and control all run on the router's own network. With internet, OpenGoTo can also check for and install updates, refresh satellite orbits (it keeps the last ones for a while), show maps, and look up objects and aircraft.</p>
+  <p>A phone with mobile data can give the router internet. The phone stays the router's <b>internet source</b>, and everything else, mounts and server included, stays on the router's WiFi. The mounts don't notice the change, so nothing in step 3 needs redoing.</p>
+
+  <figure>
+    <svg class="dia" viewBox="0 0 760 200" role="img" aria-label="A phone with 5G plugged into the travel router by USB; the mounts, the server and the phones join the router's WiFi">
+      <text x="380" y="22" text-anchor="middle" class="t-hi t-lg">Phone's 5G as the router's internet</text>
+      <!-- the internet -->
+      <g transform="translate(70 110)">
+        <ellipse rx="52" ry="30" class="ln-dim"/>
+        <text y="5" text-anchor="middle" class="t-dim">Internet</text>
+      </g>
+      <path class="wave" d="M122 110 q14 -12 28 0 q14 12 28 0"/>
+      <text x="150" y="134" text-anchor="middle" class="t-sm t-dim">5G</text>
+      <!-- phone -->
+      <g transform="translate(210 110)">
+        <rect class="box-hi" x="-16" y="-30" width="32" height="60" rx="5"/>
+        <text y="50" text-anchor="middle" class="t-sm">phone</text>
+      </g>
+      <path class="ln" d="M226 110 L330 110"/>
+      <text x="278" y="102" text-anchor="middle" class="t-sm t-hi">USB cable</text>
+      <!-- router -->
+      <g transform="translate(400 110)">
+        <rect class="box-hi" x="-70" y="-26" width="140" height="52" rx="8"/>
+        <path class="ln" d="M-40 -26 V-44 M40 -26 V-44"/>
+        <text y="-3" text-anchor="middle" class="t-hi">Travel router</text>
+        <text y="15" text-anchor="middle" class="t-sm t-dim">network "StarParty"</text>
+      </g>
+      <!-- everything on the router's WiFi -->
+      <path class="ln" d="M470 96 L590 60"/>
+      <path class="ln" d="M470 110 L590 110"/>
+      <path class="ln" d="M470 124 L590 160"/>
+      <g transform="translate(640 60)"><use href="#mount"/></g>
+      <text x="690" y="64" class="t-sm">mounts</text>
+      <g transform="translate(640 110)">
+        <rect class="box-hi" x="-46" y="-14" width="92" height="28" rx="5"/>
+        <text y="5" text-anchor="middle" class="t-hi">Server</text>
+      </g>
+      <g transform="translate(640 162)">
+        <rect class="box" x="-34" y="-18" width="20" height="34" rx="4"/>
+        <rect class="box" x="-10" y="-18" width="20" height="34" rx="4"/>
+        <rect class="box" x="14" y="-18" width="20" height="34" rx="4"/>
+      </g>
+      <text x="690" y="166" class="t-sm">phones</text>
+    </svg>
+    <figcaption>The phone is the router's internet; the router is still everyone's network.</figcaption>
+  </figure>
+
+  <h3 style="margin-top:16px">Best: plug the phone into the router (USB tethering)</h3>
+  <ol>
+    <li>Connect the phone to the router's <b>USB port</b> with a cable that carries data, not just power.</li>
+    <li>On the phone, turn tethering on:
+      <ul>
+        <li><b>Android:</b> <span class="ui">Settings → Network → Hotspot &amp; tethering → USB tethering</span>.</li>
+        <li><b>iPhone:</b> turn on <span class="ui">Personal Hotspot</span>, then tap <span class="ui">Trust</span> when the phone asks about the router.</li>
+      </ul>
+    </li>
+    <li>In the router's admin page, pick <span class="ui">Tethering</span> (or <span class="ui">USB modem</span>) as its internet source.</li>
+  </ol>
+  <p>The router charges the phone all night, and the phone's WiFi stays free: the phone can join the router's WiFi too and still be a remote for a telescope.</p>
+
+  <h3 style="margin-top:16px">Otherwise: the router joins the phone's hotspot</h3>
+  <p>If the router has no USB port, or it doesn't support tethering, turn on the phone's WiFi hotspot. Then, in the router's admin page, pick <span class="ui">Repeater</span> (also called <span class="ui">WISP</span>) and choose the phone's hotspot. The router keeps its own network for everyone else.</p>
+  <p class="note">In this setup <b>that phone can't be a remote</b>. It's outside the router's network, and most phones can't join another WiFi network while they run a hotspot. Use another phone or a tablet on the router's WiFi. Bring a power bank too: a hotspot runs the phone's battery down fast.</p>
+
+  <h3 style="margin-top:16px">Mind the data</h3>
+  <p>OpenGoTo itself uses little data. The server computer may use a lot more: on Windows, mark the router's network as metered (<span class="ui">Settings → Network &amp; internet → WiFi → </span>the network<span class="ui"> → Metered connection</span>) so Windows Update and cloud sync wait until you're home.</p>
+
+  <!-- ===================================================================== -->
+  <h2 id="trouble">8. If something doesn't work</h2>
   <table>
     <tr><th>What you see</th><th>Try this</th></tr>
     <tr><td>After flipping the switch DOWN, the mount never shows up on the router</td><td>Check the router's 2.4 GHz band is on. Check that the network name and password were typed exactly, capitals included. Then flip the switch UP, restart the mount, and do step 3 again.</td></tr>
     <tr><td>The phone can't see <code>CELESTRON-xx</code> at all</td><td>Make sure the switch is UP. With the mount on, flip the switch back and forth a few times and leave it UP. Then restart the mount.</td></tr>
     <tr><td>OpenGoTo can't connect, or connects and drops</td><td>Close SkyPortal on every phone. Check the address on the router's client list: without a reservation it can change. Check that the server computer is on the travel router, not on another network.</td></tr>
     <tr><td>One telescope works and the others don't</td><td>Each telescope in OpenGoTo needs its own mount's address. Two telescopes set to the same address, or to <code>1.2.3.4</code>, won't work.</td></tr>
+    <tr><td>The router has no internet from the phone</td><td>Try another USB cable: many only charge. Unplug the phone, turn tethering off and on, and plug it in again. On an iPhone, keep the phone unlocked until it asks to <span class="ui">Trust</span> the router. Check that the phone has mobile data and that your plan allows tethering.</td></tr>
   </table>
   <p class="muted">The SkyPortal steps follow Celestron's NexStar Evolution and SkyPortal WiFi manuals (<a href="https://s3.amazonaws.com/celestron-site-support-files/support_files/CELESTRON_NexStarEVOLUTION_Manual.pdf">Evolution manual</a>, Appendix B "Advanced WiFi"). Menu names can differ slightly between SkyPortal versions.</p>
 </main>

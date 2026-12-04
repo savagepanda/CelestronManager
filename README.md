@@ -169,6 +169,8 @@ The server must be able to reach every mount, so:
   4. Find the mount's address in the router's client list, reserve it, and enter it (port `2000`) in that telescope's Connection settings.
 
   The server has a step-by-step guide with diagrams at `/help/wifi`, also linked from the server page and the connection panel.
+
+  The router doesn't need internet. To give it some from a phone's mobile data (for updates, satellite orbits, maps and lookups), plug the phone into the router's USB port, turn on **USB tethering** (Android) or **Personal Hotspot** (iPhone), and pick tethering as the router's internet source. Everything else stays on the router's WiFi, so the mounts need no changes, and the phone can still join the router's WiFi as a remote. If the router can't tether, it can join the phone's hotspot in repeater (WISP) mode instead. That phone then can't be a remote, because it's outside the router's network. See `/help/wifi#internet`.
 - **USB / serial:** every cable goes to the server's USB ports, which only suits telescopes close together.
 - Otherwise, run one server (a Pi, say) per telescope: that always works, Direct Connect included.
 
