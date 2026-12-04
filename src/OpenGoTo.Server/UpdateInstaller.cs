@@ -20,7 +20,8 @@ public sealed record UpdateManifestFile(string Name, string Rid, long Size, stri
 /// <param name="Reason">Why not, when it can't.</param>
 /// <param name="Busy">An update is being downloaded or installed.</param>
 /// <param name="Message">How the last or current update is going.</param>
-public sealed record UpdateInstallStatus(bool CanInstall, string? Reason, bool Busy, string? Message);
+/// <param name="Installed">The version installed and waiting for a restart, if any.</param>
+public sealed record UpdateInstallStatus(bool CanInstall, string? Reason, bool Busy, string? Message, string? Installed);
 
 /// <summary>How an update went.</summary>
 /// <param name="Restarting">The server restarts by itself in a moment; otherwise the user has to restart it.</param>
@@ -62,6 +63,7 @@ public sealed class UpdateInstaller
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Lazy<string?> _cannot;
     private string? _message;
+    private volatile string? _installed;
 
     /// <param name="currentVersion">This server's version.</param>
     /// <param name="keys">Public keys (PEM) the manifest may be signed with.</param>
@@ -104,7 +106,7 @@ public sealed class UpdateInstaller
         return os is null || arch is null ? null : $"{os}-{arch}";
     }
 
-    public UpdateInstallStatus Status => new(_cannot.Value is null, _cannot.Value, _gate.CurrentCount == 0, _message);
+    public UpdateInstallStatus Status => new(_cannot.Value is null, _cannot.Value, _gate.CurrentCount == 0, _message, _installed);
 
     public UpdateRestart Restart => _restart;
 
@@ -141,7 +143,10 @@ public sealed class UpdateInstaller
         if (!await _gate.WaitAsync(0, ct)) return new(false, "An update is already being installed.");
         try
         {
+            // Installing again before the restart would put the new version over the kept ".old" one.
+            if (_installed is { } done) return new(false, $"OpenGoTo {done} is already installed. Restart the server to finish.");
             var result = await InstallCoreAsync(release, ct);
+            if (result.Ok) _installed = release.Version;
             _message = result.Message;
             if (result.Ok) _log.LogInformation("{Message}", result.Message);
             else _log.LogWarning("Update to {Version} failed: {Message}", release.Version, result.Message);

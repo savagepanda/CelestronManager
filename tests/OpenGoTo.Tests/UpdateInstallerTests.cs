@@ -82,6 +82,22 @@ public sealed class UpdateInstallerTests : IDisposable
     }
 
     [Fact]
+    public async Task InstallsOnlyOnceBeforeTheRestart()
+    {
+        // A second click (say after reloading the page) would put the new version over the kept old one.
+        File.WriteAllText(Exe, "old server");
+        Publish();
+        var installer = Installer();
+        Assert.True((await installer.InstallAsync(Release)).Ok);
+        Assert.Equal("0.2.0", installer.Status.Installed);
+
+        var again = await installer.InstallAsync(Release);
+        Assert.False(again.Ok);
+        Assert.Contains("already installed", again.Message);
+        Assert.Equal("old server", File.ReadAllText(Exe + ".old"));
+    }
+
+    [Fact]
     public async Task TrustsTheSpareKeyToo()
     {
         File.WriteAllText(Exe, "old server");

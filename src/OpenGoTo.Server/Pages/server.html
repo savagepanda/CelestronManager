@@ -168,16 +168,18 @@ function showVersion(about) {
   const show = !!u && (updating || localStorage.getItem("ogtSkipUpdate") !== u.version);
   box.hidden = !show;
   if (!show) return;
-  const key = u.version + (inst.canInstall ? ":install" : ":manual");
+  const canInstall = inst.canInstall && !inst.installed; // installed, waiting for a restart: nothing to click
+  const key = u.version + (canInstall ? ":install" : inst.installed ? ":installed" : ":manual");
   if (box.dataset.key !== key) {
     box.dataset.key = key;
-    const how = inst.canInstall
+    const how = inst.installed ? ""
+      : canInstall
       ? `<b>Update now</b> downloads it, checks that it is signed by OpenGoTo's release key and installs it, then the server restarts. Connected telescopes disconnect for a moment. Your telescopes and settings are kept.`
       : `${esc(inst.reason || "")} Download it from the release page, then install it the way you installed this one: run <code>install.sh</code> or <code>install-service.ps1</code> again from the new download, or replace <code>opengoto-server</code> and start it again. Your telescopes and settings are kept.`;
     box.innerHTML = `<h2>OpenGoTo ${esc(u.version)} is out <small>this server runs ${esc(about.version)}</small></h2>
       <p class="muted">${how}</p>
       <p id="updateMsg"></p>
-      <div class="actions">${inst.canInstall ? '<button class="primary" id="updateNow">Update now</button>' : ""}<button id="openRelease">Release page</button><button id="skipUpdate">Not now</button></div>`;
+      <div class="actions">${canInstall ? '<button class="primary" id="updateNow">Update now</button>' : ""}<button id="openRelease">Release page</button><button id="skipUpdate">Not now</button></div>`;
     $("openRelease").onclick = () => window.open(u.url, "_blank", "noopener");
     $("skipUpdate").onclick = () => { localStorage.setItem("ogtSkipUpdate", u.version); box.hidden = true; };
     if ($("updateNow")) $("updateNow").onclick = () => installUpdate(u.version);
