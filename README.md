@@ -130,7 +130,13 @@ Or run it in a terminal: `./opengoto-server --data ~/opengoto`. The server print
 
 ### Updating
 
-The server looks on GitHub for a newer release when it starts and then once a day. When there is one, the server page shows a notice with a link to it, and the server's log says so too. It doesn't download or install anything. To update, get the new download and install it the way you installed this one: run `install.sh` or `install-service.ps1` again from its folder, or replace `opengoto-server` and start it again. Your telescopes and settings are kept. The server page shows which version is running. To turn the check off, set `CheckForUpdates` to `false` in `server.json`. Builds from source are versioned `0.0.0-dev` and don't check.
+The server looks on GitHub for a newer release when it starts and then once a day, and the server page says when one is out. Click **Update now** there: the server downloads the new version, checks it (below), swaps it in and restarts if it runs as a service. Run by hand, it asks you to start it again. Your telescopes and settings are kept, and connected telescopes disconnect while it restarts. The previous version stays next to it as `opengoto-server.old` (`opengoto-server.exe.old` on Windows): to go back, stop the server and rename it back.
+
+- **Linux service:** installs made before version 0.1.2 belong to root, so the service can't replace itself. Run `sudo ./install.sh` from a new download once; after that, **Update now** works.
+- **Anything else** it can't update (no write access to its folder, or built from source) gets the manual way on the server page: install the new download as you installed this one. Changes to `install.sh` or the service files only arrive that way too.
+- To stop the server looking, set `CheckForUpdates` to `false` in `server.json`. Builds from source are versioned `0.0.0-dev`, and they neither look nor update.
+
+**How an update is checked.** Each release has a `manifest.json` listing every download's SHA-256, and `manifest.sig`, its signature by OpenGoTo's release key (ECDSA P-256). The server installs a download only if the signature checks out against a public key built into it ([UpdateKeys.cs](src/OpenGoTo.Server/UpdateKeys.cs)), the download matches the manifest, and the version is newer than its own. The private key is a GitHub Actions secret (`UPDATE_SIGNING_KEY`) used only by the release workflow; a spare key is kept offline in case it is ever lost or leaked.
 
 ### Using it
 

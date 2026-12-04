@@ -39,6 +39,21 @@ jobs:
           done
           cp ../../LICENSE ../../THIRD_PARTY_NOTICES.md win-x64/
           (cd win-x64 && zip -qr "../../../dist/opengoto-server-win-x64.zip" .)
+      # The servers install an update only if manifest.sig checks out with a public key built into them
+      # (UpdateKeys.cs) and the download matches the manifest's SHA-256. A release without it can't be
+      # installed from the server page, so a tag fails here rather than publish one.
+      - name: Sign the update manifest
+        if: github.ref_type == 'tag'
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -e
+          [ -n "$UPDATE_SIGNING_KEY" ] || { echo "::error::The UPDATE_SIGNING_KEY secret is not set."; exit 1; }
+          python3 tools/update-manifest.py dist "$GITHUB_REF_NAME"
+          key="$RUNNER_TEMP/update-key.pem"
+          printf '%s\n' "$UPDATE_SIGNING_KEY" > "$key"
+          openssl dgst -sha256 -sign "$key" -out dist/manifest.sig dist/manifest.json
+          rm -f "$key"
       - uses: actions/upload-artifact@v4
         with:
           name: server

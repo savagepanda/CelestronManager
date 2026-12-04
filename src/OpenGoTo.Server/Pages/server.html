@@ -143,25 +143,68 @@ async function load() {
     const day = list.rigs.length > 0 && list.rigs.every(r => !r.info.dark);
     document.documentElement.classList.toggle("day", day);
     localStorage.setItem("ogtDay", day ? "1" : "0");
+    connectedCount = list.rigs.filter(r => r.info.connected).length;
     showVersion(list.server);
     await render(list);
-  } catch (e) { $("err").textContent = e.message; }
+  } catch (e) { if (!updating?.restarting) $("err").textContent = e.message; } // the server is down while it restarts
 }
 
 // The server looks for a newer release once a day; say so here until it's installed or put off.
+let updating = null; // { to, text, restarting } while this page is installing an update
+let connectedCount = 0;
+
 function showVersion(about) {
   if (!about) return;
   $("version").textContent = " · " + (about.version.endsWith("-dev") ? "development build" : "version " + about.version);
-  const u = about.update, box = $("update");
-  const show = !!u && localStorage.getItem("ogtSkipUpdate") !== u.version;
+  const box = $("update");
+  if (updating && about.version === updating.to) {
+    updating = null;
+    box.hidden = false; box.dataset.key = "done";
+    box.innerHTML = `<h2>Updated to OpenGoTo ${esc(about.version)}</h2><p class="muted">The server is running the new version. Your telescopes and settings are as they were; connect any that were connected before.</p>`;
+    return;
+  }
+  if (box.dataset.key === "done") return;
+  const u = about.update, inst = about.install || {};
+  const show = !!u && (updating || localStorage.getItem("ogtSkipUpdate") !== u.version);
   box.hidden = !show;
-  if (!show || box.dataset.version === u.version) return;
-  box.dataset.version = u.version;
-  box.innerHTML = `<h2>OpenGoTo ${esc(u.version)} is out <small>this server runs ${esc(about.version)}</small></h2>
-    <p class="muted">Download it from the release page, then install it the way you installed this one: run <code>install.sh</code> or <code>install-service.ps1</code> again from the new download, or replace <code>opengoto-server</code> and start it again. Your telescopes and settings are kept.</p>
-    <div class="actions"><button class="primary" id="openRelease">Release page</button><button id="skipUpdate">Not now</button></div>`;
-  $("openRelease").onclick = () => window.open(u.url, "_blank", "noopener");
-  $("skipUpdate").onclick = () => { localStorage.setItem("ogtSkipUpdate", u.version); box.hidden = true; };
+  if (!show) return;
+  const key = u.version + (inst.canInstall ? ":install" : ":manual");
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    const how = inst.canInstall
+      ? `<b>Update now</b> downloads it, checks that it is signed by OpenGoTo's release key and installs it, then the server restarts. Connected telescopes disconnect for a moment. Your telescopes and settings are kept.`
+      : `${esc(inst.reason || "")} Download it from the release page, then install it the way you installed this one: run <code>install.sh</code> or <code>install-service.ps1</code> again from the new download, or replace <code>opengoto-server</code> and start it again. Your telescopes and settings are kept.`;
+    box.innerHTML = `<h2>OpenGoTo ${esc(u.version)} is out <small>this server runs ${esc(about.version)}</small></h2>
+      <p class="muted">${how}</p>
+      <p id="updateMsg"></p>
+      <div class="actions">${inst.canInstall ? '<button class="primary" id="updateNow">Update now</button>' : ""}<button id="openRelease">Release page</button><button id="skipUpdate">Not now</button></div>`;
+    $("openRelease").onclick = () => window.open(u.url, "_blank", "noopener");
+    $("skipUpdate").onclick = () => { localStorage.setItem("ogtSkipUpdate", u.version); box.hidden = true; };
+    if ($("updateNow")) $("updateNow").onclick = () => installUpdate(u.version);
+  }
+  $("updateMsg").textContent = updating ? updating.text : inst.message || ""; // the last try's outcome stays
+  if ($("updateNow")) $("updateNow").disabled = !!updating || !!inst.busy;
+}
+
+async function installUpdate(version) {
+  const warn = connectedCount > 0 ? ` ${connectedCount === 1 ? "The connected telescope disconnects" : connectedCount + " connected telescopes disconnect"} while the server restarts.` : "";
+  if (!confirm(`Install OpenGoTo ${version} now?${warn}`)) return;
+  updating = { to: version, text: "Downloading and checking the update. This can take a few minutes on a slow connection…" };
+  $("updateMsg").textContent = updating.text; $("updateNow").disabled = true;
+  try {
+    const r = await api("update", "POST", {});
+    updating.text = r.message; updating.restarting = r.restarting;
+    $("updateMsg").textContent = r.message;
+  } catch (e) {
+    updating = null;
+    $("updateMsg").textContent = e.message; $("updateNow").disabled = false;
+    return;
+  }
+  // Look every 2 seconds until the new version answers (for a few minutes).
+  for (let i = 0; updating?.restarting && i < 120; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    await load();
+  }
 }
 
 $("add").onclick = async () => {

@@ -6,7 +6,8 @@ namespace OpenGoTo.Server;
 /// <summary>A release newer than the running server.</summary>
 /// <param name="Version">Its version, without the tag's "v".</param>
 /// <param name="Url">Its page on GitHub, with the downloads.</param>
-public sealed record LatestRelease(string Version, string Url);
+/// <param name="Tag">Its tag, such as "v0.2.0", which names its download folder.</param>
+public sealed record LatestRelease(string Version, string Url, string Tag);
 
 /// <summary>
 /// Looks for a newer release on GitHub when the server starts and then once a day, so the server
@@ -88,7 +89,7 @@ public sealed class UpdateCheck : BackgroundService
         string fallback = AppInfo.ProjectUrl + "/releases/latest";
         string url = root.TryGetProperty("html_url", out var u) && u.GetString() is { } s
             && s.StartsWith(AppInfo.ProjectUrl + "/releases/", StringComparison.Ordinal) ? s : fallback;
-        return new LatestRelease(version, url);
+        return new LatestRelease(version, url, tagName);
     }
 
     /// <summary>

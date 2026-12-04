@@ -27,7 +27,7 @@ public sealed class UpdateCheckTests
     public void ReadsGitHubsAnswer()
     {
         var r = UpdateCheck.ParseRelease(Release("v0.3.0", AppInfo.ProjectUrl + "/releases/tag/v0.3.0"));
-        Assert.Equal(new LatestRelease("0.3.0", AppInfo.ProjectUrl + "/releases/tag/v0.3.0"), r);
+        Assert.Equal(new LatestRelease("0.3.0", AppInfo.ProjectUrl + "/releases/tag/v0.3.0", "v0.3.0"), r);
     }
 
     [Fact]

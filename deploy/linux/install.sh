@@ -22,9 +22,12 @@ fi
 if getent group dialout >/dev/null; then usermod -aG dialout opengoto; fi
 install -d -o opengoto -g opengoto -m 750 "$DATA"
 chown -R opengoto:opengoto "$DATA"
-install -d /opt/opengoto
+# The service owns its program folder, so "Update now" on the server page can swap in a new version
+# (checked against OpenGoTo's release signing key first).
+install -d -o opengoto -g opengoto /opt/opengoto
+chown opengoto:opengoto /opt/opengoto # also when an older install.sh made it root's
 systemctl stop opengoto 2>/dev/null || true
-install -m 755 "$HERE/opengoto-server" /opt/opengoto/
+install -o opengoto -g opengoto -m 755 "$HERE/opengoto-server" /opt/opengoto/
 install -m 644 "$HERE/opengoto.service" /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now opengoto

@@ -46,11 +46,14 @@ builder.Services.AddSingleton<RigRegistry>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<RigRegistry>());
 builder.Services.AddSingleton(sp => new UpdateCheck(config.CheckForUpdates, OpenGoTo.Core.AppInfo.Version, sp.GetRequiredService<ILogger<UpdateCheck>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateCheck>());
+builder.Services.AddSingleton(sp => UpdateInstaller.ForThisServer(dataFolder, sp.GetRequiredService<ILogger<UpdateInstaller>>()));
 
 var app = builder.Build();
 app.UseResponseCompression();
 var rigs = app.Services.GetRequiredService<RigRegistry>();
 var updates = app.Services.GetRequiredService<UpdateCheck>();
+var installer = app.Services.GetRequiredService<UpdateInstaller>();
+installer.CleanUp(); // anything a failed update left
 
 app.Use(async (ctx, next) =>
 {
@@ -79,7 +82,7 @@ admin.MapGet("/rigs", async (HttpRequest request) =>
     var list = new List<object>();
     foreach (var rig in rigs.All)
         list.Add(new { info = await rig.DescribeAsync(), links = server.LinksFor(rig, request) });
-    var about = new { version = OpenGoTo.Core.AppInfo.Version, update = updates.Available };
+    var about = new { version = OpenGoTo.Core.AppInfo.Version, update = updates.Available, install = installer.Status };
     return Results.Ok(new { rigs = list, addresses = server.Addresses.Select(a => a.ToString()), server = about });
 });
 admin.MapPost("/rigs", async (NameRequest req, HttpContext c) =>
@@ -96,6 +99,16 @@ admin.MapPost("/rigs", async (NameRequest req, HttpContext c) =>
 });
 admin.MapDelete("/rigs/{id}", async (string id) =>
     await rigs.RemoveAsync(id) ? Results.Ok(new PhoneResult(true, "Removed.")) : Results.NotFound(new PhoneResult(false, "No such telescope.")));
+// "Update now" on the server page: install the newer release, then restart (see UpdateInstaller).
+admin.MapPost("/update", async (HttpContext c, IHostApplicationLifetime lifetime) =>
+{
+    if (updates.Available is not { } release) return Results.BadRequest(new PhoneResult(false, "There is no newer version to install."));
+    // Not the request's token: closing the page mustn't stop an update half way.
+    var result = await installer.InstallAsync(release, lifetime.ApplicationStopping);
+    if (!result.Ok) return Results.BadRequest(new PhoneResult(false, result.Message));
+    if (result.Restarting) c.Response.OnCompleted(() => { installer.RestartSoon(lifetime); return Task.CompletedTask; });
+    return Results.Ok(result);
+});
 admin.MapPost("/qr", (TextRequest req) => Results.Ok(new { svg = QrSvg(req.Text ?? "") }));
 
 // --- one telescope: its pages and API (the telescope's key) -------------------------------------
